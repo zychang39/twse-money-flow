@@ -1,0 +1,21 @@
+{
+ "task": "catchup",
+ "at": "2026-12-01T09:16:01+08:00",
+ "requests": 67,
+ "ok": 31,
+ "failed": [],
+ "pending": [],
+ "format_warnings": [
+  "twse_fulldelivery"
+ ],
+ "revised": [],
+ "missing_before": [],
+ "missing_after": [],
+ "fixed": [],
+ "attempt": 1,
+ "retry": false,
+ "poll_at": null,
+ "progressed": true,
+ "quick": false,
+ "relay": "2026-12-01T14:15+08:00"
+}
