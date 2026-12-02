@@ -1,30 +1,24 @@
 {
  "task": "catchup",
- "at": "2026-12-02T20:52:24+08:00",
- "requests": 3,
- "ok": 2,
- "failed": [
-  "twse_margin 2026-12-02 尚未公布或無資料：很抱歉，沒有符合條件的資料",
-  "twse_qfii 2026-12-02 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!"
- ],
- "pending": [
-  "twse_qfii",
-  "twse_margin"
- ],
+ "at": "2026-12-02T20:57:09+08:00",
+ "requests": 2,
+ "ok": 3,
+ "failed": [],
+ "pending": [],
  "revised": [],
  "missing_before": [
   "qfii",
   "margin_flash"
  ],
- "missing_after": [
-  "qfii",
-  "margin_flash"
+ "missing_after": [],
+ "fixed": [
+  "margin_flash",
+  "qfii"
  ],
- "fixed": [],
- "attempt": 1,
- "retry": true,
- "poll_at": "2026-12-02T20:57+08:00",
+ "attempt": 2,
+ "retry": false,
+ "poll_at": null,
  "progressed": true,
  "quick": false,
- "relay": "2026-12-02T20:57+08:00"
+ "relay": "2026-12-02T22:02+08:00"
 }
