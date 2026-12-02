@@ -1,41 +1,29 @@
 {
  "task": "catchup",
- "at": "2026-12-02T17:10:43+08:00",
- "requests": 83,
- "ok": 32,
+ "at": "2026-12-02T18:02:25+08:00",
+ "requests": 4,
+ "ok": 3,
  "failed": [
-  "ust_10y  HTTP 404：https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv"
+  "twse_qfii 2026-12-02 外資持股比：預期時間已過仍未取得（第 4 次補抓）"
  ],
  "pending": [
-  "tpex_qfii",
-  "tpex_valuation",
-  "twse_qfii",
-  "twse_valuation",
-  "twse_valuation",
   "twse_qfii"
  ],
- "format_warnings": [
-  "twse_fulldelivery"
- ],
- "revised": [
-  "twse_insti 2026-12-02"
- ],
+ "revised": [],
  "missing_before": [
-  "insti",
   "valuation",
   "qfii"
  ],
  "missing_after": [
-  "valuation",
   "qfii"
  ],
  "fixed": [
-  "insti"
+  "valuation"
  ],
- "attempt": 3,
- "retry": true,
+ "attempt": 4,
+ "retry": false,
  "poll_at": null,
  "progressed": true,
  "quick": false,
- "relay": "2026-12-02T18:02+08:00"
+ "relay": "2026-12-02T20:52+08:00"
 }
