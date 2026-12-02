@@ -1,33 +1,18 @@
 {
  "task": "catchup",
- "at": "2026-12-02T22:07:29+08:00",
- "requests": 70,
- "ok": 40,
- "failed": [
-  "ust_10y  HTTP 404：https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv"
- ],
+ "at": "2026-12-03T05:22:36+08:00",
+ "requests": 0,
+ "ok": 0,
+ "failed": [],
  "pending": [],
- "format_warnings": [
-  "twse_fulldelivery"
- ],
- "revised": [
-  "twse_insti 2026-12-02",
-  "tpex_insti 2026-12-02",
-  "twse_insti_amount 2026-12-02",
-  "tpex_insti_amount 2026-12-02"
- ],
- "missing_before": [
-  "sbl",
-  "daytrade"
- ],
+ "revised": [],
+ "missing_before": [],
  "missing_after": [],
- "fixed": [
-  "daytrade",
-  "sbl"
- ],
+ "fixed": [],
  "attempt": 1,
  "retry": false,
  "poll_at": null,
- "progressed": true,
- "quick": false
+ "progressed": false,
+ "quick": false,
+ "relay": "2026-12-03T10:22+08:00"
 }
