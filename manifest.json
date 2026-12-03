@@ -976,22 +976,18 @@
   }
  },
  "daily_extras": {
-  "at": "2026-12-03T15:02+08:00"
+  "at": "2026-12-03T08:16+08:00"
  },
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-03T15:02+08:00",
+  "at": "2026-12-03T11:40+08:00",
   "attempt": 1,
-  "fixed": [
-   "index",
-   "intraday",
-   "quotes"
-  ],
+  "fixed": [],
   "missing": [],
   "next_poll": null,
   "next_retry": null,
-  "next_run": "2026-12-03T16:02+08:00"
+  "next_run": "2026-12-03T15:02+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -1713,52 +1709,53 @@
   "weeks": 52
  },
  "kbar": {
-  "at": "2026-12-02T15:10+08:00",
-  "covered": 2352,
+  "at": "2026-12-03T15:10+08:00",
+  "covered": 2351,
   "empty": [
    "0053",
    "00625K",
    "00643K",
+   "00707R",
+   "1259",
+   "2024",
    "2073",
    "2321",
-   "2897B",
+   "2431",
+   "2752",
+   "2891C",
+   "2948",
+   "2949",
    "3064",
-   "3067",
    "3085",
-   "3523",
    "3629",
+   "4154",
    "4183",
    "4192",
-   "4413",
-   "4420",
-   "4581",
-   "4584",
-   "4728",
-   "5276",
-   "5520",
-   "6210",
+   "4406",
+   "4767",
+   "4806",
+   "5310",
+   "5902",
+   "6198",
    "6212",
-   "6264",
    "6512",
-   "6592A",
-   "6592B",
    "6649",
-   "6728",
+   "6662",
    "6921",
-   "6997",
-   "7753",
+   "7713",
+   "7839",
+   "8077",
    "8084",
    "8342",
-   "8423",
    "8424",
-   "8444"
+   "9960"
   ],
   "failed": [],
   "no_trade": [],
   "remaining": 0,
   "rounds": 1,
   "stopped": null,
-  "target": "2026-12-02",
+  "target": "2026-12-03",
   "total": 2388,
   "unfinished": 0
  },
@@ -2068,48 +2065,6 @@
   }
  },
  "runs": [
-  {
-   "at": "2026-11-30T22:24:20+08:00",
-   "attempt": 1,
-   "failed": [
-    "twse_daytrade 2026-11-30 HTTPSConnectionPool(host='www.twse.com.tw', port=443): Read timed out. (read timeout=60.0)",
-    "twse_sbl 2026-11-30 HTTPSConnectionPool(host='www.twse.com.tw', port=443): Read timed out. (read timeout=60.0)",
-    "twse_parchange 2026-11-30 HTTPSConnectionPool(host='www.twse.com.tw', port=443): Read timed out. (read timeout=60.0)",
-    "twse_etfsplit 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_exright 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_capreduce 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_attention 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_disposition 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_fulldelivery 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_exright_notice 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次",
-    "twse_short_halt 2026-11-30 斷路器開啟：www.twse.com.tw 連續失敗 5 次"
-   ],
-   "fixed": [],
-   "missing_after": [
-    "sbl",
-    "daytrade"
-   ],
-   "missing_before": [
-    "sbl",
-    "daytrade"
-   ],
-   "ok": 27,
-   "pending": [
-    "twse_sbl",
-    "twse_daytrade"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-11-30T23:02+08:00",
-   "requests": 88,
-   "retry": true,
-   "revised": [
-    "tpex_insti 2026-11-30",
-    "tpex_insti_amount 2026-11-30"
-   ],
-   "task": "catchup"
-  },
   {
    "at": "2026-11-30T23:03:31+08:00",
    "attempt": 2,
@@ -3076,6 +3031,28 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-03T15:44:10+08:00",
+   "by_tier": {
+    "1": 500,
+    "2": 519,
+    "3": 1369
+   },
+   "covered": 2351,
+   "failed": [],
+   "fetched": 2388,
+   "kbar_target": "2026-12-03",
+   "ok": 1,
+   "pending": [],
+   "progressed": true,
+   "pruned": 1,
+   "remaining": 0,
+   "requests": 0,
+   "rows": 365054,
+   "task": "kbar",
+   "total": 2388,
+   "unfinished": 0
   }
  ],
  "sources": {
@@ -3086,7 +3063,7 @@
    "last_status": "ok",
    "last_success": "2026-12-02",
    "last_success_at": "2026-12-03T15:09:38+08:00",
-   "rows": 1534,
+   "rows": 778,
    "validation": "ok"
   },
   "cbc_money": {
@@ -3772,23 +3749,33 @@
   },
   "yahoo_kbar": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-02T15:43:04+08:00",
-   "last_message": "涵蓋 2352/2388 檔；本次 2388 檔請求、失敗 0、查無 36、當日無成交略過 0",
+   "last_attempt": "2026-12-03T15:44:10+08:00",
+   "last_message": "涵蓋 2351/2388 檔；本次 2388 檔請求、失敗 0、查無 37、當日無成交略過 0",
    "last_status": "ok",
-   "last_success": "2026-12-02",
-   "last_success_at": "2026-12-02T15:43:04+08:00",
-   "rows": 2352,
+   "last_success": "2026-12-03",
+   "last_success_at": "2026-12-03T15:44:10+08:00",
+   "rows": 2351,
    "validation": "ok"
   }
  },
  "stages": {
   "close": {
-   "at": "15:02",
+   "at": "16:02",
    "status": "done",
    "waited": 0
   },
-  "date": "2026-12-03"
+  "credit": {
+   "at": "20:57",
+   "status": "done",
+   "waited": 0
+  },
+  "date": "2026-12-02",
+  "insti": {
+   "at": "17:02",
+   "status": "done",
+   "waited": 0
+  }
  },
- "updated_at": "2026-12-03T15:09:50+08:00",
+ "updated_at": "2026-12-03T15:44:10+08:00",
  "version": 1
 }
