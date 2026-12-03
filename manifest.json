@@ -981,15 +981,13 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-03T22:02+08:00",
+  "at": "2026-12-04T00:44+08:00",
   "attempt": 1,
-  "fixed": [
-   "daytrade",
-   "sbl"
-  ],
+  "fixed": [],
   "missing": [],
   "next_poll": null,
-  "next_retry": null
+  "next_retry": null,
+  "next_run": "2026-12-04T05:44+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -2089,61 +2087,19 @@
  },
  "recheck": {
   "tpex_insti": {
-   "2026-12-02": "22:00",
    "2026-12-03": "22:00"
   },
   "tpex_insti_amount": {
-   "2026-12-02": "22:00",
    "2026-12-03": "22:00"
   },
   "twse_insti": {
-   "2026-12-02": "22:00",
    "2026-12-03": "22:00"
   },
   "twse_insti_amount": {
-   "2026-12-02": "22:00",
    "2026-12-03": "22:00"
   }
  },
  "runs": [
-  {
-   "at": "2026-12-01T16:11:37+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [
-    "insti_amount",
-    "taifex"
-   ],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "missing_after": [
-    "insti",
-    "valuation"
-   ],
-   "missing_before": [
-    "insti",
-    "insti_amount",
-    "taifex",
-    "valuation"
-   ],
-   "ok": 38,
-   "pending": [
-    "tpex_valuation",
-    "twse_insti",
-    "twse_valuation",
-    "twse_insti",
-    "twse_valuation"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-12-01T17:02+08:00",
-   "requests": 96,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
   {
    "at": "2026-12-01T17:10:49+08:00",
    "attempt": 2,
@@ -3176,6 +3132,24 @@
     "tpex_insti_amount 2026-12-03"
    ],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-04T00:44:12+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-04T05:44+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3899,6 +3873,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-03T22:08:02+08:00",
+ "updated_at": "2026-12-04T00:44:12+08:00",
  "version": 1
 }
