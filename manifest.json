@@ -981,11 +981,9 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-04T18:02+08:00",
-  "attempt": 3,
-  "fixed": [
-   "valuation"
-  ],
+  "at": "2026-12-04T19:02+08:00",
+  "attempt": 4,
+  "fixed": [],
   "missing": [
    {
     "dates": [
@@ -1000,8 +998,8 @@
    }
   ],
   "next_poll": null,
-  "next_retry": "2026-12-04T19:02+08:00",
-  "next_run": "2026-12-04T19:02+08:00"
+  "next_retry": null,
+  "next_run": "2026-12-04T20:52+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -2095,28 +2093,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-02T11:39:48+08:00",
-   "by_tier": {
-    "1": 0,
-    "2": 0,
-    "3": 3
-   },
-   "covered": 2356,
-   "failed": [],
-   "fetched": 3,
-   "kbar_target": "2026-12-01",
-   "ok": 1,
-   "pending": [],
-   "progressed": true,
-   "pruned": 0,
-   "remaining": 0,
-   "requests": 0,
-   "rows": 164,
-   "task": "kbar",
-   "total": 2388,
-   "unfinished": 0
-  },
-  {
    "at": "2026-12-02T12:20:45+08:00",
    "attempt": 1,
    "failed": [],
@@ -3142,6 +3118,32 @@
    "retry": true,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-04T19:02:08+08:00",
+   "attempt": 4,
+   "failed": [
+    "twse_qfii 2026-12-04 外資持股比：預期時間已過仍未取得（第 4 次補抓）"
+   ],
+   "fixed": [],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "qfii"
+   ],
+   "ok": 0,
+   "pending": [
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-04T20:52+08:00",
+   "requests": 1,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3767,14 +3769,14 @@
    "validation": "ok"
   },
   "twse_qfii": {
-   "consecutive_failures": 0,
-   "last_attempt": "2026-12-04T18:02:15+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 3 次補抓）",
-   "last_status": "pending",
+   "consecutive_failures": 1,
+   "last_attempt": "2026-12-04T19:02:02+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 4 次補抓）",
+   "last_status": "failed",
    "last_success": "2026-12-03",
    "last_success_at": "2026-12-03T21:52:02+08:00",
    "rows": 1370,
-   "validation": "ok"
+   "validation": "failed"
   },
   "twse_quotes": {
    "consecutive_failures": 0,
@@ -3860,6 +3862,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-04T18:02:20+08:00",
+ "updated_at": "2026-12-04T19:02:08+08:00",
  "version": 1
 }
