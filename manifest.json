@@ -981,7 +981,7 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-08T04:43+08:00",
+  "at": "2026-12-08T06:01+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
@@ -2134,31 +2134,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-03T18:27:41+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [],
-   "missing_after": [
-    "qfii"
-   ],
-   "missing_before": [
-    "qfii"
-   ],
-   "ok": 0,
-   "pending": [
-    "twse_qfii",
-    "twse_qfii"
-   ],
-   "poll_at": null,
-   "progressed": false,
-   "quick": false,
-   "relay": "skip:2026-12-03T19:02+08:00",
-   "requests": 1,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-03T19:02:09+08:00",
    "attempt": 4,
    "failed": [
@@ -3120,6 +3095,24 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-08T06:01:06+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "skip:2026-12-08T09:43+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3843,6 +3836,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-08T04:43:45+08:00",
+ "updated_at": "2026-12-08T06:01:06+08:00",
  "version": 1
 }
