@@ -1708,7 +1708,7 @@
   "weeks": 52
  },
  "kbar": {
-  "at": "2026-12-07T15:57+08:00",
+  "at": "2026-12-07T16:30+08:00",
   "covered": 2334,
   "empty": [
    "0053",
@@ -1767,9 +1767,60 @@
    "9960"
   ],
   "failed": [],
-  "no_trade": [],
+  "no_trade": [
+   "00625K",
+   "00643K",
+   "00689R",
+   "00734B",
+   "1264",
+   "1423",
+   "2073",
+   "2897B",
+   "2910",
+   "2937",
+   "2948",
+   "3064",
+   "3085",
+   "3171",
+   "3629",
+   "4190",
+   "4305",
+   "4413",
+   "4527",
+   "4530",
+   "4568",
+   "4806",
+   "5205",
+   "5223",
+   "5520",
+   "5547",
+   "5601",
+   "5703",
+   "6212",
+   "6246",
+   "6496",
+   "6592A",
+   "6615",
+   "6680",
+   "6728",
+   "6762",
+   "6767",
+   "6856",
+   "6899",
+   "6904",
+   "6997",
+   "7811",
+   "7842",
+   "8067",
+   "8102",
+   "8444",
+   "8917",
+   "9941A",
+   "9950",
+   "9960"
+  ],
   "remaining": 0,
-  "rounds": 1,
+  "rounds": 2,
   "stopped": null,
   "target": "2026-12-07",
   "total": 2388,
@@ -2085,39 +2136,6 @@
   }
  },
  "runs": [
-  {
-   "at": "2026-12-02T22:07:29+08:00",
-   "attempt": 1,
-   "failed": [
-    "ust_10y  HTTP 404：https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv"
-   ],
-   "fixed": [
-    "daytrade",
-    "sbl"
-   ],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "missing_after": [],
-   "missing_before": [
-    "sbl",
-    "daytrade"
-   ],
-   "ok": 40,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "requests": 70,
-   "retry": false,
-   "revised": [
-    "twse_insti 2026-12-02",
-    "tpex_insti 2026-12-02",
-    "twse_insti_amount 2026-12-02",
-    "tpex_insti_amount 2026-12-02"
-   ],
-   "task": "catchup"
-  },
   {
    "at": "2026-12-03T05:22:36+08:00",
    "attempt": 1,
@@ -3091,6 +3109,28 @@
    "task": "kbar",
    "total": 2388,
    "unfinished": 0
+  },
+  {
+   "at": "2026-12-07T16:30:52+08:00",
+   "by_tier": {
+    "1": 0,
+    "2": 0,
+    "3": 0
+   },
+   "covered": 2334,
+   "failed": [],
+   "fetched": 0,
+   "kbar_target": "2026-12-07",
+   "ok": 1,
+   "pending": [],
+   "progressed": false,
+   "pruned": 0,
+   "remaining": 0,
+   "requests": 0,
+   "rows": 0,
+   "task": "kbar",
+   "total": 2388,
+   "unfinished": 0
   }
  ],
  "sources": {
@@ -3787,11 +3827,11 @@
   },
   "yahoo_kbar": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-07T16:30:08+08:00",
-   "last_message": "涵蓋 2334/2388 檔；本次 2388 檔請求、失敗 0、查無 54、當日無成交略過 0",
+   "last_attempt": "2026-12-07T16:30:52+08:00",
+   "last_message": "涵蓋 2334/2388 檔；本次 0 檔請求、失敗 0、查無 54、當日無成交略過 50",
    "last_status": "ok",
    "last_success": "2026-12-07",
-   "last_success_at": "2026-12-07T16:30:08+08:00",
+   "last_success_at": "2026-12-07T16:30:52+08:00",
    "rows": 2334,
    "validation": "ok"
   }
@@ -3814,6 +3854,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-07T16:30:08+08:00",
+ "updated_at": "2026-12-07T16:30:52+08:00",
  "version": 1
 }
