@@ -981,24 +981,12 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-07T17:02+08:00",
-  "attempt": 2,
+  "at": "2026-12-07T18:02+08:00",
+  "attempt": 3,
   "fixed": [
-   "insti"
+   "valuation"
   ],
   "missing": [
-   {
-    "dates": [
-     "2026-12-07"
-    ],
-    "due": "2026-12-07",
-    "key": "valuation",
-    "label": "本益比、淨值比",
-    "sources": [
-     "twse_valuation",
-     "tpex_valuation"
-    ]
-   },
    {
     "dates": [
      "2026-12-07"
@@ -1007,14 +995,13 @@
     "key": "qfii",
     "label": "外資持股比",
     "sources": [
-     "twse_qfii",
-     "tpex_qfii"
+     "twse_qfii"
     ]
    }
   ],
   "next_poll": null,
-  "next_retry": "2026-12-07T18:02+08:00",
-  "next_run": "2026-12-07T18:02+08:00"
+  "next_retry": "2026-12-07T19:02+08:00",
+  "next_run": "2026-12-07T19:02+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -2165,29 +2152,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-03T08:21:50+08:00",
-   "attempt": 1,
-   "failed": [
-    "ust_10y  HTTP 404：https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv"
-   ],
-   "fixed": [],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "missing_after": [],
-   "missing_before": [],
-   "ok": 30,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "skip:2026-12-03T10:22+08:00",
-   "requests": 61,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-03T10:22:06+08:00",
    "attempt": 1,
    "failed": [],
@@ -3178,6 +3142,34 @@
    "retry": true,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-07T18:02:24+08:00",
+   "attempt": 3,
+   "failed": [],
+   "fixed": [
+    "valuation"
+   ],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "valuation",
+    "qfii"
+   ],
+   "ok": 3,
+   "pending": [
+    "twse_qfii",
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": true,
+   "quick": false,
+   "relay": "2026-12-07T19:02+08:00",
+   "requests": 4,
+   "retry": true,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3509,11 +3501,11 @@
   },
   "tpex_qfii": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-07T17:02:24+08:00",
-   "last_message": "尚未公布或無資料：ok",
-   "last_status": "pending",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T18:02:02+08:00",
+   "last_attempt": "2026-12-07T18:02:06+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T18:02:06+08:00",
    "rows": 899,
    "validation": "ok"
   },
@@ -3559,11 +3551,11 @@
   },
   "tpex_valuation": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-07T17:02:29+08:00",
-   "last_message": "尚未公布或無資料：ok",
-   "last_status": "pending",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T18:02:06+08:00",
+   "last_attempt": "2026-12-07T18:02:10+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T18:02:10+08:00",
    "rows": 897,
    "validation": "ok"
   },
@@ -3804,8 +3796,8 @@
   },
   "twse_qfii": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-07T17:09:40+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 2 次補抓）",
+   "last_attempt": "2026-12-07T18:02:18+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 3 次補抓）",
    "last_status": "pending",
    "last_success": "2026-12-04",
    "last_success_at": "2026-12-04T20:57:05+08:00",
@@ -3854,11 +3846,11 @@
   },
   "twse_valuation": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-07T17:09:40+08:00",
-   "last_message": "本益比、淨值比：預期時間已過仍未取得（第 2 次補抓）",
-   "last_status": "pending",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T18:02:15+08:00",
+   "last_attempt": "2026-12-07T18:02:18+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T18:02:18+08:00",
    "rows": 1087,
    "validation": "ok"
   },
@@ -3896,6 +3888,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-07T17:09:44+08:00",
+ "updated_at": "2026-12-07T18:02:24+08:00",
  "version": 1
 }
