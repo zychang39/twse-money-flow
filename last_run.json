@@ -1,8 +1,30 @@
 {
- "task": "periodic",
- "at": "2026-12-05T18:09:08+08:00",
- "requests": 32,
- "ok": 6,
+ "task": "catchup",
+ "at": "2026-12-07T15:57:13+08:00",
+ "requests": 91,
+ "ok": 36,
  "failed": [],
- "pending": []
+ "pending": [],
+ "format_warnings": [
+  "twse_fulldelivery"
+ ],
+ "revised": [],
+ "missing_before": [
+  "quotes",
+  "index",
+  "intraday"
+ ],
+ "missing_after": [],
+ "fixed": [
+  "index",
+  "intraday",
+  "quotes"
+ ],
+ "attempt": 1,
+ "retry": false,
+ "poll_at": null,
+ "progressed": true,
+ "quick": false,
+ "relay": "2026-12-07T16:02+08:00",
+ "kbar_dispatched": true
 }
