@@ -981,12 +981,9 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-07T22:02+08:00",
+  "at": "2026-12-07T23:01+08:00",
   "attempt": 1,
-  "fixed": [
-   "daytrade",
-   "sbl"
-  ],
+  "fixed": [],
   "missing": [],
   "next_poll": null,
   "next_retry": null
@@ -2140,35 +2137,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-03T16:58:33+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [
-    "insti"
-   ],
-   "missing_after": [
-    "valuation"
-   ],
-   "missing_before": [
-    "insti",
-    "valuation"
-   ],
-   "ok": 1,
-   "pending": [
-    "tpex_valuation",
-    "twse_valuation",
-    "twse_valuation"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "skip:2026-12-03T17:02+08:00",
-   "requests": 3,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-03T17:08:53+08:00",
    "attempt": 2,
    "failed": [
@@ -3164,6 +3132,23 @@
     "tpex_insti_amount 2026-12-07"
    ],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-07T23:01:42+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3887,6 +3872,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-07T22:08:50+08:00",
+ "updated_at": "2026-12-07T23:01:42+08:00",
  "version": 1
 }
