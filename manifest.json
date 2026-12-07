@@ -981,9 +981,11 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-07T20:20+08:00",
-  "attempt": 2,
-  "fixed": [],
+  "at": "2026-12-07T20:52+08:00",
+  "attempt": 3,
+  "fixed": [
+   "margin_flash"
+  ],
   "missing": [
    {
     "dates": [
@@ -998,8 +1000,8 @@
    }
   ],
   "next_poll": null,
-  "next_retry": "2026-12-07T21:20+08:00",
-  "next_run": "2026-12-07T20:52+08:00"
+  "next_retry": "2026-12-07T21:52+08:00",
+  "next_run": "2026-12-07T21:52+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -2150,28 +2152,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-03T15:44:10+08:00",
-   "by_tier": {
-    "1": 500,
-    "2": 519,
-    "3": 1369
-   },
-   "covered": 2351,
-   "failed": [],
-   "fetched": 2388,
-   "kbar_target": "2026-12-03",
-   "ok": 1,
-   "pending": [],
-   "progressed": true,
-   "pruned": 1,
-   "remaining": 0,
-   "requests": 0,
-   "rows": 365054,
-   "task": "kbar",
-   "total": 2388,
-   "unfinished": 0
-  },
-  {
    "at": "2026-12-03T16:11:38+08:00",
    "attempt": 1,
    "failed": [
@@ -3176,6 +3156,35 @@
    "retry": true,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-07T20:52:16+08:00",
+   "attempt": 3,
+   "failed": [
+    "twse_qfii 2026-12-07 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!"
+   ],
+   "fixed": [
+    "margin_flash"
+   ],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "qfii",
+    "margin_flash"
+   ],
+   "ok": 4,
+   "pending": [
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": true,
+   "quick": true,
+   "relay": "2026-12-07T21:52+08:00",
+   "requests": 3,
+   "retry": true,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3487,21 +3496,21 @@
   },
   "tpex_margin": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-04T20:52:04+08:00",
+   "last_attempt": "2026-12-07T20:52:03+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T20:52:04+08:00",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T20:52:03+08:00",
    "rows": 925,
    "validation": "ok"
   },
   "tpex_margin_total": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-04T20:52:04+08:00",
+   "last_attempt": "2026-12-07T20:52:03+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T20:52:04+08:00",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T20:52:03+08:00",
    "rows": 2,
    "validation": "ok"
   },
@@ -3772,21 +3781,21 @@
   },
   "twse_margin": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-04T20:57:02+08:00",
+   "last_attempt": "2026-12-07T20:52:08+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T20:57:02+08:00",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T20:52:08+08:00",
    "rows": 1311,
    "validation": "ok"
   },
   "twse_margin_total": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-04T20:57:02+08:00",
+   "last_attempt": "2026-12-07T20:52:08+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-04",
-   "last_success_at": "2026-12-04T20:57:02+08:00",
+   "last_success": "2026-12-07",
+   "last_success_at": "2026-12-07T20:52:08+08:00",
    "rows": 3,
    "validation": "ok"
   },
@@ -3801,9 +3810,9 @@
    "validation": "ok"
   },
   "twse_qfii": {
-   "consecutive_failures": 1,
-   "last_attempt": "2026-12-07T20:20:02+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 2 次補抓）",
+   "consecutive_failures": 2,
+   "last_attempt": "2026-12-07T20:52:12+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 3 次補抓）",
    "last_status": "pending",
    "last_success": "2026-12-04",
    "last_success_at": "2026-12-04T20:57:05+08:00",
@@ -3887,6 +3896,11 @@
    "status": "done",
    "waited": 0
   },
+  "credit": {
+   "at": "20:52",
+   "status": "done",
+   "waited": 0
+  },
   "date": "2026-12-07",
   "insti": {
    "at": "17:02",
@@ -3894,6 +3908,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-07T20:20:05+08:00",
+ "updated_at": "2026-12-07T20:52:16+08:00",
  "version": 1
 }
