@@ -1,37 +1,29 @@
 {
  "task": "catchup",
- "at": "2026-12-08T17:09:13+08:00",
- "requests": 83,
- "ok": 32,
- "failed": [],
- "pending": [
-  "tpex_qfii",
-  "tpex_valuation",
-  "twse_qfii",
-  "twse_valuation",
-  "twse_valuation",
-  "twse_qfii"
+ "at": "2026-12-08T18:03:28+08:00",
+ "requests": 5,
+ "ok": 3,
+ "failed": [
+  "twse_qfii 2026-12-08 外資持股比：預期時間已過仍未取得（第 4 次補抓）"
  ],
- "format_warnings": [
-  "twse_fulldelivery"
+ "pending": [
+  "twse_qfii"
  ],
  "revised": [],
  "missing_before": [
-  "insti",
   "valuation",
   "qfii"
  ],
  "missing_after": [
-  "valuation",
   "qfii"
  ],
  "fixed": [
-  "insti"
+  "valuation"
  ],
- "attempt": 3,
- "retry": true,
+ "attempt": 4,
+ "retry": false,
  "poll_at": null,
  "progressed": true,
  "quick": false,
- "relay": "2026-12-08T18:02+08:00"
+ "relay": "2026-12-08T20:52+08:00"
 }
