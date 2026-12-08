@@ -981,8 +981,8 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-08T19:47+08:00",
-  "attempt": 2,
+  "at": "2026-12-08T20:47+08:00",
+  "attempt": 3,
   "fixed": [],
   "missing": [
    {
@@ -998,8 +998,8 @@
    }
   ],
   "next_poll": null,
-  "next_retry": "2026-12-08T20:47+08:00",
-  "next_run": "2026-12-08T20:47+08:00"
+  "next_retry": "2026-12-08T21:47+08:00",
+  "next_run": "2026-12-08T20:52+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -2100,36 +2100,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-04T15:11:55+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [
-    "index",
-    "intraday",
-    "quotes"
-   ],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "kbar_dispatched": true,
-   "missing_after": [],
-   "missing_before": [
-    "quotes",
-    "index",
-    "intraday"
-   ],
-   "ok": 36,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-12-04T16:02+08:00",
-   "requests": 91,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-04T15:44:28+08:00",
    "by_tier": {
     "1": 500,
@@ -3126,6 +3096,32 @@
    "retry": true,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-08T20:47:06+08:00",
+   "attempt": 3,
+   "failed": [
+    "twse_qfii 2026-12-08 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!"
+   ],
+   "fixed": [],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "qfii"
+   ],
+   "ok": 0,
+   "pending": [
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-08T20:52+08:00",
+   "requests": 1,
+   "retry": true,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3751,9 +3747,9 @@
    "validation": "ok"
   },
   "twse_qfii": {
-   "consecutive_failures": 1,
-   "last_attempt": "2026-12-08T19:47:02+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 2 次補抓）",
+   "consecutive_failures": 2,
+   "last_attempt": "2026-12-08T20:47:02+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 3 次補抓）",
    "last_status": "pending",
    "last_success": "2026-12-07",
    "last_success_at": "2026-12-07T21:52:03+08:00",
@@ -3844,6 +3840,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-08T19:47:05+08:00",
+ "updated_at": "2026-12-08T20:47:06+08:00",
  "version": 1
 }
