@@ -1,22 +1,31 @@
 {
  "task": "catchup",
- "at": "2026-12-08T21:04:30+08:00",
- "requests": 1,
- "ok": 1,
+ "at": "2026-12-08T22:08:42+08:00",
+ "requests": 75,
+ "ok": 41,
  "failed": [],
  "pending": [],
- "revised": [],
+ "format_warnings": [
+  "twse_fulldelivery"
+ ],
+ "revised": [
+  "twse_insti 2026-12-08",
+  "tpex_insti 2026-12-08",
+  "twse_insti_amount 2026-12-08",
+  "tpex_insti_amount 2026-12-08"
+ ],
  "missing_before": [
-  "qfii"
+  "sbl",
+  "daytrade"
  ],
  "missing_after": [],
  "fixed": [
-  "qfii"
+  "daytrade",
+  "sbl"
  ],
  "attempt": 1,
  "retry": false,
  "poll_at": null,
  "progressed": true,
- "quick": false,
- "relay": "skip:2026-12-08T22:02+08:00"
+ "quick": false
 }
