@@ -1,1 +1,1 @@
-{"date":"2026-12-08","state":3,"exposure":0.3,"candidates":400,"pass":2,"snapshots_written":5,"snapshots_pending":0,"stopped_by_time":false,"backtest_ok":true,"seconds":157,"generated":"2026-12-09 08:37","params_version":1}
+{"date":"2026-12-09","state":3,"exposure":0.3,"candidates":324,"pass":0,"snapshots_written":5,"snapshots_pending":0,"stopped_by_time":false,"backtest_ok":true,"seconds":147,"generated":"2026-12-09 15:14","params_version":1}
