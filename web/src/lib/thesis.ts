@@ -11,7 +11,7 @@ import type { StockHistory, StockRow } from '../data/types';
 import type { ChecklistSnapshotItem, Thesis, ThesisBreaker, ThesisEvent, ThesisEvidence, ThesisVerdict, Trade } from '../db/db';
 import type { RevenueRow } from './fundamentals';
 import type { TradingCalendar } from './tradingCalendar';
-import { qualityConfig, screenerConfig, type BizKind, type Condition, type EvidenceTag } from './config';
+import { qualityConfig, screenerConfig, type Condition, type EvidenceTag } from './config';
 import { describeCondition, testCondition } from './screener';
 import { formatUnit, md } from './format';
 import { tradePnl } from './sizing';
@@ -52,9 +52,9 @@ export function breakerFields(): { id: string; label: string; unit: string; grou
     .sort((a, b) => BREAKER_GROUPS.indexOf(a.group) - BREAKER_GROUPS.indexOf(b.group));
 }
 
-/** 新增推翻條件時的預設值：有 ROIC 時用「ROIC 低於門檻」，否則用「近 3 月營收年增率 < 0」 */
+/** 新增推翻條件時的預設值：有 ROIC 時用「ROIC 低於目前的八成」（2026-12：不再有固定門檻），否則用「近 3 月營收年增率 < 0」 */
 export function defaultBreaker(row: StockRow | undefined): ThesisBreaker {
-  if (fin(row?.roic) && screenerConfig.fields.roic) return { field: 'roic', op: '<', value: qualityConfig.hurdle_pct };
+  if (fin(row?.roic) && row.roic > 0 && screenerConfig.fields.roic) return { field: 'roic', op: '<', value: Math.round(row.roic * 0.8 * 10) / 10 };
   return { field: 'revenue_yoy_3m', op: '<', value: 0 };
 }
 
@@ -154,7 +154,7 @@ export function evidenceDrafts(row: StockRow | undefined, hist?: StockHistory | 
   } else if (fin(row?.revenue_yoy_3m)) {
     out.push({ id: 'revenue', label: '月營收', text: `近 3 月營收年增 ${signedPct(row.revenue_yoy_3m as number)}`, ...official });
   }
-  if (fin(row?.roic)) out.push({ id: 'roic', label: 'ROIC', text: `ROIC（簡式）${(row.roic as number).toFixed(1)}%，門檻 ${qualityConfig.hurdle_pct}%`, ...official });
+  if (fin(row?.roic)) out.push({ id: 'roic', label: 'ROIC', text: `標準化 ROIC ${(row.roic as number).toFixed(1)}%`, ...official });
   const quarters = (hist?.quarters as { period: string; gross_margin: number | null }[] | undefined) ?? [];
   const q = quarters[quarters.length - 1];
   if (q && fin(q.gross_margin)) out.push({ id: 'margin', label: '毛利率', text: `${q.period} 毛利率 ${q.gross_margin.toFixed(1)}%`, ...official });
@@ -263,12 +263,12 @@ export function acknowledge(t: Thesis, due: Reminder[], nowIso: string): Thesis 
   return { ...t, acks, reviewedAt: nowIso };
 }
 
-// ------------------------------------------------------------------ 檢查表：生意類型（只記錄，不算進完成）
+// ------------------------------------------------------------------ 檢查表：生意體質（只記錄，不算進完成）
 
 export interface BizItem {
-  /** 類型或高低（config/quality.yml labels 的鍵）；沒有資料為 null */
-  kind: BizKind | null;
-  /** 列上的標籤文字；沒有資料時是原因（資料累積中） */
+  /** ok＝有標準化 ROIC；fin＝金融業另計；沒有資料為 null */
+  kind: 'ok' | 'fin' | null;
+  /** 列上的文字；沒有資料時是原因 */
   short: string;
   /** 依據數字（列右側）：「31.3%」；沒有 ROIC 時為空字串 */
   main: string;
@@ -276,21 +276,19 @@ export interface BizItem {
   missing: string | null;
 }
 
-const BIZ_KINDS: BizKind[] = ['steady', 'cyclical', 'fading', 'above', 'near', 'below', 'fin'];
-
-/** summary 的 biz_type 與 roic → 檢查表「生意類型」一列。不留白：沒有資料時寫出原因。 */
+/**
+ * summary 的 roic → 檢查表「生意體質」一列（2026-12：不再有類型標籤與固定門檻，只列標準化 ROIC 這個事實；高低看診斷卡的同業籃子）。
+ * 不留白：沒有資料時寫出原因。
+ */
 export function bizItem(row: StockRow | undefined): BizItem {
   if (!row) return { kind: null, short: '資料不足', main: '', basis: '尚未選擇股票', missing: '尚未選擇股票' };
-  const raw = row.biz_type;
-  const kind = typeof raw === 'string' && (BIZ_KINDS as string[]).includes(raw) ? (raw as BizKind) : null;
+  if (typeof row.industry === 'string' && row.industry.includes('金融')) return { kind: 'fin', short: qualityConfig.labels.fin.name, main: '', basis: '金融業不算 ROIC，改看 ROE', missing: null };
   const roic = fin(row.roic) ? row.roic : null;
-  if (kind === 'fin') return { kind, short: qualityConfig.labels.fin.name, main: '', basis: '金融業不算 ROIC，改看 ROE', missing: null };
-  if (!kind) {
-    const why = 'biz_type' in row ? '季財報的資產與營業利益欄位還沒有資料' : '這一版的資料還沒有生意體質欄位';
-    return { kind: null, short: '資料累積中', main: roic === null ? '' : `${roic.toFixed(1)}%`, basis: why, missing: why };
+  if (roic === null) {
+    const why = '還沒有這一檔完整的年度財報科目，算不出標準化 ROIC';
+    return { kind: null, short: '資料不足', main: '', basis: why, missing: why };
   }
-  const l = qualityConfig.labels[kind];
-  return { kind, short: l.name, main: roic === null ? '' : `${roic.toFixed(1)}%`, basis: `ROIC（簡式）${roic === null ? '—' : `${roic.toFixed(1)}%`}・門檻 ${qualityConfig.hurdle_pct}%`, missing: null };
+  return { kind: 'ok', short: `標準化 ROIC ${roic.toFixed(1)}%`, main: `${roic.toFixed(1)}%`, basis: '跟同業比的位置看個股頁的 ROIC 診斷卡', missing: null };
 }
 
 /** 存進檢查表快照的格式（同 1–5 的欄位；source 固定 auto） */
@@ -298,7 +296,7 @@ export function bizSnapshot(row: StockRow | undefined, dataDate: string | null):
   const b = bizItem(row);
   return {
     source: 'auto', result: b.kind ? b.short : null, auto: b.kind ? b.short : null, basis: b.basis, main: b.main,
-    numbers: { biz_type: b.kind, roic: fin(row?.roic) ? row.roic : null, hurdle: qualityConfig.hurdle_pct }, date: dataDate, stale: false,
+    numbers: { roic: fin(row?.roic) ? row.roic : null }, date: dataDate, stale: false,
   };
 }
 

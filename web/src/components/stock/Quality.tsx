@@ -1,128 +1,84 @@
 /**
- * 生意體質（2026-11；DECISIONS #470）：個股頁的三個入口，全部是新增區塊，既有區塊不動。
- * - QualitySection：基本面分段最上面。一句結論＋一條「ROIC 對門檻」的橫條＋三列（賺不賺錢／能賺多久／賺的錢去哪），點進詳情頁。
- * - BizVsMarket：總覽分段。市場熱度（動能、籌碼分）與 ROIC 排名兩條橫條，只描述位置。
- * - QualityDetail：詳情頁 #/stock/{code}/q。ROIC 與門檻在同一個軸（同單位、含 0）；營收是另一張同樣寬度的圖（不用雙軸）；下方附年度表格。
- * 數字與文字都來自 lib/quality.ts（純函式、已測試）。顏色：ROIC 高低用白與灰（紅綠只代表漲跌），琥珀只留給風險旗標。
- * 2026-11-16 資料視覺化與設計審查後：橫條固定 0～40% 的尺度（換股時位置可以比較）、同一個數字不重複出現、還沒有資料的項目收成一行。
+ * 生意體質（2026-11；2026-12 改成標準化口徑，DECISIONS #476）：個股頁的三個入口。
+ * - QualitySection：基本面分段最上面。標題是事實句「標準化 ROIC x%（區間 a%–b%）・同業 N 家中第 k」，下面是同業籃子的點狀分布
+ *   （標出中位數）與三列（賺不賺錢／能賺多久／賺的錢去哪）；前兩列連到 ROIC 診斷卡（#/stock/{code}/roic）。
+ * - BizVsMarket：總覽分段。市場熱度（動能、籌碼分）與同業籃子裡的位置；全市場百分位降為次要資訊並加註。
+ * - QualityDetail：詳情頁 #/stock/{code}/q，只留「賺的錢去哪」（現金轉換、盈餘配發、董監設質）。
+ * 沒有 8% 這類固定門檻，也沒有「報酬高且穩」這類類型標籤：不給總評，只跟同業籃子比。金融保險不適用。
+ * 顏色：白與灰（紅綠只代表漲跌），琥珀只留給風險旗標。
  */
-import type { JSX } from 'preact';
 import type { StockHistory, StockRow } from '../../data/types';
-import { fmtNum, glueNumbers, MINUS } from '../../lib/format';
-import {
-  cashSentence, earnSentence, gapSentence, historyGap, HURDLE, incrSentence, kindName, kindOf, kindRule, lastSentence, marketVsBiz, MIN_YEARS,
-  qualityOf, qualitySeries, seriesSummary, TTM_LABEL, type Quality,
-} from '../../lib/quality';
-import { qualityConfig } from '../../lib/config';
+import { loadResearchStock } from '../../data/api';
+import { useResearch } from '../../db/research';
+import { useAsync } from '../../hooks';
+import { fmtNum, glueNumbers } from '../../lib/format';
+import { cashSentence, marketHeat, payoutText, pendingText, qualityOf } from '../../lib/quality';
+import { ok } from '../../lib/research/score';
+import { PeerDots, diagSummary } from '../../pages/research/Diag';
 import { Conclusion, Interp, ProgressBar, Term } from '../kit';
-import { Card, EmptyRow, List, Num, Row, Section, Signed, Table, Tag } from '../ui';
-import { MONO, SeriesChart } from '../SeriesChart';
+import { EmptyRow, List, Num, Row, Section, Table } from '../ui';
 import type { StockSeg } from './Overview';
 import '../../styles/quality.css';
+import '../../styles/research.css';
 
 type N = number | null | undefined;
-const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const pct = (v: N, d = 1) => <Num v={ok(v) ? v : null} digits={d} unit="%" />;
-/** 橫條的固定尺度上限（%）：每一檔都用同一把尺，左右滑動換股時圓點的位置可以直接比較 */
-const SCALE_MAX = 40;
-/** 還沒有接入（或這一檔還沒有）的資料：收成一行說明（原則 5：說明原因，不留白；也不讓一排「—」佔版面） */
-export function pendingText(q: Quality): string {
-  const items = [q.has_cash ? null : '現金流量', q.insiders ? null : '董監持股設質', '買回庫藏股'].filter(Boolean);
-  return `尚未接入：${items.join('、')}（資料源待處理）`;
-}
+const p1 = (v: N) => (ok(v) ? `${fmtNum(v * 100, 1)}%` : '資料不足');
 
-/** ⓘ：計算方式（公式、門檻、限制都放這裡，畫面上只留結論） */
+/** ⓘ：計算方式（公式、限制都放這裡，畫面上只留事實） */
 function QualityInfo() {
-  const c = qualityConfig;
   return (
     <>
-      <p>ROIC（簡式）＝近四季稅後營業利益 ÷ 投入資本。稅後營業利益＝營業利益 ×（1 − 有效稅率）；投入資本＝資產總計 − 流動負債，取期初與期末的平均。</p>
-      <p>資金成本門檻 {c.hurdle_pct}% 全站相同；ROIC 在門檻上下 {c.near_band} 個百分點以內算「接近門檻」。</p>
-      <p>簡式沒有扣掉帳上多餘的現金（現金多的公司會偏低），短期借款也沒有算進投入資本。金融業的報表沒有營業利益與流動負債，不計算。</p>
-      <p>類型依規則分類，每季財報公布後重算，不是推薦：{(['steady', 'cyclical', 'fading'] as const).map((k) => `「${c.labels[k].name}」＝${c.labels[k].rule}`).join('；')}。年度資料滿 {c.history.min_years} 年才分類。</p>
-      <p>營業現金流 ÷ 淨利＝近四季營業活動的淨現金流 ÷ 歸屬母公司淨利：長期明顯低於 100%，代表帳上的獲利還沒有收到現金。</p>
-      <p>資料來源：公開資訊觀測站季財報彙總表（損益、資產負債、現金流量）。</p>
+      <p>標準化 ROIC＝稅後營業利益 ÷ 年初與年底投入資本的平均。稅後營業利益＝營業利益 ×（1 − 有效稅率）；投入資本＝股東權益（含非控制權益）＋有息負債 − 超額現金（現金及約當現金與流動金融資產超過營收 2% 的部分）。全站只用這一種算法。</p>
+      <p>同一家公司換口徑可以差一倍，所以標題把幾個同樣合理的調整（不扣超額現金、不含商譽、加回租賃、研發資本化…）各算一次，寫成區間。</p>
+      <p>沒有固定的及格線：高低只跟同業籃子比（同一個細族群、至少 5 家、同一口徑）。圓點是同業各家最新年度的 ROIC，實心是這一家，虛線是中位數。跨產業直接比 ROIC 是誤用，全市場的百分位只供參考。</p>
+      <p>金融保險的報表沒有對應的營業利益與投入資本，不適用。資料來源：公開資訊觀測站個別公司的合併財務報表；缺科目的公司顯示「資料不足」，不拿別的算法頂替。依規則產生，只排研究順序。</p>
     </>
   );
 }
 
-/** ROIC 對門檻的橫條：軌道 0～40%（虧損時往左延伸），刻線＝門檻，圓點＝ROIC；下方標出 0、門檻、上限（同一個尺度）。 */
-export function HurdleBar({ q }: { q: Quality }) {
-  if (!ok(q.roic)) return null;
-  const hurdle = q.hurdle ?? HURDLE;
-  const lo = q.roic < 0 ? Math.max(-SCALE_MAX, Math.floor(q.roic / 10) * 10) : 0;
-  const pos = (v: number) => Math.max(0, Math.min(1, (v - lo) / (SCALE_MAX - lo))) * 100;
-  const at = (v: number): JSX.CSSProperties => ({ left: `${pos(v)}%` });
-  const over = q.roic > SCALE_MAX;
-  return (
-    <div class="qv-bar" role="img" data-testid="quality-bar"
-      aria-label={`ROIC ${fmtNum(q.roic, 1)}%，門檻 ${fmtNum(hurdle, 0)}%（刻度 ${lo}%～${SCALE_MAX}%${over ? '，超出刻度' : ''}）`}>
-      <span class="qv-track">
-        <i class="qv-fill" style={{ left: `${pos(Math.min(0, q.roic))}%`, width: `${Math.abs(pos(q.roic) - pos(0))}%` }} />
-        <i class="qv-tick" style={at(hurdle)} />
-        <i class="qv-dot" style={at(q.roic)} />
-      </span>
-      <span class="qv-scale ui-foot ui-muted" aria-hidden="true">
-        <span>{lo < 0 ? `${MINUS}${Math.abs(lo)}` : lo}%</span>
-        <span class="qv-scale-h" style={at(hurdle)}>門檻 {fmtNum(hurdle, 0)}%</span>
-        <span>{SCALE_MAX}%{over ? '+' : ''}</span>
-      </span>
-    </div>
-  );
-}
-
-/** 配發率一句話；沒有資料回傳 null（由呼叫端決定怎麼說明） */
-export function payoutText(q: Quality): string | null {
-  const all = q.payout ?? [];
-  if (!all.length) return null;
-  const rows = all.filter((r) => ok(r[2]));
-  if (!all.some((r) => ok(r[1]) && r[1] > 0)) return `近 ${all.length} 年沒有配發現金股利`;
-  if (!rows.length) return '有配息，但前一年度虧損，算不出配發率';
-  const avg = rows.reduce((a, r) => a + (r[2] as number), 0) / rows.length;
-  return `近 ${rows.length} 年平均把 ${fmtNum(avg, 0)}% 的獲利配給股東`;
-}
-
-/** 基本面分段最上面的區塊（新增；營收、季財報、估值區塊不動） */
+/** 基本面分段最上面的區塊 */
 export function QualitySection({ h }: { h: StockHistory }) {
   const q = qualityOf(h);
-  const href = `#/stock/${h.code}/q`;
-  if (q.status === 'none') {
-    return (
-      <Section title="生意體質" testid="sec-quality" info={<QualityInfo />}>
-        <List><EmptyRow testid="quality-empty">資料累積中：這檔還沒有可以計算 ROIC 的季財報（營業利益與資產負債欄位補抓中，或不是一般公司）</EmptyRow></List>
-      </Section>
-    );
-  }
-  if (q.status === 'fin') {
+  const rs = useAsync(() => loadResearchStock(h.code), [h.code]);
+  const research = useResearch();
+  const s = rs.data ?? null;
+  const sum = diagSummary(s, research);
+  const roic = `#/stock/${h.code}/roic`;
+  const pay = payoutText(q);
+  if (s?.status === 'fin' || q.status === 'fin') {
     return (
       <Section title="生意體質" aside={q.period} testid="sec-quality" info={<QualityInfo />}>
-        <Conclusion testid="quality-concl">{earnSentence(q)}</Conclusion>
-        <Interp>銀行、保險、證券的報表沒有營業利益與流動負債，不算 ROIC。</Interp>
+        <Conclusion testid="quality-concl">金融保險：標準化 ROIC 不適用</Conclusion>
+        <Interp>銀行、保險、證券的報表沒有對應的營業利益與投入資本，另外比{ok(q.roe) ? `；ROE ${fmtNum(q.roe, 1)}%` : ''}。</Interp>
       </Section>
     );
   }
-  const pay = payoutText(q);
+  if (!sum || !s) {
+    return (
+      <Section title="生意體質" testid="sec-quality" info={<QualityInfo />}>
+        <List><EmptyRow testid="quality-empty">{rs.loading ? '讀取中' : `資料不足：還沒有這一檔完整的年度財報科目${s?.missing.length ? `（缺 ${s.missing.join('、')}）` : ''}，算不出標準化 ROIC；不拿別的算法頂替`}</EmptyRow></List>
+      </Section>
+    );
+  }
+  const m = sum.m;
+  const lp = m.latest!;
   return (
-    <Section title="生意體質" aside={q.period} testid="sec-quality" info={<QualityInfo />}>
-      <Conclusion testid="quality-concl">{glueNumbers(earnSentence(q))}</Conclusion>
-      {/* 只有分得出類型時才放標籤；「高於／接近／低於門檻」結論句已經說了，不重複 */}
-      {q.type ? (
-        <div class="qv-kind">
-          <Tag testid="quality-kind">{kindName(q.type)}</Tag>
-          <span class="ui-foot ui-muted">依規則分類，非推薦</span>
-        </div>
-      ) : null}
-      <Card><HurdleBar q={q} /></Card>
+    <Section title="生意體質" aside={`${lp.y} 年度`} testid="sec-quality" info={<QualityInfo />}>
+      <Conclusion testid="quality-concl">{sum.title}</Conclusion>
+      <PeerDots own={lp.roic} s={s} year={lp.y} median={m.pos.median} />
       <List chev testid="quality-rows">
-        <Row label="賺不賺錢" sub={<>ROIC {fmtNum(q.roic, 1)}%・ROE {ok(q.roe) ? `${fmtNum(q.roe, 1)}%` : '未公布'}</>} href={`${href}?at=earn`} testid="quality-earn" />
-        <Row label="能賺多久" sub={glueNumbers(lastSentence(q))} subWide href={`${href}?at=last`} testid="quality-last" />
-        <Row label="賺的錢去哪" sub={glueNumbers(pay ?? '配息資料累積中')} subWide href={pay ? `${href}?at=pay` : undefined} testid="quality-pay" />
+        <Row label="賺不賺錢" sub={<>稅後營業利益率 {p1(lp.margin)} × 資本週轉 {ok(lp.turnover) ? `${fmtNum(lp.turnover, 2)} 次` : '資料不足'}</>} subWide href={`${roic}?dv=num`} testid="quality-earn" />
+        <Row label="能賺多久" sub={!m.bad.min ? '年度資料不足' : m.bad.n < m.span ? `資料不足：觀察期 ${m.span} 年，只有 ${m.bad.n} 個年度有數字（最低 ${m.bad.min.y} 年 ${p1(m.bad.min.roic)}）` : `近 ${m.bad.n} 年平均 ${p1(m.bad.mean)}・最低 ${m.bad.min.y} 年 ${p1(m.bad.min.roic)}`} subWide href={`${roic}?dv=bad`} testid="quality-last" />
+        <Row label="賺的錢去哪" sub={glueNumbers(pay ?? '配息資料累積中')} subWide href={pay ? `#/stock/${h.code}/q` : undefined} testid="quality-pay" />
+        <Row label="ROIC 診斷卡" sub="四個問題、三項規則判定與推翻條件" href={roic} testid="quality-card" />
       </List>
+      <p class="ds-line" data-testid="quality-note">依規則產生，只排研究順序。{ok(q.pct) ? `全市場第 ${fmtNum(q.pct, 0)} 百分位（跨產業，只供參考）。` : ''}</p>
     </Section>
   );
 }
 
-/** 一條 0–100 的橫條，在 34 與 67 畫細刻線（前段／中段／後段的分界） */
+/** 一條 0–100 的橫條，在 34 與 67 畫細刻線 */
 function TierBar({ value, label }: { value: number | null; label: string }) {
   return (
     <span class="qv-tier">
@@ -133,107 +89,64 @@ function TierBar({ value, label }: { value: number | null; label: string }) {
   );
 }
 
-/** 總覽分段：市場熱度 vs ROIC 排名（只有可以計算 ROIC 的公司才出現） */
+/** 總覽分段：市場熱度 vs 同業籃子裡的位置（有標準化 ROIC 的公司才出現） */
 export function BizVsMarket({ h, row, onSeg }: { h: StockHistory; row?: StockRow; onSeg: (s: StockSeg) => void }) {
   const q = qualityOf(h);
+  const rs = useAsync(() => loadResearchStock(h.code), [h.code]);
+  const research = useResearch();
+  const sum = diagSummary(rs.data ?? null, research);
   const score = (id: 'momentum' | 'chip'): N => (row?.[id] as N) ?? h.scores?.categories[id]?.score ?? null;
-  const mv = marketVsBiz(score('momentum'), score('chip'), q);
-  if (!mv) return null;
+  const market = marketHeat(score('momentum'), score('chip'));
+  if (!sum) return null;
+  const pos = sum.m.pos;
+  const peer = pos.rank !== null && pos.n >= 5 ? `同業 ${pos.n} 家中第 ${fmtNum(pos.rank, 0)}` : '同業不足 5 家';
   return (
     <Section title="生意與市場" testid="biz-market" info={
       <>
-        <p>市場熱度＝動能分與籌碼分的平均（0–100 分）。ROIC 排名＝這檔的 ROIC（簡式）在全市場可計算公司中的百分位（0–100，越高越前面）；和上面的基本面分數是不同的量。</p>
-        <p>橫條上的兩條細線是 34 與 67：以上是前段、中間是中段、以下是後段。兩條只描述目前的位置，不代表之後的走向。</p>
+        <p>市場熱度＝動能分與籌碼分的平均（0–100 分）；橫條上的兩條細線是 34 與 67。它只描述目前的位置，不代表之後的走向。</p>
+        <p>生意那一邊看標準化 ROIC 在同業籃子（同一個細族群、至少 5 家）裡排第幾。跨產業直接比 ROIC 是誤用，所以全市場的百分位只列在下面當參考。</p>
       </>
     }>
-      <Conclusion testid="biz-market-concl">{mv.text}</Conclusion>
+      <Conclusion testid="biz-market-concl">市場熱度 {market ?? '—'} 分・{peer}</Conclusion>
       <div class="qv-meters">
         <span class="ui-foot ui-muted">市場熱度</span>
-        <TierBar value={mv.market} label={`市場熱度 ${mv.market ?? '無資料'} 分（0–100；34 與 67 是分界）`} />
-        <span class="qv-num">{mv.market ?? '—'}<span class="ui-unit">分</span></span>
-        <span class="ui-foot ui-muted">ROIC 排名</span>
-        <TierBar value={mv.biz} label={`ROIC 排名：全市場第 ${mv.biz} 百分位（34 與 67 是分界）`} />
-        <span class="qv-num">{mv.biz}<span class="ui-unit">百分位</span></span>
+        <TierBar value={market} label={`市場熱度 ${market ?? '無資料'} 分（0–100；34 與 67 是分界）`} />
+        <span class="qv-num">{market ?? '—'}<span class="ui-unit">分</span></span>
       </div>
-      <button type="button" class="score-link ui-foot qv-link" onClick={() => onSeg('f')} data-testid="to-quality">{kindName(kindOf(q))}・查看生意體質</button>
+      <List>
+        <Row label={<Term id="peer_basket">同業位置</Term>} sub={`標準化 ROIC ${p1(sum.m.latest?.roic)}・${pos.n >= 5 ? `同業中位數 ${p1(pos.median)}` : `同業籃子有數字的只有 ${pos.n} 家`}`} value={pos.rank !== null && pos.n >= 5 ? `${pos.n} 家中第 ${fmtNum(pos.rank, 0)}` : '資料不足'} testid="biz-peer" />
+      </List>
+      {ok(q.pct) ? <p class="ds-line" data-testid="biz-pct">全市場第 {fmtNum(q.pct, 0)} 百分位：跨產業的比較，只供參考。</p> : null}
+      <button type="button" class="score-link ui-foot qv-link" onClick={() => onSeg('f')} data-testid="to-quality">查看生意體質</button>
     </Section>
   );
 }
 
-/** 詳情頁內容：三個問題依序往下排（不用第二層分段控制） */
+/** 詳情頁內容：賺的錢去哪（賺不賺錢、能賺多久在 ROIC 診斷卡） */
 export function QualityDetail({ h }: { h: StockHistory }) {
   const q = qualityOf(h);
-  if (q.status !== 'ok') {
-    return <List><EmptyRow>{q.status === 'fin' ? `${earnSentence(q)}。銀行、保險、證券的報表沒有營業利益與流動負債，不算 ROIC` : '資料累積中：這檔還沒有可以計算 ROIC 的季財報'}</EmptyRow></List>;
-  }
-  const s = qualitySeries(q);
-  const kind = kindOf(q);
-  const years = s.labels.map((label, i) => ({ label: label === TTM_LABEL ? `${TTM_LABEL}（${q.period}）` : label, roic: s.roic[i], revenue: s.revenue[i], margin: s.margin[i] })).reverse();
   const pay = payoutText(q);
   const cash = cashSentence(q);
   const ins = q.insiders ?? null;
-  const spread = ok(q.spread) ? `${q.spread > 0 ? '+' : q.spread < 0 ? MINUS : ''}${fmtNum(Math.abs(q.spread), 1)}` : '—';
   return (
     <>
-      <Section title="賺不賺錢" id="q-earn" aside={q.period} testid="q-earn" info={<QualityInfo />}>
-        <Conclusion testid="q-earn-concl">{glueNumbers(earnSentence(q))}</Conclusion>
-        <Card><HurdleBar q={q} /></Card>
-        <List>
-          <Row label={<Term id="roic">ROIC（簡式）</Term>} sub={`和門檻差 ${spread} 個百分點`} value={pct(q.roic)} />
-          <Row label={<Term id="nopat_margin">稅後營業利益率</Term>} sub="每 100 元營收留下多少" value={pct(q.nopat_margin)} />
-          <Row label={<Term id="capital_turnover">資本周轉</Term>} sub="每 1 元投入資本做多少營收" value={<Num v={q.turnover} digits={2} unit="次" />} />
-          <Row label={<Term id="roe_roic_gap">ROE 與 ROIC 的差距</Term>} sub={gapSentence(q) ?? 'ROE 未公布'} subWide
-            value={ok(q.gap) ? <Signed v={q.gap} digits={1} unit="百分點" tone="plain" /> : '—'} />
-          {cash ? <Row label={<Term id="cash_conversion">營業現金流 ÷ 淨利</Term>} sub={cash} subWide value={pct(q.cash_conv, 0)} testid="q-cash" /> : null}
-        </List>
-      </Section>
-
-      <Section title="能賺多久" id="q-last" testid="q-last" info={
-        <>
-          <p>年度 ROIC（每年第 4 季＝全年），最多看近 {qualityConfig.history.max_years} 年；最新一季不是第 4 季時，最後一點是近四季。</p>
-          <p>中位數＝景氣回到平常時大約的水準。新增投入的報酬＝（現在 − 3 年前的稅後營業利益）÷（現在 − 3 年前的投入資本）；投入資本增加不到 5% 時不計算。</p>
-          <p>營收另外畫一張圖：兩者單位不同，不放在同一個軸上；兩張圖的年份上下對齊。</p>
-        </>
-      }>
-        <Conclusion testid="q-last-concl">{glueNumbers(lastSentence(q))}</Conclusion>
-        {s.labels.length >= 2 ? (
-          <>
-            <SeriesChart dates={s.labels} axisKey="roic" height={180} zero label={`年度 ROIC 與門檻。${seriesSummary(q)}`} testid="roic-chart"
-              format={(v) => `${fmtNum(v, 1)}%`} tickFormat={(v) => `${fmtNum(v, 0)}%`}
-              series={[
-                { id: 'roic', name: 'ROIC', color: MONO.main, values: s.roic, main: true },
-                { id: 'hurdle', name: '門檻', color: MONO.bench, values: s.hurdle, dash: 'dash', thin: true, noLegend: true },
-              ]} />
-            <SeriesChart dates={s.labels} axisKey="rev" height={120} zero label="年度營收（億元）；年份與上方的 ROIC 圖對齊" testid="revenue-chart"
-              format={(v) => `${fmtNum(v, 0)} 億`} tickFormat={(v) => fmtNum(v, 0)}
-              series={[{ id: 'rev', name: '營收', color: MONO.bench, values: s.revenue }]} />
-          </>
-        ) : <List><EmptyRow>{historyGap(q) ?? '年度資料不足，還畫不出走勢'}</EmptyRow></List>}
-        <List>
-          <Row label={<Term id="mid_cycle_roic">中位數</Term>} sub={ok(q.median) ? `近 ${q.n_years} 年` : (historyGap(q) ?? `滿 ${MIN_YEARS} 年才計算`)} subWide value={pct(q.median)} />
-          <Row label={<Term id="incr_roic">新增投入的報酬</Term>} sub={incrSentence(q)} subWide value={pct(q.incr_roic)} />
-          <Row label={<Term id="biz_type">生意類型</Term>} sub={kindRule(kind) ?? historyGap(q) ?? ''} subWide value={<Tag>{kindName(kind)}</Tag>} testid="q-kind" />
-        </List>
-        {years.length ? (
-          <div class="ui-card">
-            <Table caption="各年度與近四季的營收、營業利益率、ROIC" testid="q-years" rowKey={(r) => r.label} rows={years} cols={[
-              { key: 'y', label: '期間', render: (r) => r.label },
-              { key: 'r', label: '營收(億)', align: 'r', width: '5rem', render: (r) => (ok(r.revenue) ? fmtNum(r.revenue, r.revenue >= 100 ? 0 : 1) : '—') },
-              { key: 'm', label: '營益率', align: 'r', width: '4.5rem', render: (r) => pct(r.margin) },
-              { key: 'c', label: 'ROIC', align: 'r', width: '4.5rem', render: (r) => pct(r.roic) },
-            ]} />
-          </div>
-        ) : null}
-      </Section>
-
+      <List chev>
+        <Row label="賺不賺錢、能賺多久" sub="標準化 ROIC、壞年份、方向與同業位置在 ROIC 診斷卡" href={`#/stock/${h.code}/roic`} testid="q-to-roic" />
+      </List>
       <Section title="賺的錢去哪" id="q-pay" testid="q-pay" info={
         <>
+          <p>營業現金流 ÷ 淨利＝近四季營業活動的淨現金流 ÷ 歸屬母公司淨利：長期明顯低於 100%，代表帳上的獲利還沒有收到現金。</p>
           <p>盈餘配發率＝當年除息的每股現金股利合計 ÷ 前一年度每股盈餘；今年還沒過完，不列。前一年度虧損時不計算。</p>
           <p>董監持股設質＝董事與監察人設質的股數 ÷ 他們的持股合計（每月公布；經理人與大股東不計）。設質比例高，代表大股東把持股拿去借錢，股價下跌時可能被迫處分。</p>
           <p>買回庫藏股還沒有接入，如實標示「資料源待處理」。</p>
         </>
       }>
         {pay ? <Conclusion testid="q-pay-concl">{glueNumbers(pay)}</Conclusion> : <List><EmptyRow testid="q-pay-empty">配息資料累積中：還沒有完整年度的配息與財報</EmptyRow></List>}
+        {cash ? (
+          <List>
+            <Row label={<Term id="cash_conversion">營業現金流 ÷ 淨利</Term>} sub={cash} subWide value={pct(q.cash_conv, 0)} testid="q-cash" />
+          </List>
+        ) : null}
         {(q.payout ?? []).length ? (
           <div class="ui-card">
             <Table caption="現金股利與盈餘配發率" testid="q-payout" rowKey={(r) => String(r[0])} rows={(q.payout ?? []).slice().reverse()} cols={[
@@ -251,10 +164,6 @@ export function QualityDetail({ h }: { h: StockHistory }) {
         ) : null}
         <p class="ui-foot ui-muted qv-pending" data-testid="q-pending">{pendingText(q)}</p>
       </Section>
-
-      <List chev>
-        <Row label="看全市場的生意體質" sub="四個走向、類型、ROIC 由高到低" href="#/explore/quality" testid="to-market-quality" />
-      </List>
     </>
   );
 }

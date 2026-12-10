@@ -20,7 +20,7 @@ const cal = makeCalendar({ closed: [] });
 describe('推翻條件', () => {
   it('條件成立＝已觸發；欄位沒有資料不算觸發，寫「資料累積中」', () => {
     const b = { field: 'roic', op: '<' as const, value: 20 };
-    expect(breakerText(b)).toBe('ROIC（簡式）低於 20%');
+    expect(breakerText(b)).toBe('ROIC低於 20%');
     expect(breakerStatus(b, row({ roic: 31.3 }))).toMatchObject({ triggered: false, known: true, currentText: '現在 31.3%' });
     expect(breakerStatus(b, row({ roic: 12 })).triggered).toBe(true);
     expect(breakerStatus(b, row({ roic: null }))).toMatchObject({ triggered: false, known: false, currentText: '資料累積中' });
@@ -31,7 +31,7 @@ describe('推翻條件', () => {
     const groups = new Set(breakerFields().map((f) => f.group));
     expect([...groups].sort()).toEqual(['估值', '基本面', '生意體質'].sort());
     expect(breakerFields()[0].group).toBe('生意體質');
-    expect(defaultBreaker(row({ roic: 30 }))).toEqual({ field: 'roic', op: '<', value: qualityConfig.hurdle_pct });
+    expect(defaultBreaker(row({ roic: 30 }))).toEqual({ field: 'roic', op: '<', value: 24 }); // 2026-12：沒有固定門檻，草稿用目前的八成
     expect(defaultBreaker(row())).toEqual({ field: 'revenue_yoy_3m', op: '<', value: 0 });
   });
 });
@@ -118,7 +118,7 @@ describe('簡報的論點提醒', () => {
     const by = new Map([['2330', row({ roic: 5.8 })], ['2603', row({ code: '2603' })]]);
     const r = reminders([t1, t2], by, '2026-10-09', cal);
     expect(r.map((x) => [x.code, x.kind, x.when])).toEqual([['2330', 'breaker', '5.8%'], ['2603', 'event', '今天'], ['2330', 'event', '1 個交易日後']]);
-    expect(r[0].text).toBe('碰到推翻條件：ROIC（簡式）低於 8%');
+    expect(r[0].text).toBe('碰到推翻條件：ROIC低於 8%');
     const due = dueItems(t1, by.get('2330'), '2026-10-09', cal);
     const seen = acknowledge(t1, due, '2026-10-09T12:00:00.000Z');
     expect(seen.reviewedAt).toBe('2026-10-09T12:00:00.000Z');
@@ -131,15 +131,16 @@ describe('簡報的論點提醒', () => {
   });
 });
 
-describe('檢查表：生意類型（只記錄，不留白）', () => {
-  it('有類型：名稱＋ROIC；金融業；沒有資料寫原因', () => {
-    expect(bizItem(row({ biz_type: 'steady', roic: 31.3 }))).toMatchObject({ kind: 'steady', short: qualityConfig.labels.steady.name, main: '31.3%', missing: null });
-    expect(bizItem(row({ biz_type: 'fin', roic: null }))).toMatchObject({ kind: 'fin', short: qualityConfig.labels.fin.name });
-    expect(bizItem(row({ biz_type: null, roic: null }))).toMatchObject({ kind: null, short: '資料累積中' });
-    expect(bizItem(row()).missing).toContain('還沒有生意體質欄位');
+describe('檢查表：生意體質（只記錄，不留白；2026-12 起沒有類型標籤與固定門檻）', () => {
+  it('有標準化 ROIC：只列事實；金融業；沒有資料寫原因', () => {
+    expect(bizItem(row({ roic: 31.3 }))).toMatchObject({ kind: 'ok', short: '標準化 ROIC 31.3%', main: '31.3%', missing: null });
+    expect(bizItem(row({ roic: 31.3 })).short).not.toMatch(/高且穩|門檻/);
+    expect(bizItem(row({ industry: '金融保險業', roic: null }))).toMatchObject({ kind: 'fin', short: qualityConfig.labels.fin.name });
+    expect(bizItem(row({ roic: null }))).toMatchObject({ kind: null, short: '資料不足' });
+    expect(bizItem(row({ roic: null })).missing).toContain('標準化 ROIC');
     expect(bizItem(undefined).short).toBe('資料不足');
-    expect(bizSnapshot(row({ biz_type: 'near', roic: 9 }), '2026-11-13')).toMatchObject({ source: 'auto', result: qualityConfig.labels.near.name, numbers: { biz_type: 'near', roic: 9 }, date: '2026-11-13' });
-    expect(bizSnapshot(row(), null).result).toBeNull();
+    expect(bizSnapshot(row({ roic: 9 }), '2026-11-13')).toMatchObject({ source: 'auto', result: '標準化 ROIC 9.0%', numbers: { roic: 9 }, date: '2026-11-13' });
+    expect(bizSnapshot(row({ roic: null }), null).result).toBeNull();
   });
 });
 

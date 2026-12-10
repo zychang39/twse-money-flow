@@ -51,7 +51,7 @@ const StockMomentum = lazy(() => import('./pages/StockMomentum'));
 const StockScores = lazy(() => import('./pages/StockScores'));
 const StockChipDetail = lazy(() => import('./pages/StockChipDetail'));
 const StockQuality = lazy(() => import('./pages/StockQuality'));
-const Quality = lazy(() => import('./pages/Quality'));
+const StockRoic = lazy(() => import('./pages/StockRoic'));
 const Evidence = lazy(() => import('./pages/Evidence'));
 const Strategies = lazy(() => import('./pages/Strategies'));
 const Leverage = lazy(() => import('./pages/Leverage'));
@@ -81,6 +81,7 @@ function Page({ parts }: { parts: string[] }) {
         case 'scores': return <StockScores code={code} />;
         case 'c': return <StockChipDetail code={code} card={d ?? 'qfii'} />;
         case 'q': return <StockQuality code={code} />;
+        case 'roic': return <StockRoic code={code} />;
         default: return <Placeholder title="找不到頁面" back={`/stock/${b}`} />;
       }
     }
@@ -96,7 +97,6 @@ function Page({ parts }: { parts: string[] }) {
         case 'disposition': return <Disposition />;
         case 'margin': return <MarginFlow />;
         case 'attribution': return <Attribution />;
-        case 'quality': return <Quality />;
         case 'evidence': return <Evidence />;
         case 'strategies': return <Strategies id={c} />;
         case 'leverage': return <Leverage />;

@@ -324,8 +324,8 @@ export function ItemDetail({ k, item, doc, override, onSet }: {
 export function ExtraRows({ biz, thesis, onOpenThesis }: { biz: BizItem; thesis: Thesis | null | undefined; onOpenThesis: () => void }) {
   const written = !!thesis && !completeness(thesis).empty;
   return (
-    <List tags chev testid="ck-extra" label="生意類型與論點" class="ck-extra">
-      <Row label="生意類型" testid="ck-row-biz" ariaLabel={`生意類型：${biz.short}`}
+    <List tags chev testid="ck-extra" label="生意體質與論點" class="ck-extra">
+      <Row label="生意體質" testid="ck-row-biz" ariaLabel={`生意體質：${biz.short}`}
         value={biz.kind ? biz.short : <span class="ui-muted">{biz.short}</span>} subWide sub={biz.basis} />
       <Row label="論點" testid="ck-row-thesis" onClick={onOpenThesis} ariaLabel={`論點：${written ? '已寫' : '未寫'}`}
         value={written ? '已寫' : <span class="ui-muted">未寫</span>} subWide sub={written && thesis ? thesisSub(thesis) : '選填・研究筆記，不影響送出'} />

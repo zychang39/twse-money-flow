@@ -94,15 +94,14 @@ export default function Methodology() {
         </ul>
       </Section>
 
-      <Section title="生意體質（簡式 ROIC）">
+      <Section title="生意體質（標準化 ROIC）">
         <ul class="small md-list">
-          <li>稅後營業利益＝近四季營業利益 ×（1 − 有效稅率）；有效稅率＝所得稅 ÷ 稅前淨利，限制在 {qc.tax.min * 100}%～{qc.tax.max * 100}%（稅前淨利 ≤ 0 時用 {qc.tax.default * 100}%）。營業虧損時不計稅盾。</li>
-          <li>投入資本（簡式）＝資產總計 − 流動負債，取期初與期末的平均。沒有扣帳上多餘的現金，短期借款不算在內。</li>
-          <li>ROIC＝稅後營業利益 ÷ 投入資本＝稅後營業利益率 × 資本周轉。資金成本門檻 {qc.hurdle_pct}%（全站相同）；上下 {qc.near_band} 個百分點以內標示「接近門檻」。</li>
-          <li>年度 ROIC 最多看 {qc.history.max_years} 年；滿 {qc.history.min_years} 年才計算中位數與分類。新增投入的報酬＝（現在 − {qc.incremental.years} 年前的稅後營業利益）÷（現在 − {qc.incremental.years} 年前的投入資本），投入資本增加不到 {qc.incremental.min_capital_growth_pct}% 時不計算。</li>
-          {(['steady', 'cyclical', 'fading'] as const).map((k) => <li key={k}>{qc.labels[k].name}：{qc.labels[k].rule}。</li>)}
+          <li>稅後營業利益＝營業利益 ×（1 − 有效稅率）；有效稅率＝所得稅 ÷ 稅前淨利。稅前淨利 ≤ 0 或稅率不在 {qc.standard.tax_min * 100}%～{qc.standard.tax_max * 100}% 時，改用近 {qc.standard.tax_years} 個會計年度合理稅率的中位數並註記。</li>
+          <li>年底投入資本＝股東權益（含非控制權益）＋有息負債（短期借款、應付短期票券、一年內到期長期負債、應付公司債、長期借款）− 超額現金；超額現金＝現金及約當現金＋流動金融資產超過營收 {qc.standard.op_cash_pct * 100}% 的部分。</li>
+          <li>ROIC＝稅後營業利益 ÷ 年初與年底投入資本的平均＝稅後營業利益率 × 資本周轉。全站只用這一種算法；缺科目的公司顯示「資料不足」。</li>
+          <li>沒有固定的及格線，也不給類型標籤：高低只跟同業籃子比（同一個細族群、至少 {qc.standard.peers_min} 家、同一口徑）。診斷卡另外列出不扣超額現金、不含商譽、加回租賃、研發資本化等版本，寫成區間；三項規則判定與推翻條件見研究流程 › ④ 診斷。</li>
           <li>盈餘配發率＝當年除息的每股現金股利合計 ÷ 前一年度每股盈餘。</li>
-          <li>金融業的報表沒有營業利益與流動負債，不計算 ROIC。財報數字依法定申報期限生效。類型與高低只描述過去的財報數字，不是推薦。</li>
+          <li>金融保險不適用。財報數字依法定申報期限生效。這些數字只描述過去的財報，依規則產生，不是推薦。</li>
         </ul>
       </Section>
 

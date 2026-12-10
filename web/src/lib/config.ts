@@ -115,19 +115,17 @@ export const labStrategy = (presetId: string | null | undefined): StrategyDef | 
 
 // ---------- 生意體質（config/quality.yml；2026-11） ----------
 import qualityYml from '../../../config/quality.yml';
-/** 類型（steady｜cyclical｜fading）或高低（above｜near｜below）或 fin；名稱直接寫條件（產品原則 9），course＝課程裡的對應名稱 */
-export type BizKind = 'steady' | 'cyclical' | 'fading' | 'above' | 'near' | 'below' | 'fin';
+/** 2026-12：只剩金融業另計（固定門檻與「報酬高且穩」這類類型標籤已拿掉；高低改看同業籃子） */
+export type BizKind = 'fin';
 export interface QualityLabel { name: string; rule: string; course?: string }
 export interface EvidenceTag { id: string; name: string; ask?: string }
 export interface QualityConfig {
-  hurdle_pct: number;
-  near_band: number;
-  tax: { min: number; max: number; default: number };
+  /** 標準化 ROIC 的口徑參數（pipeline 與前端 lib/research 共用） */
+  standard: { op_cash_pct: number; tax_min: number; tax_max: number; tax_years: number; rd_years: number; peers_min: number };
   history: { min_years: number; max_years: number; start_year: number };
   incremental: { years: number; min_capital_growth_pct: number };
   cash: { ok: number; low: number };
   change_years: number;
-  types: { steady: { years: number; margin: number }; cyclical: { swing: number; legs: number }; fading: { down_years: number } };
   labels: Record<BizKind, QualityLabel>;
   flags: { low_percentile: number; peak_margin_percentile: number };
   evidence: { source: EvidenceTag[]; directness: EvidenceTag[]; timing: EvidenceTag[]; same_kind_ask: string };
