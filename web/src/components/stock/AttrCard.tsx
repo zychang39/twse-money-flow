@@ -27,10 +27,13 @@ export function AttrCard({ code, href }: { code: string; href: string }) {
         interp={loading ? null : f.error || s.error ? '資料暫時無法取得' : '只算普通股；上市未滿 24 個月或成交太少時無法估計'} />
     );
   }
+  // 殘差的顯著性（單一年度、單一個股的殘差分不出能力與運氣）
+  const model = s.data && s.data.full && s.data.full.alpha !== null ? s.data.full : s.data?.capm;
+  const alphaNote = (t: number | null | undefined) => (t === null || t === undefined ? 't 值資料不足' : `t 值 ${fmtNum(t, 1)}${Math.abs(t) < 2 ? '，統計上與 0 無法區分' : '，統計上顯著，仍可能是運氣'}`);
   const layers = [
     { k: '市場 Beta', v: d.rf + d.market },
     { k: '因子與產業', v: d.total - d.rf - d.market - d.alpha },
-    { k: 'Alpha', v: d.alpha },
+    { k: '剩下的', v: d.alpha },
   ];
   const max = Math.max(0.01, ...layers.map((x) => Math.abs(x.v)));
   const range = f.data && idx.length ? `${f.data.months[idx[0]]}～${f.data.months[idx[idx.length - 1]]}` : '';
@@ -42,8 +45,8 @@ export function AttrCard({ code, href }: { code: string; href: string }) {
   ].filter(Boolean).join(' × ') : null;
   return (
     <SummaryCard title="報酬來源" href={href} testid="mom-attr" vt="mom-attr"
-      conclusion={<>Alpha {fmt(d.alpha)}<span class="key-unit">（近 1 年）</span></>}
-      interp={<>{wind ? <span data-testid="mom-attr-wind">{wind}・</span> : null}β {fmtNum(d.beta, 2)} {exposureText('mkt', d.beta, null)}・<span class="nowrap">{range}</span> 各月報酬加總 {fmt(d.total)}</>}>
+      conclusion={<>扣掉市場與因子後 {fmt(d.alpha)}<span class="key-unit">（近 1 年）</span></>}
+      interp={<><span data-testid="mom-attr-t">{alphaNote(model?.alpha_t)}・</span>{wind ? <span data-testid="mom-attr-wind">{wind}・</span> : null}β {fmtNum(d.beta, 2)} {exposureText('mkt', d.beta, null)}・<span class="nowrap">{range}</span> 各月報酬加總 {fmt(d.total)}</>}>
       <span class="attr-mini" role="table" aria-label="近 1 年報酬的三層拆解">
         {layers.map((x) => (
           <span key={x.k} class="attr-mini-row" role="row">

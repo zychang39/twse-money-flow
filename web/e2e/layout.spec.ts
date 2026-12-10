@@ -9,7 +9,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { revealAllSections } from './helpers';
+import { revealAllSections, seed } from './helpers';
 
 const FIX = new URL('./fixtures/', import.meta.url);
 const fixture = (name: string) => readFileSync(new URL(name, FIX), 'utf8');
@@ -36,6 +36,19 @@ const VIEWPORTS = [
   { width: 375, height: 667 },
   { width: 440, height: 956 },
 ];
+
+// 研究流程（2026-12）：排名與診斷要先有一份優勢池（IndexedDB 的設定 research）
+const POOL_REASON = '在這個產業工作過十年，知道客戶換供應商的成本與交期怎麼談';
+const researchSeed = (extra: Record<string, unknown> = {}) => ({
+  v: 1,
+  pool: ['2330', '2454', '2317', '1101', '2412', '3105', '5347', '2882'].map((code) => ({ code, addedAt: '2026-09-01', reason: POOL_REASON, headReason: '市場低估了折舊結束後的獲利', sameWind: { same: false, note: '兩個來源' } })),
+  ...extra,
+});
+const withPool = (hash: string, testid: string, extra: Record<string, unknown> = {}) => async (p: Page) => {
+  await seed(p, { settings: [{ key: 'research', value: researchSeed(extra) }] });
+  await p.goto(hash);
+  await expect(p.getByTestId(testid)).toBeVisible();
+};
 
 const PAGES: { name: string; hash: string; prepare?: (page: Page) => Promise<void> }[] = [
   { name: '今晚', hash: '#/' },
@@ -74,8 +87,17 @@ const PAGES: { name: string; hash: string; prepare?: (page: Page) => Promise<voi
   { name: '搜尋', hash: '#/search' },
   { name: '日誌', hash: '#/discipline/journal' },
   // 2026-11：生意體質（探索頁、個股詳情頁）與研究筆記（清單、編輯）
-  { name: '生意體質', hash: '#/explore/quality', prepare: async (p) => { await expect(p.getByTestId('quality-table')).toBeVisible(); } },
-  { name: '個股生意體質', hash: '#/stock/2330/q', prepare: async (p) => { await expect(p.getByTestId('q-years')).toBeVisible(); } },
+  { name: '個股生意體質', hash: '#/stock/2330/q', prepare: async (p) => { await expect(p.getByTestId('q-payout')).toBeVisible(); } },
+  { name: '個股 ROIC 診斷卡', hash: '#/stock/2330/roic', prepare: async (p) => { await expect(p.getByTestId('diag-denom')).toBeVisible(); } },
+  // 2026-12：研究流程・第一階段的五段（排名、診斷先寫入一份優勢池）
+  { name: '研究流程・風向', hash: '#/explore/attribution', prepare: async (p) => { await expect(p.getByTestId('rs-steps')).toBeVisible(); } },
+  { name: '研究流程・優勢池', hash: '#/explore/attribution?seg=pool', prepare: withPool('#/explore/attribution?seg=pool', 'pool-pane') },
+  { name: '研究流程・優勢池・找公司', hash: '#/explore/attribution?seg=pool&view=find', prepare: async (p) => { await expect(p.getByTestId('pick-pane')).toBeVisible(); } },
+  { name: '研究流程・排名', hash: '#/explore/attribution?seg=rank', prepare: withPool('#/explore/attribution?seg=rank', 'rank-table') },
+  { name: '研究流程・診斷', hash: '#/explore/attribution?seg=diag', prepare: withPool('#/explore/attribution?seg=diag', 'diag-denom', { picks: { codes: ['2330', '2454'], why: '' } }) },
+  ...([['穩健性', 'robust', 'rank-robust'], ['圖', 'chart', 'rank-chart']] as const).map(([n, v, id]) => ({ name: `研究流程・排名・${n}`, hash: `#/explore/attribution?seg=rank&rv=${v}`, prepare: withPool(`#/explore/attribution?seg=rank&rv=${v}`, id) })),
+  ...([['壞年份', 'bad', 'diag-bad'], ['方向', 'dir', 'diag-dir'], ['價格', 'price', 'diag-price'], ['判定', 'verdict', 'diag-verdicts']] as const).map(([n, v, id]) => ({ name: `個股 ROIC 診斷卡・${n}`, hash: `#/stock/2330/roic?dv=${v}`, prepare: async (p: Page) => { await expect(p.getByTestId(id)).toBeVisible(); } })),
+  { name: '研究流程・拆解', hash: '#/explore/attribution?code=2330&p=6', prepare: async (p) => { await expect(p.getByTestId('attr-rulers')).toBeVisible(); } },
   { name: '研究筆記', hash: '#/discipline/thesis' },
   { name: '研究筆記（編輯）', hash: '#/discipline/thesis/2330', prepare: async (p) => { await expect(p.getByTestId('thesis-editor')).toBeVisible(); } },
   { name: '統計', hash: '#/discipline/stats' },
