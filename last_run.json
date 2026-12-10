@@ -1,18 +1,22 @@
 {
- "task": "catchup",
- "at": "2026-12-11T05:44:05+08:00",
+ "task": "kbar",
+ "at": "2026-12-11T07:36:18+08:00",
  "requests": 0,
- "ok": 0,
+ "ok": 1,
  "failed": [],
  "pending": [],
- "revised": [],
- "missing_before": [],
- "missing_after": [],
- "fixed": [],
- "attempt": 1,
- "retry": false,
- "poll_at": null,
- "progressed": false,
- "quick": false,
- "relay": "2026-12-11T10:44+08:00"
+ "kbar_target": "2026-12-10",
+ "fetched": 3,
+ "rows": 120,
+ "covered": 2353,
+ "total": 2393,
+ "remaining": 0,
+ "unfinished": 0,
+ "progressed": true,
+ "pruned": 0,
+ "by_tier": {
+  "1": 1,
+  "2": 0,
+  "3": 2
+ }
 }
