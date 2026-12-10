@@ -1,30 +1,22 @@
 {
- "task": "catchup",
- "at": "2026-12-10T15:13:01+08:00",
- "requests": 139,
- "ok": 36,
+ "task": "kbar",
+ "at": "2026-12-10T15:46:20+08:00",
+ "requests": 0,
+ "ok": 1,
  "failed": [],
  "pending": [],
- "format_warnings": [
-  "twse_fulldelivery"
- ],
- "revised": [],
- "missing_before": [
-  "quotes",
-  "index",
-  "intraday"
- ],
- "missing_after": [],
- "fixed": [
-  "index",
-  "intraday",
-  "quotes"
- ],
- "attempt": 1,
- "retry": false,
- "poll_at": null,
+ "kbar_target": "2026-12-10",
+ "fetched": 2390,
+ "rows": 352884,
+ "covered": 2350,
+ "total": 2390,
+ "remaining": 0,
+ "unfinished": 0,
  "progressed": true,
- "quick": false,
- "relay": "2026-12-10T16:02+08:00",
- "kbar_dispatched": true
+ "pruned": 1,
+ "by_tier": {
+  "1": 500,
+  "2": 510,
+  "3": 1380
+ }
 }
