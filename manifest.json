@@ -981,7 +981,7 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-11T00:44+08:00",
+  "at": "2026-12-11T03:30+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
@@ -2069,34 +2069,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-08T20:52:16+08:00",
-   "attempt": 4,
-   "failed": [
-    "twse_qfii 2026-12-08 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!",
-    "twse_qfii 2026-12-08 外資持股比：預期時間已過仍未取得（第 4 次補抓）"
-   ],
-   "fixed": [
-    "margin_flash"
-   ],
-   "missing_after": [
-    "qfii"
-   ],
-   "missing_before": [
-    "qfii",
-    "margin_flash"
-   ],
-   "ok": 4,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": true,
-   "relay": "2026-12-08T22:02+08:00",
-   "requests": 3,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-08T21:04:30+08:00",
    "attempt": 1,
    "failed": [],
@@ -3043,6 +3015,24 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-11T03:30:03+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "skip:2026-12-11T05:44+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3766,6 +3756,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-11T00:44:27+08:00",
+ "updated_at": "2026-12-11T03:30:03+08:00",
  "version": 1
 }
