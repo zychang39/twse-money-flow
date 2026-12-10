@@ -40,12 +40,14 @@ function useOptimisticOrder(groups: string[]): [string[], (next: string[]) => vo
 interface BarDrag { from: number; to: number; dx: number; w: number; gap: number }
 
 /** 群組列：使用者群組…｜系統清單｜＋；右邊固定「編輯」。編輯中換成標題與「完成」。 */
-export function GroupBar({ groups, group, onPick, hot, editing, onNew, onEdit, onDone }: {
+export function GroupBar({ groups, group, onPick, hot, extra = [], editing, onNew, onEdit, onDone }: {
   groups: string[];
   group: string;
   onPick: (g: string) => void;
   /** 系統清單（熱門動能）：null＝沒有資料或已隱藏 */
   hot: { id: string; label: string } | null;
+  /** 其他系統清單（2026-12：優勢池）：排在熱門動能後面，只能點選 */
+  extra?: { id: string; label: string }[];
   editing: boolean;
   onNew: () => void;
   onEdit: () => void;
@@ -174,6 +176,11 @@ export function GroupBar({ groups, group, onPick, hot, editing, onNew, onEdit, o
             {hot.label}<span class="sys-mark">系統</span>
           </button>
         ) : null}
+        {extra.map((x) => (
+          <button key={x.id} class="chip system" aria-pressed={group === x.id} data-group={x.id} onClick={() => onPick(x.id)}>
+            {x.label}<span class="sys-mark">系統</span>
+          </button>
+        ))}
         <button class="chip chip-icon" aria-label="新增群組" onClick={onNew} data-testid="group-new"><IconPlus /></button>
       </div>
       {/* 「編輯」固定在右邊，群組再多也看得到（群組在它左邊橫向捲動） */}

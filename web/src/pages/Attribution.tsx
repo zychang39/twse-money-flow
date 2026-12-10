@@ -1,11 +1,15 @@
 /**
- * 探索 › 順風選股（2026-10-27 報酬拆解；2026-11-19 改名並改成三步，DECISIONS #475；#/explore/attribution?seg=&code=&p=）。
- * 依 Freddy〈法人級選股實戰〉單元 1–3 的順序：① 風向（哪一類股票正被市場獎勵）→ ② 找股票（從順風的類型到名單）→
- * ③ 個股（這一檔的報酬有多少來自市場、多少來自它那一類、多少才跟這家公司有關：市場 Beta → 因子與產業 → Alpha）。
- * 定義見 METHODOLOGY §4.12；計算 lib/attribution、lib/tailwind、pipeline/derive/attribution.py。
- * 分析方法，不是買賣建議；不使用買進／賣出字眼。
+ * 探索 › 研究流程・第一階段（2026-10-27 報酬拆解；2026-11-19 順風選股；2026-12-10 改成五步的漏斗，DECISIONS #476；#/explore/attribution?seg=&code=）。
+ * 方法來源：Freddy《法人級選股實戰》第 1–5 則（只取方法，說明自己寫）。先量後質：每一步的產出是「下一步要看誰」，不是結論。
+ *   ① 風向（第 2、3 則）→ 本月的風格與類股狀態（月快照）
+ *   ② 優勢池（第 2、3 則＋作業 1）→ 5–12 家、每家四欄寫完的名單
+ *   ③ 排名（第 4 則＋作業 2）→ QMV 排名表，圈出 2–3 家（季快照）
+ *   ④ 診斷（第 5 則）→ 每家一張 ROIC 診斷卡
+ *   ⑤ 拆解（第 1 則）→ 這一檔的報酬有多少來自市場、多少來自它那一類、多少才跟這家公司有關
+ * 上一步沒完成，下一步照樣可以進去，頂部多一行「還缺：…」。預留第 ⑥ 段「成長」（第 6 則 GARP）：路由 seg=growth 與資料結構已留，先不顯示。
+ * 只呈現計算與證據；分數、狀態、判定都是依規則產生，只排研究順序，不是策略訊號。
  */
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { TopBar } from '../components/Chrome';
 import { BarRow } from '../components/BarRows';
 import { ErrorState } from '../components/DataStatus';
@@ -13,48 +17,91 @@ import { Conclusion } from '../components/kit';
 import { Sheet } from '../components/Sheet';
 import { StockSearch } from '../components/StockSearch';
 import { List, Num, PageTitle, Row, Section, Seg, Signed, Tag } from '../components/ui';
-import { loadAttrFactors, loadAttrStock, loadAttrTailwind, loadSummary } from '../data/api';
+import { loadAttrFactors, loadAttrStock, loadAttrTags, loadAttrTailwind, loadResearchMetrics, loadSummary } from '../data/api';
 import type { AttrFactors, AttrStock, Tailwind } from '../data/types';
 import { useUser } from '../data/useUser';
+import { useResearch } from '../db/research';
 import { useAsync, useSegParam } from '../hooks';
 import {
   ATTR_PERIODS, type AttrPeriod, STYLE_KEYS, STYLE_LABEL, annualAlpha, decompose, exposureText,
   periodRange, rulerFit, rulers, yearsToTell,
 } from '../lib/attribution';
 import { fmtNum } from '../lib/format';
-import { barScale } from '../lib/tailwind';
+import { metricRows, poolLack, poolViews } from '../lib/research/pool';
+import { RESERVED_STEPS, STEPS, type StepKey, monthOf, poolCheck2, progressOf, quarterOf } from '../lib/research/state';
+import { barScale, tagRows } from '../lib/tailwind';
 import { navigate, useRoute } from '../router';
-import { PickPane } from './AttributionPick';
 import { StockWindSection, WindPane } from './AttributionWind';
+import { DiagPane } from './research/Diag';
+import { type PoolData, PoolPane } from './research/Pool';
+import { RankPane } from './research/Rank';
+import { RulesRow } from './research/Rules';
 import '../styles/etf.css';
 import '../styles/explore.css';
+import '../styles/research.css';
 
-const SEGS = [['wind', '① 風向'], ['pick', '② 找股票'], ['stock', '③ 個股']] as const;
-type AttrSeg = (typeof SEGS)[number][0];
+const SEGS = STEPS.map((s) => [s.key, s.name] as const);
+/** 預留：第 ⑥ 段「成長」（第 6 則 GARP）。路由已保留，還沒有內容時導回風向。 */
+const RESERVED: string[] = RESERVED_STEPS.map((s) => s.key);
 const pct = (v: number | null | undefined, d = 1) => <Signed v={v === null || v === undefined ? null : v * 100} digits={d} unit="%" />;
-const DISCLAIMER = '分析方法與研究流程，不提供個股買賣建議。ETF 與指數只是觀察與比較的溫度計；歷史統計不代表未來報酬。';
+const DISCLAIMER = '只呈現計算與證據：分數、狀態、判定都是依規則產生，只排研究順序。ETF 與指數只是觀察與比較的溫度計；歷史統計不代表未來報酬。';
 
 export default function Attribution() {
   const route = useRoute();
-  // 先看風向、再找公司、最後看個股：預設「風向」；網址帶了 code（從個股頁或舊連結過來）而沒有指定分段 → 個股
-  const legacy = route.query.get('seg') === 'factor';
-  const [seg0, setSeg] = useSegParam<AttrSeg>(SEGS.map(([v]) => v), route.query.get('code') ? 'stock' : 'wind', 'seg', 'attr-seg3');
-  const seg: AttrSeg = legacy ? 'wind' : seg0;
+  const q = route.query.get('seg');
+  // 預設「風向」；網址帶了 code（從個股頁或舊連結過來）而沒有指定分段 → 拆解
+  const [seg0, setSeg] = useSegParam<StepKey>(STEPS.map((s) => s.key), route.query.get('code') ? 'stock' : 'wind', 'seg', 'research-seg');
+  // 舊連結：seg=factor → 風向；seg=pick（找股票）→ 優勢池 › 找公司
+  useEffect(() => {
+    if (q !== 'pick') return;
+    const qs = new URLSearchParams(route.query);
+    qs.set('seg', 'pool'); qs.set('view', 'find');
+    navigate(`${route.path}?${qs.toString()}`, true, 'none');
+  }, [q]);
+  const seg: StepKey = q === 'factor' || (q && RESERVED.includes(q)) ? 'wind' : q === 'pick' ? 'pool' : seg0;
   const factors = useAsync(loadAttrFactors, []);
   const wind = useAsync(loadAttrTailwind, []);
+  const tags = useAsync(loadAttrTags, []);
+  const mfile = useAsync(loadResearchMetrics, []);
+  const research = useResearch();
   const f = factors.data ?? null;
   const tw = wind.data ?? null;
+  const metrics = useMemo(() => metricRows(mfile.data), [mfile.data]);
+  const tagList = useMemo(() => tagRows(tags.data), [tags.data]);
+  const pool: PoolData | null = useMemo(() => (research && tw ? { research, tw, tags: tagList, metrics, views: poolViews(research, tw, tagList, metrics) } : null), [research, tw, tagList, metrics]);
+  const chk = pool ? poolCheck2(pool.views) : null;
+  const month = tw ? monthOf(tw.snapshot_date ?? tw.date) : null;
+  // 季快照的期別：名單裡最新的財報期別；沒有財報資料時用資料日所在的季
+  const quarter = pool ? [...pool.views.map((v) => metrics.get(v.entry.code)?.period).filter((x): x is string => !!x)].sort().pop() ?? (mfile.data?.date ? quarterOf(mfile.data.date) : null) : null;
+  const prog = research ? progressOf(research, { month, quarter, poolDone: !!chk?.done, poolLack: chk ? poolLack(chk) : null }) : null;
+  const step = STEPS.find((s) => s.key === seg)!;
+  const lack = prog?.lacks[seg] ?? null;
   const noWind = wind.loading ? null : <p class="ds-line" data-testid="wind-empty">風向的資料累積中（下一次資料更新後出現）</p>;
+  const waiting = !research || wind.loading ? null : noWind;
   return (
     <div class="page" data-testid="attr-page">
       <TopBar back="/explore" />
-      <PageTitle title="順風選股" sub="先看風向・再找股票・最後看個股" />
-      <Seg options={SEGS} value={seg} onChange={setSeg} label="順風選股的三步" sticky testid="attr-seg" />
-      {factors.error ? <ErrorState error={factors.error} /> : !f && !factors.loading ? <p class="ds-line">資料累積中</p> : f ? (
-        seg === 'stock' ? <StockPane f={f} tw={tw} />
-          : !tw ? noWind
-            : seg === 'pick' ? <PickPane tw={tw} /> : <WindPane f={f} tw={tw} />
-      ) : null}
+      <PageTitle title="研究流程" sub="第一階段・先量後質：從風向到診斷" />
+      <ol class="rs-steps" aria-label="第一階段的進度" data-testid="rs-steps">
+        {STEPS.map((s) => (
+          <li key={s.key} class={`${prog?.done[s.key] ? 'done' : ''} ${prog?.next === s.key ? 'next' : ''}`} aria-current={seg === s.key ? 'step' : undefined}
+            aria-label={`${s.n} ${s.name}${prog?.done[s.key] ? '：已完成' : prog?.next === s.key ? '：下一步' : ''}`} data-testid={`rs-step-${s.key}`}>
+            <span class="rs-dot" aria-hidden="true">{prog?.done[s.key] ? '✓' : STEPS.indexOf(s) + 1}</span>
+          </li>
+        ))}
+      </ol>
+      <Seg options={SEGS} value={seg} onChange={setSeg} label="第一階段的五步" sticky testid="attr-seg" />
+      <p class="ds-line rs-gives" data-testid="rs-gives">{step.n} 這一步交出：{step.gives}</p>
+      {lack ? <p class="ds-line" data-testid="rs-lack">還缺：{lack}（照樣可以先往下看）</p> : null}
+      {seg === 'stock' ? (
+        factors.error ? <ErrorState error={factors.error} /> : !f && !factors.loading ? <p class="ds-line">資料累積中</p> : f ? <StockPane f={f} tw={tw} /> : null
+      ) : seg === 'wind' ? (
+        factors.error ? <ErrorState error={factors.error} /> : f && tw ? <WindPane f={f} tw={tw} /> : factors.loading ? null : noWind
+      ) : !pool ? waiting
+        : seg === 'pool' ? <PoolPane d={pool} />
+          : seg === 'rank' ? <RankPane d={pool} file={mfile.data ?? null} quarter={quarter} />
+            : <DiagPane d={pool} code={route.query.get('code')} />}
+      {research && seg !== 'stock' ? <div class="ui-sec"><RulesRow research={research} /></div> : null}
       <p class="ds-line">{DISCLAIMER}</p>
     </div>
   );
@@ -108,19 +155,32 @@ export function StockAttribution({ code }: { code: string }) {
   );
 }
 
-/** 期間切換 ＋ 個股拆解（探索頁與個股頁共用；期間記在網址 p 與 attr-period） */
+/** 持有了幾個月（含進場當月；至少 1）：進場日到資料的最後一個月 */
+function heldMonths(openedAt: string | null, lastMonth: string | undefined): number | null {
+  if (!openedAt || !lastMonth) return null;
+  const n = (Number(lastMonth.slice(0, 4)) - Number(openedAt.slice(0, 4))) * 12 + (Number(lastMonth.slice(5, 7)) - Number(openedAt.slice(5, 7))) + 1;
+  return Number.isFinite(n) ? Math.max(1, n) : null;
+}
+
+/** 期間切換 ＋ 個股拆解（探索頁與個股頁共用）。預設期間：持股用實際持有期間；其他用 1 年（記在網址 p；非持股另記在 attr-period） */
 function AttrStockView({ f, tw, code, nameOf }: { f: AttrFactors; tw: Tailwind | null; code: string; nameOf: (c: string) => string }) {
-  const [period, setPeriod] = useSegParam<AttrPeriod>(ATTR_PERIODS.map(([v]) => v), '12', 'p', 'attr-period');
+  const user = useUser();
+  const opened = (user?.trades ?? []).filter((t) => t.status === 'open' && t.code === code).map((t) => t.openedAt).sort()[0] ?? null;
+  const held = heldMonths(opened, f.months[f.months.length - 1]);
+  const options = held ? ([['hold', `持有 ${held} 個月`], ...ATTR_PERIODS] as const) : ATTR_PERIODS;
+  const [period, setPeriod] = useSegParam<AttrPeriod | 'hold'>(options.map(([v]) => v), held ? 'hold' : '12', 'p', held ? undefined : 'attr-period');
+  const months = period === 'hold' ? held ?? 12 : Number(period);
   const s = useAsync(() => loadAttrStock(code), [code]);
-  const idx = useMemo(() => periodRange(f, Number(period)), [f, period]);
+  const idx = useMemo(() => periodRange(f, months), [f, months]);
   const from = idx.length ? f.months[idx[0]] : null;
   const to = idx.length ? f.months[idx[idx.length - 1]] : null;
   return (
     <>
-      <Seg options={ATTR_PERIODS} value={period} onChange={setPeriod} label="期間" testid="attr-period" />
+      <Seg options={options} value={period} onChange={setPeriod} label="期間" testid="attr-period" />
       <p class="ds-line" data-testid="attr-range">
         {from && to ? `${from}～${to}${f.partial ? '（最後一個月到最新交易日）' : ''}` : ''}
-        {Number(period) < 6 ? '・持有期間太短：差距多半反映消息和情緒，至少放在幾個季度看' : ''}
+        {period === 'hold' ? '・預設用實際持有的期間' : ''}
+        {months < 3 ? '・期間太短，差距多半是消息與情緒' : ''}
       </p>
       {s.error ? <ErrorState error={s.error} /> : s.data === null && !s.loading ? (
         <p class="ds-line">這一檔沒有報酬拆解（只算普通股；上市未滿 24 個月或成交太少時無法估計）</p>
@@ -158,37 +218,82 @@ function StockBody({ f, tw, s, idx, nameOf, code }: { f: AttrFactors; tw: Tailwi
           <BarRow name="同業籃子" sub={s.peers ? `${s.peers.codes.length} 家` : '不足'} bar={rb(r.peer)} value={pct(r.peer)} valueSub={diff(r.peer)} label={`同業籃子 ${fmtPct(r.peer)}`} />
           {r.styleKey ? <BarRow name="風格 ETF" sub={`${STYLE_LABEL[r.styleKey]} ${r.styleEtf}`} bar={rb(r.style)} value={pct(r.style)} valueSub={diff(r.style)} label={`風格 ETF ${STYLE_LABEL[r.styleKey]} ${fmtPct(r.style)}`} testid="attr-ruler-style" /> : null}
         </List>
-        <p class="ds-line">虛線＝這一檔。橫條超過虛線的尺，這一檔落後它；第二行是差幾個百分點。</p>
+        <p class="ds-line">虛線＝這一檔。橫條超過虛線的尺，這一檔落後它；第二行是差幾個百分點。尺是近似：類股的報酬裡同時有市場與產業兩個成分。</p>
       </Section>
 
       {tw ? <StockWindSection tw={tw} s={s} code={code} /> : null}
 
-      {d ? <Layers f={f} tw={tw} s={s} d={d} /> : (
-        <Section title="三層拆解"><p class="ds-line">估計 Beta 需要至少 {f.min_months} 個月的資料</p></Section>
-      )}
-
-      {s.capm ? (
-        <Section title="模型與 Alpha" testid="attr-models"
-          info={<>
-            <p>Alpha 是相對於模型定義的：模型裡放進越多因子，剩下能叫 Alpha 的就越少（Jensen 1968、Carhart 1997、Frazzini 等 2018〈Buffett's Alpha〉）。</p>
-            <p>月 Alpha × 12 為年化；t 值的絕對值 ≥ 2 大約是統計上顯著。CAPM 的 R²＝大盤能解釋的月報酬變動比例；加上同業與風格 ETF 那一列的 R² 用的是週報酬（曝險是用週報酬估的）。</p>
-          </>}>
-          <Conclusion>{s.full && s.full.alpha !== null ? <>加入同業與風格 ETF 後，Alpha 由 {pct(annualAlpha(s.capm))} 變成 {pct(annualAlpha(s.full))}（年化）</> : s.full ? '第二層的月份還不夠算 Alpha，只有 CAPM' : '同業與風格 ETF 的資料還不夠，只有 CAPM'}</Conclusion>
-          <List>
-            <Row label="只用市場（CAPM）" sub={`t 值 ${fmtT(s.capm.alpha_t)}・R² ${fmtR2(s.capm.r2)}`} value={pct(annualAlpha(s.capm))} />
-            {s.full ? <Row label="加上同業與風格 ETF" sub={`t 值 ${fmtT(s.full.alpha_t)}・R² ${fmtR2(s.full.r2)}（週）`} value={pct(annualAlpha(s.full))} /> : null}
-          </List>
-          <p class="ds-line">β：{s.window ? `${s.window[0]}～${s.window[1]}（${s.capm.n} 個月）` : '—'}的月報酬，整段估一次。
-            {s.full?.wwindow ? `同業與風格 ETF 的曝險：近 ${s.full.weeks} 週的週報酬（ETF 掛牌時間短，月報酬太少）；月 Alpha：${s.full.window ? `${s.full.window[0]}～${s.full.window[1]}（${s.full.n} 個月）` : '月份不足'}。` : ''}
-            換一段期間數字會不同，當成估計值看。
-            {s.dropped.length ? `資料太短而沒放進模型：${s.dropped.map((k) => `${STYLE_LABEL[k]}${tw?.styles.find((x) => x.key === k)?.etf ? `（${tw.styles.find((x) => x.key === k)!.etf}）` : ''}`).join('、')}。` : ''}</p>
-        </Section>
-      ) : null}
-
-      {s.capm ? <Exposures s={s} tw={tw} /> : null}
       <PeerSection s={s} nameOf={nameOf} />
-      {s.capm ? <Luck s={s} /> : null}
+      <Advanced f={f} tw={tw} s={s} d={d} />
     </>
+  );
+}
+
+/** 殘差的顯著性：｜t｜< 2 → 統計上與 0 無法區分 */
+export function alphaNote(t: number | null | undefined): string {
+  if (t === null || t === undefined || !Number.isFinite(t)) return 't 值資料不足';
+  return `t 值 ${fmtNum(t, 1)}，${Math.abs(t) < 2 ? '｜t｜< 2：統計上與 0 無法區分' : '｜t｜≥ 2：統計上顯著，仍可能是運氣'}`;
+}
+
+/** 無風險利率的來源一句話（照期間天數折算；抓不到利率時退回固定假設並標示） */
+export function rfText(f: AttrFactors): string {
+  const src = f.rf_source;
+  if (src && src.kind !== 'fixed') return `無風險利率：${src.name}${src.month ? `（${src.month}）` : ''}年率 ${fmtNum((src.annual ?? 0) * 100, 2)}%，照各月天數折算`;
+  return `無風險利率：固定假設年率 ${fmtNum(f.rf_annual * 100, 1)}%（央行利率資料未取得）`;
+}
+
+/**
+ * 進階：迴歸拆解（三層拆解、模型與 Alpha、曝險、能力或運氣）。預設收合：單一年度、單一個股的殘差分不出能力與運氣，
+ * 殘差的大小又取決於模型，所以標題只寫中性的描述，並把顯著性放在同一行。
+ */
+function Advanced({ f, tw, s, d }: { f: AttrFactors; tw: Tailwind | null; s: AttrStock; d: ReturnType<typeof decompose> }) {
+  const [open, setOpen] = useState(false);
+  const model = s.full && s.full.alpha !== null ? s.full : s.capm;
+  const n = s.capm?.n ?? 0;
+  return (
+    <>
+      <Section title="進階：迴歸拆解" testid="attr-advanced"
+        info={<>
+          <p>把報酬拆成市場、因子與產業、剩下的三層，需要先用迴歸估計這一檔對各把尺的敏感度（方法來源：第 1 則的進階試算）。它比三把尺多了很多假設：Beta 隨期間與基準變動、因子不同剩下的就不同，所以預設收合。</p>
+          <p>剩下的那一塊（常被叫做 Alpha）可以是負的；它的大小取決於模型裡放了哪些因子。單一年度、單一檔股票的殘差，統計上分不出能力和運氣：t 值的絕對值小於 2，就當成與 0 無法區分。</p>
+          <p>無風險利率用央行公布的貨幣市場利率（國庫券或商業本票次級市場），照期間的天數折算；抓不到時退回固定假設並標示。</p>
+        </>}>
+        <Conclusion testid="attr-adv-concl">{d ? <>扣掉市場與因子後剩 {pct(d.alpha)}（{alphaNote(model?.alpha_t)}）</> : `估計 Beta 需要至少 ${f.min_months} 個月的資料`}</Conclusion>
+        <p class="ds-line" data-testid="attr-beta-note">β {fmtNum(s.capm?.b.mkt ?? null, 2)}：{s.window ? `${s.window[0]}～${s.window[1]} 的月報酬` : '—'}，{n} 個月{n < 24 ? '（樣本不足：少於 24 個月）' : ''}。</p>
+        {s.dropped.length ? <p class="ds-line" data-testid="attr-dropped">掛牌太短、沒有放進模型的 ETF：{s.dropped.map((k) => `${STYLE_LABEL[k]}${tw?.styles.find((x) => x.key === k)?.etf ? `（${tw.styles.find((x) => x.key === k)!.etf}）` : ''}`).join('、')}。</p> : null}
+        <p class="ds-line" data-testid="attr-rf">{rfText(f)}。</p>
+        <button type="button" class="text-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="attr-adv-toggle">{open ? '收合迴歸拆解' : '展開三層拆解、模型與曝險'}</button>
+      </Section>
+      {open ? (
+        <>
+          {d ? <Layers f={f} tw={tw} s={s} d={d} /> : null}
+          {s.capm ? <Models s={s} tw={tw} /> : null}
+          {s.capm ? <Exposures s={s} tw={tw} /> : null}
+          {s.capm ? <Luck s={s} /> : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Models({ s, tw }: { s: AttrStock; tw: Tailwind | null }) {
+  if (!s.capm) return null;
+  return (
+    <Section title="模型與 Alpha" testid="attr-models"
+      info={<>
+        <p>Alpha 是相對於模型定義的：模型裡放進越多因子，剩下能叫 Alpha 的就越少（Jensen 1968、Carhart 1997、Frazzini 等 2018〈Buffett's Alpha〉）。它可以是負的。</p>
+        <p>月 Alpha × 12 為年化；t 值的絕對值 ≥ 2 大約是統計上顯著。CAPM 的 R²＝大盤能解釋的月報酬變動比例；加上同業與風格 ETF 那一列的 R² 用的是週報酬（曝險是用週報酬估的）。</p>
+      </>}>
+      <Conclusion>{s.full && s.full.alpha !== null ? <>加入同業與風格 ETF 後，年化由 {pct(annualAlpha(s.capm))} 變成 {pct(annualAlpha(s.full))}</> : s.full ? '第二層的月份還不夠，只有 CAPM' : '同業與風格 ETF 的資料還不夠，只有 CAPM'}</Conclusion>
+      <List>
+        <Row label="只用市場（CAPM）" sub={`t 值 ${fmtT(s.capm.alpha_t)}・R² ${fmtR2(s.capm.r2)}`} value={pct(annualAlpha(s.capm))} />
+        {s.full ? <Row label="加上同業與風格 ETF" sub={`t 值 ${fmtT(s.full.alpha_t)}・R² ${fmtR2(s.full.r2)}（週）`} value={pct(annualAlpha(s.full))} /> : null}
+      </List>
+      <p class="ds-line">β：{s.window ? `${s.window[0]}～${s.window[1]}（${s.capm.n} 個月）` : '—'}的月報酬，整段估一次。
+        {s.full?.wwindow ? `同業與風格 ETF 的曝險：近 ${s.full.weeks} 週的週報酬（ETF 掛牌時間短，月報酬太少）；月 Alpha：${s.full.window ? `${s.full.window[0]}～${s.full.window[1]}（${s.full.n} 個月）` : '月份不足'}。` : ''}
+        換一段期間數字會不同，當成估計值看。
+        {s.dropped.length ? `資料太短而沒放進模型：${s.dropped.map((k) => `${STYLE_LABEL[k]}${tw?.styles.find((x) => x.key === k)?.etf ? `（${tw.styles.find((x) => x.key === k)!.etf}）` : ''}`).join('、')}。` : ''}</p>
+    </Section>
   );
 }
 
@@ -306,15 +411,9 @@ function Luck({ s }: { s: AttrStock }) {
   );
 }
 
-/** 三層的結論：Alpha 在總報酬中的份量；其他層合計為負時不寫百分比（會超過 100%） */
+/** 三層的結論：只列數字（不寫「約 N% 跟選股有關」——單一年度、單一個股的殘差分不出能力與運氣） */
 function layerSummary(d: NonNullable<ReturnType<typeof decompose>>) {
-  const share = d.total > 0 && d.alpha >= 0 && d.alpha <= d.total ? Math.round((d.alpha / d.total) * 100) : null;
-  return (
-    <>
-      合計 {pct(d.total)}：市場 {pct(d.rf + d.market)}・因子與產業 {pct(d.total - d.rf - d.market - d.alpha)}・Alpha {pct(d.alpha)}
-      {share !== null ? `（約 ${share}% 跟選股有關）` : ''}
-    </>
-  );
+  return <>合計 {pct(d.total)}：市場 {pct(d.rf + d.market)}・因子與產業 {pct(d.total - d.rf - d.market - d.alpha)}・剩下 {pct(d.alpha)}</>;
 }
 
 /** 領先／落後（不寫「領先 −x」） */

@@ -33,12 +33,25 @@ export const windLabel = (s: WindState | null | undefined, provisional = false):
 /** 兩邊都順風時的第二個問題：同一陣風／不同陣風 */
 export const sameWindLabel = (same: boolean): string => (same ? '同一陣風' : '不同陣風');
 
-/** 兩個數字 → 三種狀態（與 pipeline 的 state_of 相同；順風檢查表的試算用）。r、rm 為小數；near＝幾個百分點內算幾乎一樣 */
-export function windState(r: N, rm: N, near = 1): WindState | null {
+/**
+ * 兩個數字 → 三種狀態（與 pipeline 的 state_of 相同；「自己算一次」用）。r、rm 為小數。
+ * 2026-12：不另訂誤差帶（near 預設 0）——順風＝r > 0 且 r > rm；跟大盤幾乎一樣的情況交給穩健性檢查。
+ */
+export function windState(r: N, rm: N, near = 0): WindState | null {
   if (!ok(r) || !ok(rm)) return null;
   if (r <= 0) return 'head';
   return (r - rm) * 100 > near ? 'tail' : 'neutral';
 }
+
+/**
+ * 類股用來判斷個股的狀態（2026-12）：兩個數字的狀態不同＝權值股帶動，這時類股指數反映的是那一家公司，
+ * 其餘公司看「排除最大權值股的等權籃子」的狀態；沒有帶動就是類股指數的狀態。
+ */
+export const sectorEff = (s: Pick<WindSector, 'state' | 'led' | 'ex_top'>): WindState | null => (s.led && s.ex_top?.state !== undefined ? s.ex_top.state ?? null : s.state);
+/** 類股指數看起來順風、排除最大權值股後不是：列在「權值股帶動」，不計入順風數 */
+export const ledTail = (s: Pick<WindSector, 'state' | 'raw_state' | 'led'>): boolean => !!s.led && (s.raw_state ?? s.state) === 'tail';
+/** 計入順風數的類股：最後的狀態是順風，而且不是權值股帶動 */
+export const countsAsTail = (s: Pick<WindSector, 'state' | 'led'>): boolean => s.state === 'tail' && !s.led;
 
 export interface StyleNow { state: WindState | null; provisional: boolean; r: number | null; rm: number | null }
 
@@ -85,7 +98,7 @@ export interface WindPair { a: string; b: string; corr: number }
  * 同步只是線索：要說得出共同的驅動變數（收入是不是最終來自同一群客戶的同一筆支出）才算判斷。
  */
 export function sameWindPairs(tw: Tailwind, mkt: (number | null)[], cut = tw.same_wind_corr): WindPair[] {
-  const tails = tw.sectors.filter((s) => s.state === 'tail');
+  const tails = tw.sectors.filter(countsAsTail);
   const n = mkt.length;
   const idx = Array.from({ length: Math.min(12, n) }, (_, i) => n - Math.min(12, n) + i);
   const out: WindPair[] = [];
@@ -102,7 +115,8 @@ export interface Overweight { s: string; w: number; wm: number; d: number; state
 
 /** 風格 ETF 跟大盤比、超配最多的幾個類股（至少 1 個百分點；附各自的類股狀態）；沒有持股資料 → [] */
 export function overweights(st: WindStyle, tw: Tailwind, n = 3): Overweight[] {
-  const by = new Map(tw.sectors.map((x) => [x.key, x.state] as const));
+  // 權值股帶動的類股不算順風（看排除最大權值股後的狀態）
+  const by = new Map(tw.sectors.map((x) => [x.key, sectorEff(x)] as const));
   return (st.weights?.rows ?? []).filter((r) => r.d >= 1).slice(0, n).map((r) => ({ ...r, state: by.get(r.s) ?? null }));
 }
 
@@ -168,7 +182,7 @@ export function stockWind(tw: Tailwind, s: Pick<AttrStock, 'main' | 'sector'>): 
   const sector = s.sector ? tw.sectors.find((x) => x.key === s.sector) ?? null : null;
   const now = style ? styleNow(style, tw) : null;
   const styleState = now?.state ?? null;
-  const sectorState = sector?.state ?? null;
+  const sectorState = sector ? sectorEff(sector) : null;
   let sameWind: StockWind['sameWind'] = null;
   if (style && sector && styleState === 'tail' && sectorState === 'tail' && style.weights) {
     const row = style.weights.rows.find((r) => r.s === sector.key);
