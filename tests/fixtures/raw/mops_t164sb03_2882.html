@@ -1,0 +1,94 @@
+
+
+
+<html>
+<head>
+	<title>公開資訊觀測站</title>
+	
+	
+	<link href="css/css2.css" rel="stylesheet" type="text/css" Media="Screen"/> 
+	
+	<script type="text/javascript" src="js/mops2.js"></script>
+	
+	
+	
+</head>
+
+<body>
+
+
+<div id="div01" >
+<center>
+<form action='/mops/web/ajax_t164sb03' method='post' name='fm1' id='fm1' onsubmit='return false;'><input type='hidden' name="id" id="id" value=""><input type='hidden' name="key" id="key" value=""><input type='hidden' name="TYPEK" id="TYPEK" value="sii"><input type='hidden' name="step" id="step" value="2"><input type='hidden' name="year" id="year" value="113"><input type='hidden' name="season" id="season" value="4"><input type='hidden' name="co_id" id="co_id" value=""><input type='hidden' name="firstin" id="firstin" value="1"><table class='hasBorder' align='center' width='50%'><tr><th class='tblHead'>公司代號</th><th class='tblHead'>公司名稱</th><th class='tblHead'></th></tr><tr class = 'even'><td align='center'>2882</td><td align='center'>國泰金</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="2882";ajax1(this.form,"table01");'></td></tr><tr class = 'odd'><td align='center'>28820001</td><td align='center'>國壽</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="5846";ajax1(this.form,"table01");'></td></tr><tr class = 'even'><td align='center'>28820003</td><td align='center'>國泰產險</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="2877";ajax1(this.form,"table01");'></td></tr><tr class = 'odd'><td align='center'>28820004</td><td align='center'>國泰世華</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="5835";ajax1(this.form,"table01");'></td></tr><tr class = 'even'><td align='center'>28820007</td><td align='center'>國泰證券</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="000888";ajax1(this.form,"table01");'></td></tr><tr class = 'odd'><td align='center'>28820012</td><td align='center'>越南國壽</td><td align='center'>&nbsp;</td></tr><tr class = 'even'><td align='center'>28820014</td><td align='center'>世越銀行</td><td align='center'>&nbsp;</td></tr><tr class = 'odd'><td align='center'>28820016</td><td align='center'>國泰期貨</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="021011";ajax1(this.form,"table01");'></td></tr><tr class = 'even'><td align='center'>28820017</td><td align='center'>國泰投顧</td><td align='center'>&nbsp;</td></tr><tr class = 'odd'><td align='center'>28820018</td><td align='center'>越南產險</td><td align='center'>&nbsp;</td></tr><tr class = 'even'><td align='center'>28820019</td><td align='center'>國泰投信</td><td align='center'><input type='button' value='詳細資料' onclick='document.fm1.co_id.value="A00037";ajax1(this.form,"table01");'></td></tr><tr class = 'odd'><td align='center'>28820020</td><td align='center'>CUBC</td><td align='center'>&nbsp;</td></tr><tr class = 'even'><td align='center'>28820022</td><td align='center'>國證香港</td><td align='center'>&nbsp;</td></tr><tr class = 'odd'><td align='center'>28820023</td><td align='center'>國泰世華(中國)</td><td align='center'>&nbsp;</td></tr><tr class = 'even'><td align='center'>28820024</td><td align='center'>國泰產業研發中心</td><td align='center'>&nbsp;</td></tr><tr class = 'odd'><td align='center'>28820025</td><td align='center'>國泰電業</td><td align='center'>&nbsp;</td></tr><tr class = 'even'><td align='center'>28820026</td><td align='center'>CATHAY SINGAPORE</td><td align='center'>&nbsp;</td></tr></table></form>
+</center>
+
+</div>
+
+
+</body>
+
+
+
+<script>
+	try {
+		if(!document.querySelector('#table01')){
+			var table01 = document.createElement("div");
+			table01.id = "table01"; 
+			document.body.appendChild(table01);
+			if(document.querySelector("#div01")){
+				table01.appendChild(div01);
+			};
+		};
+
+		if (document.autoForm!=null && document.autoForm!=undefined && document.autoForm.run.value==''){
+			ajax1(document.autoForm,'div01');
+			document.querySelector('form[name=autoForm]').remove();
+		};
+
+		if (document.autoForm1!=null && document.autoForm1!=undefined && document.autoForm1.run.value==''){
+			ajax1(document.autoForm1,'div01');
+			document.querySelector('form[name=autoForm1]').remove();
+		};
+
+		if (document.autoRunScript!=null && document.autoRunScript!=undefined && document.autoRunScript.run!=null && document.autoRunScript.run.value!=''){
+			let s = document.autoRunScript.run.value;
+			let script = document.createElement("script");
+
+			script.innerText = s;
+			document.body.appendChild(script);
+			document.querySelector('form[name=autoRunScript] > input[name=run]').remove();
+		};
+
+		if (document.autoRunScript1!=null && document.autoRunScript1!=undefined){
+			if (document.autoRunScript1.count!=null && document.autoRunScript1.count!=undefined && document.autoRunScript1.count.value!=''){
+				var count = parseInt(document.autoRunScript1.count.value);
+				for (var i=0;i<count;i++){
+					var run = eval("document.autoRunScript1.run"+i);
+					if (run!=null && run!=undefined && run.value!=''){
+						var s = run.value;
+
+						var script = document.createElement("script");
+						script.textContent = s;
+						document.querySelector("body").appendChild(script);
+
+						run.remove();
+					};
+				};
+			}else if (document.autoRunScript1.run!=null && document.autoRunScript1.run!=undefined && document.autoRunScript1.run.value!=''){
+				var s = document.autoRunScript1.run.value;
+				s = htmlEncode(s);
+				var script = document.createElement("script");
+				script.textContent = s;
+				document.querySelector("body").appendChild(script);
+
+				document.querySelector('form[name=autoRunScript1] > input[name=run]').remove();
+			};
+		};
+	} catch (error) {
+		console.error("Script Error:", error);
+	};
+</script>
+
+
+
+</html>
