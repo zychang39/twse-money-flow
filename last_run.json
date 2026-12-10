@@ -1,6 +1,6 @@
 {
  "task": "catchup",
- "at": "2026-12-10T22:16:42+08:00",
+ "at": "2026-12-11T00:44:27+08:00",
  "requests": 0,
  "ok": 0,
  "failed": [],
@@ -13,5 +13,6 @@
  "retry": false,
  "poll_at": null,
  "progressed": false,
- "quick": false
+ "quick": false,
+ "relay": "2026-12-11T05:44+08:00"
 }
