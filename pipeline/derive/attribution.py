@@ -2,7 +2,9 @@
 
 三層（Sharpe 1964 CAPM、Jensen 1968、Fama–French 1993／2015、Carhart 1997）：
   R_i − R_f = α_i + β_i (R_m − R_f) + Σ_k b_k X_k + ε_i
-- 市場：發行量加權股價「報酬指數」（含息），無風險利率為設定的固定年利率（`config/ui.yml` attribution.rf_annual）。
+- 市場：發行量加權股價「報酬指數」（含息）。無風險利率用中央銀行公布的貨幣市場利率（月資料；國庫券次級市場優先，
+  沒有報價時用商業本票次級市場），每個月的無風險報酬＝年利率 × 當月天數 ÷ 365；取不到這個序列時才用設定的固定年利率
+  （`config/ui.yml` attribution.rf_annual）。
   β 用最近 5 年的月報酬估（CAPM）。
 - 第二層（2026-11-13 起改用查得到的尺；單元 2、3）：X_k＝尺的報酬扣掉它自己的市場 Beta。
   產業：同業籃子——扣掉大盤後股價最常一起動的 5～10 家等權（細尺、不含自己，量 Alpha 用）；
@@ -51,6 +53,7 @@ def settings() -> dict[str, Any]:
 
 def demo_settings() -> dict[str, Any]:
     """示範資料（12 檔、約 15 個月）：放寬檔數與月數門檻，讓本機與 e2e 看得到畫面；數字沒有意義。"""
+    tw = dict(settings()["tailwind"])
     return {
         **settings(),
         "min_universe": 6,
@@ -62,7 +65,82 @@ def demo_settings() -> dict[str, Any]:
         "liquidity_pctile": 0,
         "exposure_min_weeks": 30,
         "model_min_months": 6,
+        # 示範行情沒有風格 ETF：溫度計整段改用追蹤的報酬指數（來源標 index）；特徵籃子的最少檔數放寬
+        "tailwind": {
+            **tw,
+            "demo_index_as_etf": True,
+            "basket": {**tw["basket"], "min_names": 3},
+        },
     }
+
+
+# ------------------------------------------------------------------ 無風險利率
+#: 央行貨幣市場利率的三個序列（依優先順序）：id → 名稱。解析在 pipeline/sources/optional.parse_cbc_rates。
+RF_SERIES: dict[str, str] = {
+    "tb_31_91": "國庫券-次級市場-31-91天",
+    "tb_1_30": "國庫券-次級市場-1-30天",
+    "cp_31_90": "商業本票-次級市場-31-90天",
+}
+
+
+@dataclass
+class RiskFree:
+    """每個月的無風險年利率（小數）。table：月份 → （年利率, 用的是哪一個序列）；fixed：取不到序列時的固定年利率。"""
+
+    fixed: float
+    table: dict[str, tuple[float, str]] = field(default_factory=dict)
+
+    @classmethod
+    def from_rates(cls, rates: pd.DataFrame | None, fixed: float) -> RiskFree:
+        table: dict[str, tuple[float, str]] = {}
+        if rates is not None and not rates.empty and "ym" in rates.columns:
+            for rec in rates.to_dict("records"):
+                for sid in RF_SERIES:
+                    v = rec.get(sid)
+                    if v is not None and v == v:  # 「-」（沒有報價）已在解析時轉成空值
+                        table[str(rec["ym"])] = (float(v) / 100, sid)
+                        break
+        return cls(fixed=fixed, table=table)
+
+    def annual(self, ym: str) -> tuple[float, str]:
+        """（年利率, 來源）。來源：序列 id｜carried:序列 id（那個月沒有報價或還沒公布，沿用之前最近一個有報價的月份）｜fixed。"""
+        if ym in self.table:
+            return self.table[ym]
+        prior = [m for m in self.table if m < ym]
+        if prior:
+            rate, sid = self.table[max(prior)]
+            return rate, f"carried:{sid}"
+        return self.fixed, "fixed"
+
+    def source(self) -> dict[str, Any]:
+        """factors.json 的 rf_source：用的是哪個序列、最新有報價的月份與年利率。"""
+        if not self.table:
+            return {"kind": "fixed", "series": None, "id": None, "month": None, "annual": self.fixed}
+        month = max(self.table)
+        rate, sid = self.table[month]
+        return {
+            "kind": "cbc",
+            "series": RF_SERIES[sid],
+            "id": sid,
+            "month": month,
+            "annual": round(rate, 6),
+            "names": RF_SERIES,
+            "publisher": "中央銀行（貨幣市場利率，月資料）",
+        }
+
+
+def monthly_rf(rf: RiskFree, labels: list[str], last_day: pd.Timestamp, partial: bool) -> tuple[np.ndarray, list[str]]:
+    """每個月的無風險報酬＝年利率 × 當月天數 ÷ 365；最後一個月還沒過完時算到最新交易日。回傳（報酬, 每個月的來源）。"""
+    out = np.full(len(labels), np.nan)
+    used: list[str] = []
+    for j, ym in enumerate(labels):
+        rate, src = rf.annual(ym)
+        days = pd.Period(ym, freq="M").days_in_month
+        if j == len(labels) - 1 and partial:
+            days = int(last_day.day)
+        out[j] = rate * days / 365.0
+        used.append(src)
+    return out, used
 
 
 # ------------------------------------------------------------------ 日期
@@ -87,6 +165,8 @@ class FactorSet:
     pos: list[int] = field(default_factory=list)  # 每個月最後一個交易日的位置
     chars_now: dict[str, pd.Series] = field(default_factory=dict)  # 最新一天的特徵（越高越屬於那一種風格；樣本內）
     mcap_now: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
+    rf_used: list[str] = field(default_factory=list)  # 每個月的無風險利率用的是哪個序列（或 carried／fixed）
+    rf_model: RiskFree | None = None
 
 
 def _pct_rank_breaks(x: pd.Series, lo: float, hi: float) -> tuple[float, float]:
@@ -120,8 +200,12 @@ def build_factors(
     roe: pd.DataFrame,
     market: pd.Series,
     cfg: dict[str, Any] | None = None,
+    rf_rates: pd.DataFrame | None = None,
 ) -> FactorSet:
-    """台股月因子。adj／close／value／pb／roe：交易日 × 代號（同一個 index）；market：報酬指數（同一個 index）。"""
+    """台股月因子。adj／close／value／pb／roe：交易日 × 代號（同一個 index）；market：報酬指數（同一個 index）。
+
+    rf_rates：央行貨幣市場利率（cbc_rates；欄位 ym 與 RF_SERIES 的 id，年利率 %）。沒有 → 用設定的固定年利率。
+    """
     cfg = cfg or settings()
     codes = [c for c in adj.columns if is_common_stock(str(c))]
     adj, close, value = adj[codes], close.reindex(columns=codes), value.reindex(columns=codes)
@@ -136,8 +220,9 @@ def build_factors(
     m_me = market.reindex(adj.index).ffill().iloc[pos]
     mkt = (m_me / m_me.shift(1) - 1).to_numpy()
     ends = pd.DatetimeIndex(adj.index[pos])
-    days = np.r_[np.nan, np.diff(ends.values).astype("timedelta64[D]").astype(float)]
-    rf = (1 + float(cfg["rf_annual"])) ** (days / 365.0) - 1
+    rf_model = RiskFree.from_rates(rf_rates, float(cfg["rf_annual"]))
+    rf, rf_used = monthly_rf(rf_model, labels, last_day, bool(partial))
+    rf[0] = np.nan  # 第一個月沒有期初（上個月底）的價格，報酬與無風險報酬都不算
 
     daily = adj.pct_change(fill_method=None)
     vol = daily.rolling(252, min_periods=200).std()
@@ -204,6 +289,8 @@ def build_factors(
         pos=pos,
         chars_now=chars_now,
         mcap_now=mcap.iloc[pos[-1]],
+        rf_used=rf_used,
+        rf_model=rf_model,
     )
 
 
@@ -376,7 +463,9 @@ def build_weekly(adj: pd.DataFrame, th: tailwind.Thermos | None, fs: FactorSet, 
     ret = (p / p.shift(1) - 1).iloc[1:]
     ends = [str(pd.Timestamp(d).date()) for d in idx[wk][1:]]
     days = np.diff(idx[wk].values).astype("timedelta64[D]").astype(float)
-    rf = (1 + float(cfg["rf_annual"])) ** (days / 365.0) - 1
+    # 週的無風險報酬＝週末那一天所在月份的年利率 × 這一週的天數 ÷ 365（與月報酬同一個利率來源）
+    model = fs.rf_model or RiskFree(fixed=float(cfg["rf_annual"]))
+    rf = np.array([model.annual(e[:7])[0] for e in ends]) * days / 365.0
 
     def weekly(s: pd.Series) -> np.ndarray:
         q = s.ffill(limit=3).iloc[wk]
@@ -559,6 +648,9 @@ def factors_json(fs: FactorSet, cfg: dict[str, Any]) -> dict[str, Any]:
         "partial": fs.partial,
         "rf_annual": float(cfg["rf_annual"]),
         "rf": _arr(fs.rf, 6),
+        # 每個月用的是哪個利率序列：序列 id｜carried:序列 id（沒有報價或還沒公布，沿用之前最近的月份）｜fixed（固定年利率）
+        "rf_used": fs.rf_used,
+        "rf_source": (fs.rf_model or RiskFree(fixed=float(cfg["rf_annual"]))).source(),
         "mkt": _arr(fs.mkt),
         "f": {k: _arr(v) for k, v in fs.f.items()},
         "start": cover,
@@ -605,10 +697,17 @@ def build(
     holdings: pd.DataFrame | None = None,
     markets: dict[str, str] | None = None,
     names: dict[str, str] | None = None,
+    rf_rates: pd.DataFrame | None = None,
+    baskets: dict[str, dict[str, Any]] | None = None,
+    extras: dict[str, Any] | None = None,
+    stocks: bool = True,
 ) -> dict[str, Any]:
     """寫出 attribution/factors.json、tailwind.json（順風檢查）、tags.json（每檔的風格與類股）與 {代號}.json（普通股）。
 
     index：指數表（類股報酬指數、ETF 追蹤的報酬指數）；holdings：風格 ETF 的持股（沒有也能算，只是少了類股超配）。
+    rf_rates：央行貨幣市場利率（沒有 → 固定年利率）；baskets：風格的特徵籃子（research.build_baskets）。
+    extras：給呼叫端帶回溫度計與順風檢查的結果（extras["thermos"]、extras["tailwind"]；研究流程的類股相對報酬用）。
+    stocks＝False：只寫 factors.json 與 tailwind.json，不做逐檔的迴歸（research-coverage 指令用）。
     """
     from pipeline.derive.export import write_json
 
@@ -619,7 +718,7 @@ def build(
     if base.exists():
         for old in base.glob("*.json"):
             old.unlink()
-    fs = build_factors(adj, close, value, shares, pb, roe, market, cfg)
+    fs = build_factors(adj, close, value, shares, pb, roe, market, cfg, rf_rates)
     if len(fs.labels) < int(cfg["min_months"]) + 2:
         log.info("報酬拆解：月數不足（%d）", len(fs.labels))
         return {"stocks": 0}
@@ -642,7 +741,12 @@ def build(
         holdings=holdings,
         month_pos=fs.pos,
         cfg=tw_cfg,
+        mcap_panel=close.reindex(columns=commons) * pd.Series(shares).reindex(commons),
+        baskets=baskets,
     )
+    if extras is not None:
+        extras["thermos"] = th
+        extras["tailwind"] = tw
     # 各把尺的月報酬扣掉自己的市場 Beta（前端期間拆解用）與 Beta
     for item in tw["styles"]:
         col = f"style:{item['key']}"
@@ -653,6 +757,8 @@ def build(
         item["x"] = _arr(wk.xm[col]) if col in wk.xm else None
         item["beta"] = _r(wk.beta.get(col), 3)
     write_json(base / "tailwind.json", tw)
+    if not stocks:
+        return {"stocks": 0, "months": len(fs.labels), "sectors": len(tw["sectors"])}
 
     resid = weekly_residuals(adj[commons], int(cfg["peer_weeks"]), float(cfg.get("peer_cover", 0.9)))
     by_ind: dict[str, set[str]] = {}
@@ -716,6 +822,6 @@ def build(
         "months": len(fs.labels),
         "start": fs.labels[0],
         "end": fs.labels[-1],
-        "styles": {s["key"]: s.get("state") or (s.get("since") or {}).get("state") for s in tw["styles"]},
+        "styles": {s["key"]: s.get("state") for s in tw["styles"]},
         "sectors": len(tw["sectors"]),
     }

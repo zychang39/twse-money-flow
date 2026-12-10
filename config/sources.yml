@@ -496,6 +496,21 @@ sources:
       balance: https://mopsov.twse.com.tw/mops/web/ajax_t163sb05?encodeURIComponent=1&step=1&firstin=1&off=1&isQuery=Y&TYPEK={sii|otc}&year={民國年}&season={季}
     publish: "法定期限：Q1 5/15、Q2 8/14、Q3 11/14、年報 3/31"
     status: verified
+  fin_detail:
+    label: 個別公司完整財報科目（合併資產負債表、綜合損益表、現金流量表；標準化 ROIC 用）
+    market: both
+    tier: advanced
+    frequency: quarterly
+    # 公開資訊觀測站「IFRS 單一公司案例文件預覽」：一次請求有三張表與會計項目代號，每份年報附前一年度的比較數字。
+    # report＝C（合併）；公司沒有子公司、只編個別財報時改用 A（由程式自動改查並記住）。
+    url: https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID={code}&SYEAR={year}&SSEASON={season}&REPORT_ID={report}
+    encoding: big5
+    publish: "法定期限：Q1 5/15、Q2 8/14、Q3 11/14、年報 3/31"
+    start_year: 2015          # 回補起點（會計年度；python -m pipeline backfill --source fin_detail --start 2015-01-01）
+    coded_from: 2019          # 2019 年度起的報表有會計項目代號與明細層級；之前的舊格式只有名稱、不展開「其他流動負債」的細項
+    max_requests: 420         # 每次執行的請求上限（3–5 秒間隔＋下載約 0.8MB，約 35 分鐘）；跑不完由回補接力
+    exclude_industry_codes: ["17"]   # 金融保險業的報表格式不同（沒有營業利益、流動負債），不抓
+    status: verified   # 2026-12-10 Actions 實測 200（2330、2317、2912、6488；年報與季報、新舊兩種格式）
   active_etf:
     label: 主動式 ETF 每日持股（各投信官網持股揭露／PCF）
     market: both
@@ -694,6 +709,14 @@ sources:
     url: https://www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv
     license: 政府資料開放授權條款第 1 版（data.gov.tw dataset 6024）
     status: verified   # 本環境實測 200（偶有連線重置，重試即可）
+  cbc_rates:
+    label: 央行貨幣市場利率（國庫券、商業本票次級市場；月資料，無風險利率用）
+    market: macro
+    tier: optional
+    frequency: monthly
+    url: https://www.cbc.gov.tw/public/data/OpenData/經研處/EG41M01.csv
+    license: 政府資料開放授權條款第 1 版（中央銀行開放資料；標示來源「中央銀行」）
+    status: verified   # 2026-12-10 本環境與 Actions 實測 200（UTF-8 含 BOM；1987-05 起，約 470 列）
   fred_dtwexbgs:
     label: FRED 美元指數 DTWEXBGS
     market: macro

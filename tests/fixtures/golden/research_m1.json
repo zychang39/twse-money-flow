@@ -1,0 +1,36 @@
+{
+  "_note": "研究流程第一階段（QMV、標準化 ROIC、順風規則）的驗收數字：pytest（tests/pipeline/test_research_core.py）與 vitest（web/src/lib/research/core.test.ts）共用。數字來自規格的驗收清單，改動前先確認規格。",
+  "rank_score": [
+    { "n": 10, "rank": 5, "score": 5.56 }
+  ],
+  "rank_list": { "values": [22, 9, 15, 31, 12], "dir": "high", "scores": [7.5, 0, 5.0, 10, 2.5] },
+  "composite": { "q": 5.56, "m": 5.56, "v": 8.19, "weights": [40, 30, 30], "total": 6.35 },
+  "pe_discount": { "pe": 14.2, "median5": 18.5, "pct": -23 },
+  "roic": [
+    {
+      "name": "營業利益 270、稅率 24%",
+      "oi": 270, "tax_rate": 0.24, "equity": 1150, "debt": 420, "cash": 310, "fin_cur": 0, "rev": 2600, "ic_begin": 1208,
+      "excess_cash": 258, "ic_end": 1312, "roic_pct": 16.3
+    },
+    {
+      "name": "營收 872、營業利益率 18%",
+      "oi": 156.96, "tax_rate": 0.20, "equity": 531.6, "debt": 377, "cash": 96, "fin_cur": 0, "rev": 872, "ic_begin": 582,
+      "excess_cash": 78.56, "ic_end": 830, "roic_pct": 17.8
+    }
+  ],
+  "incremental": { "nopat_from": 80.4, "nopat_to": 125.6, "ic_from": 468, "ic_to": 582, "pct": 39.6 },
+  "reverse": { "ic": 830, "threshold": 0.194, "tax_rate": 0.20, "op_margin": 0.18, "nopat": 161, "oi": 201, "rev": 1118 },
+  "implied_growth": [
+    { "ev": 2069, "nopat": 125.6, "r": 0.09, "ronic": 0.236, "g_pct": 3.7 },
+    { "ev": 2069, "nopat": 125.6, "r": 0.09, "ronic": 0.15, "g_pct": 4.6 }
+  ],
+  "allocation": { "overweight_pp": 8, "sector_lead_pp": 14, "contribution_pp": 1.1 },
+  "momentum_net": { "stock_rel_pp": 44, "sector_rel_pp": 14, "net_pp": 30 },
+  "wind": [
+    { "r": -0.05, "m": -0.10, "state": "head", "rel_strong": true },
+    { "r": 0.24, "m": 0.20, "state": "tail", "rel_strong": false },
+    { "r": 0.15, "m": 0.20, "state": "neutral", "rel_strong": false },
+    { "r": 0.20, "m": 0.20, "state": "neutral", "rel_strong": false },
+    { "r": 0.0, "m": -0.10, "state": "head", "rel_strong": true }
+  ]
+}

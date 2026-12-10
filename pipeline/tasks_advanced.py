@@ -515,6 +515,28 @@ def run_cbc_money(ctx: RunContext) -> None:
     ctx.note("cbc_money", "ok", data_date=key, rows=len(df))
 
 
+def run_cbc_rates(ctx: RunContext) -> None:
+    """央行貨幣市場利率（月資料；無風險利率用）：整份 CSV 以「三個序列最新有報價的月份」存成一份快照。"""
+    from pipeline.sources import optional
+
+    try:
+        df = optional.parse_cbc_rates(_fetch(ctx, str(config.source("cbc_rates")["url"]))).df
+    except SOURCE_ERRORS as exc:
+        ctx.note("cbc_rates", "failed", message=err_text(exc)[:300])
+        return
+    quoted = df.dropna(subset=list(optional.RATE_SERIES), how="all")
+    if quoted.empty:
+        ctx.note("cbc_rates", "failed", message="國庫券與商業本票次級市場利率全部沒有報價")
+        return
+    ym = str(quoted["ym"].iloc[-1])
+    key = date(int(ym[:4]), int(ym[5:7]), 1)
+    if ctx.store.exists("cbc_rates", key):
+        ctx.note("cbc_rates", "ok", data_date=key, rows=len(df), message="本月已存在")
+        return
+    ctx.store.write("cbc_rates", key, df)
+    ctx.note("cbc_rates", "ok", data_date=key, rows=len(df))
+
+
 DIRECTOR_SOURCES = ("twse_directors", "tpex_directors")
 
 

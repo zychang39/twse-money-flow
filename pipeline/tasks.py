@@ -519,8 +519,16 @@ def task_periodic(ctx: RunContext, sources: list[str] | None = None) -> None:
         financials.run_latest(ctx)
     # 選配：央行貨幣總計數（每週檢查一次，約每月下旬公布上月）、法說會（本月與下月）
     weekly = not wanted and ctx.today.weekday() in (5, 6)
+    # 2026-12 個別公司完整財報（標準化 ROIC）：季報期限後與每週各補一次新公布的報表（有請求上限；
+    # 跑不完的部分由 cli 觸發回補接力，剩餘量記在 manifest["fin_detail"]["remaining"]）
+    if "fin_detail" in wanted or (not wanted and (_after_financial_deadline(ctx.today) or weekly)):
+        from pipeline import fin_detail
+
+        fin_detail.run(ctx)
     if "cbc_money" in wanted or weekly:
         tasks_advanced.run_cbc_money(ctx)
+    if "cbc_rates" in wanted or weekly:
+        tasks_advanced.run_cbc_rates(ctx)
     # 2026-11 生意體質：董監事持股餘額與設質（每月公布；每週檢查一次）
     if wanted & {"directors", "twse_directors", "tpex_directors"} or weekly:
         tasks_advanced.run_directors(ctx)
@@ -557,6 +565,9 @@ def _mark_month(ctx: RunContext, key: str, m: date, failures_before: int) -> Non
 
 def default_backfill_start(sources: list[str] | None, end: date) -> date:
     """未給起日時的回補起點：只回補收盤行情（上市／上櫃）→ 10 年；其他 → 3 年（config/sources.yml history）。"""
+    if sources and set(sources) == {"fin_detail"}:
+        # 個別公司完整財報：預設從設定的起始會計年度補起（每家公司每兩個年度一次請求）
+        return date(int(config.source("fin_detail").get("start_year", 2015)), 1, 1)
     if sources and set(sources) == {"tpex_esb"}:
         # 興櫃只有「單檔、按月」的查詢（約 370 檔 × 月數次請求）：預設只回補近 12 個月
         months = int(config.source("tpex_esb").get("history_months", 12))
@@ -620,6 +631,8 @@ def task_backfill(
             financials.run_history(ctx, start, end)
         if "cbc_money" in custom and not ctx.out_of_time():
             tasks_advanced.run_cbc_money(ctx)
+        if "cbc_rates" in custom and not ctx.out_of_time():
+            tasks_advanced.run_cbc_rates(ctx)
         if "tdcc_history" in custom and not ctx.out_of_time():
             tasks_advanced.run_tdcc_history(ctx)
         if "investor_conference" in custom:
@@ -628,6 +641,12 @@ def task_backfill(
                     before = len(ctx.failures)
                     tasks_advanced.run_conference(ctx, m)
                     _mark_month(ctx, "investor_conference", m, before)
+        if "fin_detail" in custom and not ctx.out_of_time():
+            from pipeline import fin_detail
+
+            left = fin_detail.run(ctx, start, end)
+            if left:
+                remaining["fin_detail"] = left  # 請求上限或時間用完：接力下一段（已入庫的期別不再請求）
         if "tpex_esb" in custom and not ctx.out_of_time():
             left = tasks_advanced.run_esb_history(ctx, start, end)
             if left:

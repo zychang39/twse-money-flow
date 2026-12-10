@@ -1,17 +1,29 @@
-# 生意體質（2026-11；DECISIONS #470）：簡式 ROIC、十年走勢、生意類型、研究筆記的提問。
+# 生意體質（2026-11；DECISIONS #470）：ROIC、年度走勢、研究筆記的提問。
+# 2026-12：ROIC 改用標準化口徑（下面的 standard）；拿掉固定的資金成本門檻（hurdle_pct、near_band）、舊的稅率設定（tax）、
+# 生意類型的分類規則與名稱（types、labels 只留 fin）——高低改看同業籃子（research/{代號}.json）。
 # pipeline（pipeline/derive/quality.py）與前端（web/src/lib/quality.ts、lib/thesis.ts）共用；改這裡兩邊一起變。
 # 計算定義見 docs/METHODOLOGY.md §13。全部是「依規則計算」的描述，不是推薦。
 version: 1
 
-# 資金成本門檻（%）：全站同一個，不逐家估 WACC（β 隨基準與期間變動；差距大時不需要精確，差距小時顯示「接近門檻」）
-hurdle_pct: 8
-# ROIC 在門檻上下這麼多個百分點以內 →「接近門檻」，不硬判高低
-near_band: 2
-
-tax:
-  min: 0            # 有效稅率下限
-  max: 0.4          # 有效稅率上限（單期異常值，例：稅前淨利很小時稅率會超過 100%）
-  default: 0.2      # 稅前淨利 ≤ 0 或缺所得稅時使用
+# 標準化 ROIC（2026-12；全站唯一的口徑）與研究流程的 QMV 原始數字：pipeline/derive/research.py 與前端 lib/research 共用。
+#   NOPAT＝營業利益 ×（1 − 有效稅率）；年底投入資本＝權益總計＋有息負債 − 超額現金；ROIC＝NOPAT ÷ 年初與年底投入資本的平均。
+standard:
+  op_cash_pct: 0.02     # 營運所需現金＝營收的 2%；現金及約當現金＋流動金融資產超過的部分算超額現金，從投入資本扣掉
+  tax_min: 0            # 有效稅率（所得稅 ÷ 稅前淨利）合理範圍的下限
+  tax_max: 0.4          # 上限；稅前淨利 ≤ 0 或稅率超出範圍 → 改用近 tax_years 個會計年度合理稅率的中位數，並註記
+  tax_years: 5
+  rd_years: 5           # 研發資本化的攤銷年數（前端診斷卡用）
+  max_years: 11         # 年度科目最多 11 年（最早一年只當年初投入資本）
+  roic_mean_years: 3    # QMV：標準化 ROIC 近 3 個會計年度平均（三年都要有）
+  gm_sd_years: 5        # QMV：年度毛利率近 5 個會計年度的標準差（樣本標準差，除以 n − 1；五年都要有）
+  capex_med_years: 5    # 備註：資本支出 ÷ 營收的自身近 5 個會計年度中位數
+  momentum_months: [12, 6]   # QMV：12 個月前、6 個月前到 1 個月前的含息報酬，減同一段期間的大盤含息報酬
+  momentum_skip: 1      # 跳過最近 1 個月
+  price_stale_days: 5   # 期間端點那一天沒有收盤價時，最多往前找幾個交易日
+  pe_years: 5           # 本益比自身中位數看近 5 年的每日本益比
+  pe_min_years: 4.75    # 有本益比的交易日折合不到 4.75 年 → 不算中位數（資料不足；另外輸出實際有幾年 peYears）
+  peers_min: 5          # 同業籃子：最新會計年度有標準化 ROIC 的至少 5 家；細族群不足時改用官方產業並註明
+  price_weeks: 52       # 個股檔附近一年的每週收盤（還原價）
 
 history:
   min_years: 5      # 年度 ROIC 不足這麼多年 → 不分類、不算中位數，顯示「資料累積中：目前只有 N 年」
@@ -28,28 +40,13 @@ cash:
   low: 70           # 以下＝明顯少於淨利
 
 change_years: 3     # ROIC 變化、營收變化（探索頁的四個走向、選股欄位）和幾年前比
+span_years: 5       # 「ROIC 近 5 年最低」（選股欄位 roic_min5）與個股頁的 5 年營收成長看幾個會計年度
 
-types:
-  steady:           # 報酬高且穩
-    years: 5        # 近幾個年度
-    margin: 5       # 每年都高於門檻這麼多個百分點
-  cyclical:         # 跟著景氣走
-    swing: 8        # 一段上升或下降至少這麼多個百分點才算一段
-    legs: 2         # 至少有幾段（例：先降後升）
-  fading:           # 營收增・報酬降
-    down_years: 3   # ROIC 連續下滑幾個年度
-
-# 類型與高低的名稱：直接寫出條件，不用比喻（產品原則 9）；course 是課程裡的對應名稱，只放在說明面板
 labels:
-  steady:   { name: 報酬高且穩,   rule: 近 5 年每年 ROIC 都高於門檻 5 個百分點以上，營收成長, course: 長期複利型 }
-  cyclical: { name: 跟著景氣走,   rule: 近 10 年 ROIC 至少有兩段 8 個百分點以上的升降, course: 景氣循環型 }
-  fading:   { name: 報酬連年降, rule: ROIC 連續 3 年下滑且低於門檻，營收卻還在成長, course: 價值陷阱的前兆 }
-  above:    { name: 高於門檻,     rule: ROIC 比門檻高 2 個百分點以上 }
-  near:     { name: 接近門檻,     rule: ROIC 在門檻上下 2 個百分點以內 }
-  below:    { name: 低於門檻,     rule: ROIC 比門檻低 2 個百分點以上 }
-  fin:      { name: 金融業另計,   rule: 銀行、保險、證券的報表沒有營業利益與流動負債，不算 ROIC，改看 ROE }
+  fin:      { name: 金融業另計,   rule: 銀行、保險、證券的報表沒有營業利益，不算 ROIC，改看 ROE }
 
-# 風險旗標的判定（標籤文字在 config/thresholds.yml 的 risk_flags）
+# 風險旗標的判定（標籤文字在 config/thresholds.yml 的 risk_flags）。
+# 2026-12：這兩個旗標依賴已拿掉的生意類型（報酬連年降、跟著景氣走），目前不會出現；參數先留著，等決定改寫或移除。
 flags:
   low_percentile: 30        # 本益比或淨值比在自身歷史的這個百分位以下 → 算「低估值」
   peak_margin_percentile: 80 # 近四季營業利益率在自身年度紀錄的這個百分位以上 → 算「獲利在高檔」

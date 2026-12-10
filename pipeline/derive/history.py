@@ -38,6 +38,8 @@ def trim_window(ds: Dataset, days: int | None = None) -> pd.DataFrame:
     if len(dates) <= n:
         return full
     cutoff = dates[-n]
+    # 研究流程的「本益比自身 5 年中位數」要用完整歷史：截斷前留一份（不複製資料）
+    ds.tables["valuation_full"] = ds.valuation
     for attr in DAILY_ATTRS:
         df = getattr(ds, attr)
         if not df.empty and "date" in df.columns:

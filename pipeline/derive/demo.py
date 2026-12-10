@@ -224,6 +224,75 @@ def _demo_quality_cols(code: str, k: int, q: int, base: float) -> dict[str, floa
     }
 
 
+#: 2026-12 研究流程示範：近四季虧損的一檔（官方沒有本益比、EPS 為負）
+DEMO_LOSS = "5347"
+#: 主表有單獨列商譽的示範股；有固定資產毛額、累計折舊、未完工程（附註類）的示範股（其餘是空值，畫面寫資料不足）
+DEMO_GOODWILL = {"2317", "2454"}
+DEMO_NOTES = {"2330": 2.2, "2454": 2.0, "1101": 3.0}  # 固定資產毛額 ÷ 淨額
+#: 租賃負債沒有在主表單獨列示的示範股（淨負債標 ndNoLease）
+DEMO_NO_LEASE = {"6488"}
+DEMO_RD = {"2330": 0.08, "2454": 0.2, "6488": 0.04, "8069": 0.09, "3105": 0.1, "5347": 0.05}
+DEMO_CODED_FROM = 2018  # 這一年起的示範資料當成「有代號的新格式」（實際上 2018 年度由 2019 年報的比較欄取得）
+
+
+def _demo_detail_row(
+    code: str, y: int, q: int, k: int, base: float, fin: dict[str, object]
+) -> dict[str, object] | None:
+    """示範用的個別公司完整財報（fin_detail；千元），與示範的彙總表同一組數字。
+
+    設計成年底的標準化投入資本剛好等於 _demo_quality_cols 的投入資本：權益 0.75、有息負債 0.32、超額現金 0.07（都是投入資本的倍數）。
+    比照真實資料的限制：舊格式（2017 年度以前）看不到一年內到期長期負債 → 空值；附註類科目多數公司是空值；金融業與 ETF 沒有這份資料。
+    """
+    prof = DEMO_ROIC.get(code)
+    if not isinstance(prof, list) or k < -DEMO_SHORT_HISTORY.get(code, DEMO_FIN_YEARS + 1):
+        return None
+    ic = base * 6e4 * 1.05 ** (k - 1 + q / 4)
+    rev_ytd = float(str(fin["revenue"]))
+    rev_year = rev_ytd / q * 4
+    coded = y >= DEMO_CODED_FROM
+    lease = y >= 2019
+    no_lease = code in DEMO_NO_LEASE and lease
+    ppe = ic * 0.5
+    gross = DEMO_NOTES.get(code)
+    part = q / 4
+    return {
+        "code": code,
+        "year": y,
+        "quarter": q,
+        "cash": ic * 0.05 + rev_year * 0.02,
+        "fin_cur": ic * 0.02,
+        "st_debt": ic * 0.10,
+        "st_notes": 0.0,
+        "cur_ltd": ic * 0.02 if coded else None,
+        "bonds": ic * 0.10 if code == "2330" else 0.0,
+        "lt_debt": ic * (0.10 if code == "2330" else 0.20),
+        "lease_cur": None if no_lease else (ic * 0.005 if lease else 0.0),
+        "lease_noncur": None if no_lease else (ic * 0.02 if lease else 0.0),
+        "goodwill": ic * 0.05 if code in DEMO_GOODWILL else None,
+        "intangibles": ic * 0.08,
+        "ppe": ppe,
+        "ppe_gross": ppe * gross if gross else None,
+        "acc_dep": ppe * (gross - 1) if gross else None,
+        "cip": ic * 0.06 if gross else None,
+        "equity_total": ic * 0.75,
+        "nci": ic * 0.02,
+        "revenue": rev_ytd,
+        "gross_profit": fin.get("gross_profit"),
+        "op_income": fin.get("op_income"),
+        "pretax": fin.get("pretax"),
+        "tax": fin.get("tax"),
+        "rd": rev_ytd * DEMO_RD.get(code, 0.01),
+        "selling": rev_ytd * 0.03,
+        "cfo": fin.get("cfo"),
+        "dep": ic * 0.08 * part,
+        "amort": ic * 0.005 * part,
+        "capex": ic * (0.3 if code == "2330" else 0.12) * part,
+        "report": "C",
+        "fmt": "coded" if coded else "named",
+        "cmp": 0,
+    }
+
+
 def build_store(root: Path, *, days: int = 320, end: date | None = None, seed: int = 7) -> DataStore:
     rng = np.random.default_rng(seed)
     end = end or date(2026, 9, 24)
@@ -311,12 +380,14 @@ def build_store(root: Path, *, days: int = 320, end: date | None = None, seed: i
                 }
             )
             eps = max(close / 18, 0.5)
+            pe = round(close / eps * (1 + rng.normal(0, 0.1)), 2)
             rows.setdefault(f"{market}_valuation", {}).setdefault(iso, []).append(
                 {
                     "date": iso,
                     "code": code,
                     "name": name,
-                    "pe": round(close / eps * (1 + rng.normal(0, 0.1)), 2),
+                    # 虧損的示範股沒有本益比（亂數照抽，其他示範數字不變）
+                    "pe": None if code == DEMO_LOSS else pe,
                     "pb": round(2 + rng.normal(0, 0.2), 2),
                     "dividend_yield": round(3 + rng.normal(0, 0.3), 2),
                 }
@@ -585,32 +656,56 @@ def _advanced(store: DataStore, dates: list[date], rng: np.random.Generator, pat
     # 近兩年的原有欄位與亂數順序不變（rng），較早年度用另一個亂數源（rq），不影響其他示範資料
     last = dates[-1]
     rq = np.random.default_rng(108)
-    for y in range(last.year - DEMO_FIN_YEARS, last.year + 1):
+    rq2 = np.random.default_rng(109)  # 2026-12：fin_detail 多一個更早的年度（只當年初投入資本），不動原本的亂數順序
+    # 2026-12 研究流程：個別公司完整財報（fin_detail）＝各年度的年報＋去年與今年的各季；比彙總表多一個更早的年度
+    for y in range(last.year - DEMO_FIN_YEARS - 1, last.year + 1):
         recent = y >= last.year - 1
+        extra_year = y < last.year - DEMO_FIN_YEARS
         for q in (1, 2, 3, 4):
             if (y, q) > (last.year, 2):
                 break
-            rows = []
+            if extra_year and q != 4:
+                continue
+            frows: list[dict[str, object]] = []
+            detail: list[dict[str, object]] = []
             for c, n, m, _, base in DEMO_STOCKS:
                 k = y - last.year
                 rev_q = base * 3e4 * (1 if recent else DEMO_REV_GROWTH.get(c, 1.06) ** (k + 1))
-                gm = 0.3 + 0.02 * k + (rng if recent else rq).normal(0, 0.01)
-                rows.append(
-                    {
-                        "code": c,
-                        "name": n,
-                        "market": m,
-                        "year": y,
-                        "quarter": q,
-                        "revenue": rev_q * q,
-                        "gross_profit": rev_q * gm * q,
-                        "ni_parent": rev_q * 0.1 * q,
-                        "eps": 2.0 * q,
-                        "equity_parent": base * 2e5,
-                        **_demo_quality_cols(c, k, q, base),
-                    }
-                )
-            store.write("financials", date(y, q * 3, 1), pd.DataFrame(rows))
+                gm = 0.3 + 0.02 * k + (rq2 if extra_year else rng if recent else rq).normal(0, 0.01)
+                loss = c == DEMO_LOSS and recent  # 近兩年虧損（營業利益仍為正，業外損失）
+                row: dict[str, object] = {
+                    "code": c,
+                    "name": n,
+                    "market": m,
+                    "year": y,
+                    "quarter": q,
+                    "revenue": rev_q * q,
+                    "gross_profit": rev_q * gm * q,
+                    "ni_parent": rev_q * (-0.03 if loss else 0.1) * q,
+                    "eps": (-0.6 if loss else 2.0) * q,
+                    "equity_parent": base * 2e5,
+                    **_demo_quality_cols(c, max(k, -DEMO_FIN_YEARS), q, base),
+                }
+                frows.append(row)
+                # 各年度的年報；近兩年各季的季報，以及季報比較欄帶來的前一年同季（所以往前多一年）
+                if q == 4 or y >= last.year - 2:
+                    drow = _demo_detail_row(c, y, q, k, base, row)
+                    if drow is not None:
+                        detail.append({**drow, "fetched": last.isoformat()})
+            if not extra_year:
+                store.write("financials", date(y, q * 3, 1), pd.DataFrame(frows))
+            if detail:
+                store.write("fin_detail", date(y, q * 3, 1), pd.DataFrame(detail))
+    # 央行貨幣市場利率（無風險利率）：近兩年；國庫券 31–91 天沒有報價（-），用 1–30 天的；最近一個月還沒公布
+    months = pd.period_range(end=pd.Period(last, freq="M") - 1, periods=24, freq="M")
+    store.write(
+        "cbc_rates",
+        date(months[-1].year, months[-1].month, 1),
+        pd.DataFrame(
+            [{"ym": str(mm), "tb_31_91": None, "tb_1_30": 0.85, "cp_31_90": 1.78} for mm in months],
+            columns=["ym", "tb_31_91", "tb_1_30", "cp_31_90"],
+        ),
+    )
     iso = last.isoformat()
     store.write(
         "twse_short_halt",

@@ -106,6 +106,7 @@
 | taifex_pc | 臺指選擇權 Put/Call 比（成交量比率、未平倉量比率 %） | POST `www.taifex.com.tw/cht/3/pcRatioDown`（表單 `queryStartDate`／`queryEndDate`，Big5 CSV，每列結尾多一個逗號；欄位 `日期, 賣權成交量, 買權成交量, 買賣權成交量比率%, 賣權未平倉量, 買權未平倉量, 買賣權未平倉量比率%`） | 約 15:00；與其他期交所區間查詢一起以月為單位抓取 | ✅ 本機實測 2026-10-03（樣本 `taifex_pcRatio.csv`）；只作市場溫度頁的走勢資訊，不設門檻、不進燈號（DECISIONS #241） |
 | fx_usdtwd | 美元兌台幣 | POST `www.taifex.com.tw/cht/3/dailyFXRateDown`（Big5 CSV） | 每日 | ✅ |
 | financials | 季財報（上市＋上櫃） | MOPS `ajax_t163sb04`（綜合損益彙總）、`ajax_t163sb05`（資產負債彙總），GET 帶 `TYPEK=sii/otc&year=民國年&season=季`；一次涵蓋一般業、金融、證券、保險等所有格式 | 法定期限後 | ✅（Actions 實測；OpenAPI t187ap06／07 只有最新一季且依產業分檔，改用 MOPS） |
+| fin_detail | 個別公司完整財報科目（標準化 ROIC 用） | MOPS `server-java/t164sb01?step=1&CO_ID={代號}&SYEAR={西元年}&SSEASON={季}&REPORT_ID=C`（GET；單一公司、單一期別，一次回三張表；cp950） | 法定申報期限後與每週各補一次；每次執行最多 420 次請求 | ✅ Actions 實測（2026-12-10；詳見下方專節） |
 
 > **三大法人會被官方修正**（2026-11-16）：`twse_insti`、`tpex_insti`、`twse_insti_amount`、`tpex_insti_amount` 約 15:00 的初版當天稍晚會更新（上市投信金額可差數十億元），資料日 17:00、22:00 之後各複查一次（`freshness.recheck`，DECISIONS #472）。
 
@@ -261,6 +262,34 @@
 - **每週新資料**：data.yml 週六 10:00（`0 2 * * 6`）的 periodic 任務在週六、日抓開放資料 1-5（`run_tdcc`），全市場每週一份持續累積；最近一次成功為 2026-09-24 那週（manifest `sources.tdcc_holders`）。
 - **族群大戶週流向**（2026-10-10）：開放資料與個股歷史合併後，部署時算出持股市值 ≥ 5,000 萬的大戶每週淨流向並依族群加總（`sector_flows.json`，METHODOLOGY §4.7.7）；不需要新的資料源，也不增加抓取量。
 
+### 個別公司完整財報科目（fin_detail；2026-12-10）
+
+用途：標準化 ROIC 需要的科目（有息負債各項、流動金融資產、所得稅、折舊攤銷、資本支出…）彙總表沒有，要到單一公司的完整財報裡取。
+
+- **端點**：公開資訊觀測站「IFRS 單一公司案例文件預覽」`https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID={代號}&SYEAR={西元年}&SSEASON={1–4}&REPORT_ID={C|A}`（GET，不需要登入或驗證碼；回應約 0.8 MB，cp950 編碼）。一次請求就有合併資產負債表、綜合損益表、現金流量表三張表。`REPORT_ID=C` 是合併財報；公司沒有子公司、只編個別財報時查無資料，程式改查 `A` 並記在 `manifest.fin_detail.report`。
+- **為什麼不用另一組端點**（`ajax_t164sb03/04/05`，三張表各一次請求）：請求數是三倍；而且那一組不展開「其他流動負債」底下的細項，看不到「一年或一營業週期內到期長期負債」（實測 2330 的 2024 年報：t164sb01 有代號 2320 這一列 59,857,879 千元，t164sb03 沒有），有息負債會少算。
+- **兩種格式**（Actions 抓回的真實樣本：2330 年報與第 3 季、2912、6488、2317 的 2016 年報）：
+  - 2019 年度起：每列有 4 碼會計項目代號（現金流量表是 `A20100` 這種 6 碼）與名稱，明細都展開，負數用括號。解析時以代號為主、名稱為別名。
+  - 2018 年度以前：只有名稱（多半加「合計」「淨額」），不展開「其他流動負債」的細項 → `cur_ltd` 一律是空值。
+- **比較欄**：年報每張表附前一年度的數字（一次請求得到兩個年度）；季報的損益表有四欄（當季、去年同季、今年累計、去年累計），只取兩個累計欄；資產負債表有三欄（本期末、去年底、去年同期末），取本期末與去年同期末。來自比較欄的列記 `cmp=1`；之後抓到那一期自己的報表（`cmp=0`）時覆蓋。
+- **正規化欄位**（`raw/fin_detail/{年}/{季底日}.csv.gz`，每期一檔、每家公司一列；單位新臺幣千元）：`code, year, quarter`；資產負債（期末值）`cash, fin_cur, st_debt, st_notes, cur_ltd, bonds, lt_debt, lease_cur, lease_noncur, goodwill, intangibles, ppe, ppe_gross, acc_dep, cip, equity_total, nci`；損益（年初至該季累計）`revenue, gross_profit, op_income, pretax, tax, rd, selling`；現金流量（年初至該季累計）`cfo, dep, amort, capex`（資本支出存正數）；`report`（C／A）、`fmt`（coded／named）、`cmp`、`fetched`（抓取日）。
+- **必要與選用**：`cash, equity_total, revenue, op_income, pretax, tax, cfo` 是必要科目，找不到就整份報表失敗、不入庫（該公司記在 `manifest.fin_detail.skip`，30 天後再試）。其他科目「沒有那一列」的意思依科目而定：
+  - 借款五項、流動金融資產、無形資產、非控制權益、折舊、攤銷、資本支出：報表解析成功而沒有那一列 → 0（那家公司沒有這個科目）。
+  - `goodwill, ppe_gross, acc_dep, cip`：主表通常不單獨列示（在附註裡）→ 空值，不當 0。這份文件沒有附註層級的標記，所以這四欄多數公司是空的。
+  - 租賃負債：2019 年以前準則沒有這個科目 → 0；之後若流動、非流動只有一列，或兩列都沒有但帳上有使用權資產 → 缺的那一列是空值（併在其他負債裡，主表看不出來）。
+  - `rd, selling`：營業費用有按功能拆開時，沒有的那一列是 0；完全沒有拆 → 空值。
+  - `fin_cur`＝透過損益按公允價值衡量、透過其他綜合損益按公允價值衡量、按攤銷後成本衡量三類金融資產的流動部分（2018 年以前對應舊準則的科目）；「其他金融資產－流動」不算。
+- **已知缺口**（一律輸出空值並記錄缺哪一項，不估算）：
+  - 2017 年度以前沒有 `cur_ltd` → 有息負債與投入資本算不出來；2018 年度的數字改由 2019 年報的比較欄取得（新格式）。所以標準化 ROIC 最早是 **2019 年度**（需要 2018、2019 兩個年底的投入資本）。
+  - 金融保險業（產業代碼 17）的報表沒有營業利益與流動、非流動的區分，實測查詢 2882 只回公司選擇頁 → 不抓，前端標示不適用。
+  - 沒有附註科目（固定資產毛額、累計折舊、未完工程、商譽多數公司）。
+- **抓取順序與請求量**：公司依市值由大到小；每家公司先抓最新一季，再由最新年度往回每隔一年抓一份年報（靠比較欄補中間的年度），起點 `start_year: 2015`。約 1,700 家 ×（6～7 份年報＋1 份季報）≈ 1.2 萬次請求（首次回補），之後每季約 1,700 次。每次執行上限 `max_requests: 420`（3–5 秒間隔，約 35 分鐘），沒補完的數量記在 `manifest.fin_detail.remaining`，由回補接力（`--chain`）。已入庫的期別、查無報表的期別（`manifest.fin_detail.nodata`）不重複請求；最新一期查無報表時 7 天後再試（可能還沒申報）。
+- **指令**：`python -m pipeline backfill --source fin_detail --start 2015-01-01`（或 Data workflow `task=backfill, source=fin_detail`）；`periodic` 在法定申報期限後與每週補新公布的報表。`python -m pipeline research-coverage --data-dir data` 印出各指標的覆蓋率與缺口原因。`python -m pipeline smoke` 檢查 2330 最近一份年報的必要科目。
+- **前視偏差**：每一期只從法定申報期限（年報 3/31、Q1 5/15、Q2 8/14、Q3 11/14）起算才使用，與 `financials` 相同。
+- **授權**：公開資訊觀測站的公開申報資料，標示來源「公開資訊觀測站」；只存正規化後的數字，不轉載報表全文。
+- **樣本**：`tests/fixtures/raw/mops_t164sb01_*.html` 是 Actions 抓回的原始檔；`tests/fixtures/samples/mops_t164sb01_*.html` 只留檔頭與三張報表的表格（原始位元組不變），供解析器測試。
+- **未實測**：本機開發環境連不到公開資訊觀測站，逐家抓取的流程只用假的客戶端與真實樣本測過；第一次回補請留意 Data workflow 的紀錄（常見狀況：查無報表的回應文字與樣本不同 → 會記成格式不符而不是查無資料）。
+
 ### 研究報告與法人分析
 - **券商（賣方）研究報告、目標價**：由各券商發布給自己的客戶，多數需要付費或開戶；證交所、櫃買中心、公開資訊觀測站都沒有彙整，也沒有免費的開放資料或 API。新聞網站轉述的目標價屬於媒體著作，擷取或轉載有著作權疑慮。因此**不擷取**，個股頁只提供連結並標示「第三方」：Google 新聞搜尋（目標價、研究報告）、鉅亨網個股頁、Yahoo 股市個股新聞。
 - **官方可用的替代**：公開資訊觀測站的法說會一覽表（`investor_conference`，已在排程中）。公告文字常寫明受哪家券商邀請或由誰主辦（例：「受 BofA 邀請參加投資人會議」），個股頁「研究參考」整理成「主辦／邀請券商」，並連到觀測站一覽表下載簡報。
@@ -273,9 +302,12 @@
 | ust_10y | 美國 10 年期公債殖利率 | `home.treasury.gov/.../daily-treasury-rates.csv/{年}/all?type=daily_treasury_yield_curve&field_tdr_date_value={年}&page&_format=csv` | ✅ |
 | twse_insider / tpex_insider | 內部人持股轉讓事前申報 | `openapi t187ap12_L`、`mopsfin_t187ap12_O` | ✅ |
 | cbc_money | 央行 M1B／M2（日平均，月資料） | `www.cbc.gov.tw/public/data/OpenData/經研處/EF15M01.csv`（data.gov.tw dataset 6024，政府資料開放授權第 1 版） | ✅ 本環境實測（DECISIONS #25） |
+| cbc_rates | 央行貨幣市場利率（月資料；報酬拆解的無風險利率） | `www.cbc.gov.tw/public/data/OpenData/經研處/EG41M01.csv`（中央銀行開放資料，政府資料開放授權第 1 版；UTF-8 含 BOM，1987-05 起） | ✅ 本環境與 Actions 實測（2026-12-10） |
 | fred_dtwexbgs | FRED 美元指數 | `fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS` | ⛔ Actions 實測連線失敗，依規則不加入 |
 | investor_conference | 法說會日期 | `mopsov.twse.com.tw/mops/web/ajax_t100sb02_1?…&TYPEK={sii\|otc}&year={民國年}&month={MM}`（GET） | ✅ Actions 實測（DECISIONS #26） |
 | intraday | 盤中即時報價（盤中到價提醒用，每 15 分鐘一次批次請求） | `mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw\|otc_6488.tw&json=1&delay=0` | ✅ Actions 可用（`pipeline/alerts.py`） |
+
+> **央行貨幣市場利率（cbc_rates；2026-12-10）**：欄位 `月`（`2026M10`）與各天期利率（年利率 %；「-」＝那個月沒有報價）。只留三欄：`tb_31_91`（國庫券次級市場 31–91 天）、`tb_1_30`（國庫券次級市場 1–30 天）、`cp_31_90`（商業本票次級市場 31–90 天）；三欄都找不到才算格式不符。每週檢查一次，整份存成一份快照（`raw/cbc_rates/{年}/{最新有報價月份的 1 日}.csv.gz`）。用法（`pipeline/derive/attribution.py`）：每個月依序取第一個有報價的序列（國庫券 31–91 天 → 1–30 天 → 商業本票 31–90 天；實測國庫券 31–91 天多數月份沒有成交），月無風險報酬＝年利率 × 當月天數 ÷ 365；最新報價之後的月份沿用最後一筆並在 `rf_source` 標示 `carried:`；完全沒有這份資料時才用 `config/ui.yml` 的固定年利率（`rf_source: fixed`）。
 
 ## 上市櫃狀態：下市與變更交易（v3 實驗室 M1，2026-09-30）
 

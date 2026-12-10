@@ -158,6 +158,13 @@ export const loadAttrFactors = () => getJson<import('./types').AttrFactors>('att
 /** 順風檢查（風格 ETF 與類股的狀態）；舊版資料沒有這個檔 → null */
 export const loadAttrTailwind = () => getJson<import('./types').Tailwind>('attribution/tailwind.json').catch(() => null);
 export const loadAttrTags = () => getJson<import('./types').AttrTags>('attribution/tags.json').catch(() => null);
+/** 研究流程第一階段（2026-12）：全市場的 QMV 原始數字；舊版部署沒有這個檔 → null */
+export const loadResearchMetrics = () => getJson<import('../lib/research/types').ResearchMetrics>('research/metrics.json').catch(() => null);
+/** 研究流程第一階段：診斷卡用的年度科目與同業；這一檔沒有檔案 → null */
+export const loadResearchStock = (code: string) => getJson<import('../lib/research/types').ResearchStock>(`research/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
+  if (isNotFound(e)) return null;
+  throw e;
+});
 export const loadAttrStock = (code: string) => getJson<import('./types').AttrStock>(`attribution/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
   if (isNotFound(e)) return null;
   throw e;

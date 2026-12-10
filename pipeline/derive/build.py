@@ -263,8 +263,7 @@ def summary_columns() -> list[str]:
         "turnover",
         "price_change_5d",
         "fair_position",
-        # 2026-11 生意體質：類型（或高於／接近／低於門檻；文字）、ROIC 全市場百分位
-        "biz_type",
+        # 生意體質：標準化 ROIC 的全市場百分位（跨產業，只供參考；2026-12 拿掉 biz_type）
         "roic_pct",
         *[f"{c}_chg" for c in SCORE_COLUMNS],
         "short_change",
@@ -329,12 +328,92 @@ def summary_adj_events(code_ev: list[list[Any]], since: str) -> list[list[Any]] 
     return out or None
 
 
-def build_attribution(ds: Dataset, p: Panels, fine_of: dict[str, list[str]], out: Path) -> dict[str, Any]:
+def prepare_research(ds: Dataset, p: Panels) -> dict[str, Any]:
+    """研究流程第一階段的共用部分：各檔的科目表（fin_detail＋彙總表）與特徵籃子。失敗只記錄，不影響其他輸出。"""
+    from pipeline.derive import attribution, research
+
+    ctx: dict[str, Any] = {}
+    try:
+        std = research.standard_cfg()
+        tw = dict((attribution.demo_settings() if ds.manifest.get("demo") else attribution.settings())["tailwind"])
+        ctx["funds"] = research.FundCache(
+            research.accounts_by_code(ds.table("fin_detail"), ds.table("financials")), research.roic_rule(std), std
+        )
+        listing: dict[str, str] = {}
+        if not ds.company.empty and "listing_date" in ds.company.columns:
+            listing = {
+                str(c): str(d)
+                for c, d in zip(ds.company["code"], ds.company["listing_date"], strict=True)
+                if isinstance(d, str) and d
+            }
+        ctx["listing"] = listing
+        ctx["basket_rules"] = dict(tw["basket"].get("rules") or {})
+        ctx["baskets"] = research.build_baskets(
+            p, ctx["funds"], listing, tw["basket"], int(tw.get("snapshots", 13)), int(std["price_stale_days"])
+        )
+    except Exception as exc:
+        log.exception("研究流程（科目表、特徵籃子）失敗")
+        ctx["error"] = f"{type(exc).__name__}: {exc}"[:300]
+    return ctx
+
+
+def full_pe(ds: Dataset, p: Panels) -> pd.DataFrame | None:
+    """完整歷史的每日本益比（交易日 × 代號；近 6 年）。本益比自身 5 年中位數要用它：衍生計算視窗只有約 4.5 年，
+    history.trim_window 截斷前留了一份（valuation_full）。沒有被截斷（資料比視窗短）→ None，呼叫端用面板的本益比。"""
+    from pipeline.derive.dataset import pivot
+
+    full = ds.table("valuation_full")
+    if full.empty or "pe" not in full.columns:
+        return None
+    start = str((pd.Timestamp(p.dates[-1]) - pd.DateOffset(years=6)).date())
+    return pivot(full[full["date"] >= start], "pe")
+
+
+def build_research(
+    ds: Dataset, p: Panels, layers: Any, out: Path, ctx: dict[str, Any], codes: list[str] | None
+) -> dict[str, Any]:
+    """研究流程第一階段（research/metrics.json、research/{代號}.json）。失敗只記錄，不影響其他輸出。"""
+    from pipeline.derive import research
+    from pipeline.derive.extras import TAIEX_TR, index_series
+
+    try:
+        pe_full = full_pe(ds, p)
+        return research.build(
+            p=p,
+            detail=ds.table("fin_detail"),
+            fin=ds.table("financials"),
+            market=index_series(ds, TAIEX_TR, p.dates),
+            layers=layers,
+            out=out,
+            codes=codes,
+            listing=ctx.get("listing"),
+            pe_full=pe_full,
+            wind=ctx.get("wind"),
+            baskets=ctx.get("baskets"),
+            funds=ctx.get("funds"),
+        )
+    except Exception as exc:
+        log.exception("研究流程輸出失敗")
+        return {"error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
+def build_attribution(
+    ds: Dataset,
+    p: Panels,
+    fine_of: dict[str, list[str]],
+    out: Path,
+    research_ctx: dict[str, Any] | None = None,
+    stocks: bool = True,
+) -> dict[str, Any]:
     from pipeline.derive import attribution, fundamentals
     from pipeline.derive.extras import TAIEX_TR, index_series
 
     try:
         fin = ds.table("financials")
+        ctx = research_ctx if research_ctx is not None else {}
+        baskets = ctx.get("baskets")
+        wind: dict[str, Any] = {}
+        ctx["wind"] = wind
         roe = fundamentals.fundamental_panels(fin, p.dates, p.codes).get("roe") if not fin.empty else None
         return attribution.build(
             adj=p.adj_close,
@@ -352,6 +431,10 @@ def build_attribution(ds: Dataset, p: Panels, fine_of: dict[str, list[str]], out
             holdings=ds.table("style_etf_holdings"),
             markets=p.markets,
             names=p.names,
+            rf_rates=ds.table("cbc_rates"),
+            baskets=baskets.for_tailwind(ctx.get("basket_rules") or {}) if baskets is not None else None,
+            extras=wind,
+            stocks=stocks,
         )
     except Exception as exc:  # 新功能失敗不擋部署（執行紀錄看得到）
         log.exception("報酬拆解失敗")
@@ -410,10 +493,10 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
     extra = {"fair_value_position": fv["position"], **adv}
     mp = metrics.build_metrics(p, ds.revenue, extra)
     sc = scores.compute_scores(mp)
-    # 2026-11：生意體質（個股檔的 quality 區塊、summary 的 biz_type／roic_pct、兩個風險旗標）
+    # 生意體質（個股檔的 quality 區塊、summary 的 roic_pct）：2026-12 起用標準化 ROIC（需要 fin_detail）
     from pipeline.derive import quality as qualitymod
 
-    fin_rows = qualitymod.rows_by_code(ds.table("financials"))
+    fin_rows = qualitymod.rows_by_code(ds.table("financials"), ds.table("fin_detail"))
     qual = qualitymod.build(ds.table("financials"), p.codes, fin_rows)
     directors = qualitymod.directors_by_code(ds.table("directors"))
     flags = flagmod.build_flags(ds, p, mp, quality=qual)
@@ -458,8 +541,6 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
                 m[name] = clean(sc[name][code].iloc[-1], 0)
             elif name == "fair_position":
                 m[name] = clean(fv["position"][code].iloc[-1], 1)
-            elif name == "biz_type":
-                m[name] = qualitymod.chip(qual.get(code, {}))
             elif name == "roic_pct":
                 m[name] = qual.get(code, {}).get("pct")
             else:
@@ -545,7 +626,13 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
 
     sector_report.update(whaleflow.write_output(p, ds.table("tdcc"), sec_layers, out))
     # 2026-10-27：報酬拆解（市場 Beta、因子與產業、Alpha；探索 › 報酬拆解）。失敗只記錄，不影響其他輸出
-    sector_report["attribution"] = build_attribution(ds, p, sec_layers.fine_of, out)
+    # 2026-12：研究流程第一階段（標準化 ROIC、QMV 原始數字、特徵籃子、同業）。特徵籃子先算（順風檢查的第二個溫度計），
+    # 個股檔在順風檢查之後寫（要用到「權值股帶動」的類股）。失敗只記錄，不影響其他輸出
+    research_ctx = prepare_research(ds, p)
+    sector_report["attribution"] = build_attribution(ds, p, sec_layers.fine_of, out, research_ctx)
+    sector_report["research"] = build_research(
+        ds, p, sec_layers, out, research_ctx, [c for c in active if c in set(p.codes)]
+    )
     inferred = p.events[p.events["source"] == "inferred"] if not p.events.empty else p.events
     meta_extra = {
         "adjust_events": len(p.events),
@@ -574,6 +661,11 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
     meta_extra["weekly"] = signals_mod.weekly_asof(ds)
     if sector_report["esb"].get("stocks"):
         meta_extra["esb"] = sector_report["esb"]  # 前端有這個欄位才讀 esb.json（避免 404）
+    if sector_report["research"].get("stocks"):
+        # 前端有這個欄位才讀 research/*.json；coverage＝每個指標有數字的檔數（資料健康頁用）
+        meta_extra["research"] = {
+            k: sector_report["research"].get(k) for k in ("stocks", "date", "total", "coverage", "basket_date")
+        }
     return {
         "stocks": written,
         "dates": len(p.dates),

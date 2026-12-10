@@ -159,3 +159,60 @@ def smoke_active_etf(client: PoliteClient, d: date) -> list[SmokeResult]:
         note = f"{etf} 持股日 {res.response_date}、單位數 {'有' if units == units and units else '無'}"
         out.append(SmokeResult(sid, "ok", len(res.df), message=note))
     return out
+
+
+#: 個別公司完整財報的冒煙測試：代表公司與一定要解析得出來的科目
+FIN_DETAIL_SMOKE_CODE = "2330"
+FIN_DETAIL_REQUIRED = ("cash", "equity_total", "revenue", "op_income", "pretax", "tax", "cfo", "dep", "capex")
+
+
+def smoke_fin_detail(client: PoliteClient, d: date) -> SmokeResult:
+    """抓一家公司（台積電）已過法定期限的最新年報，檢查標準化 ROIC 需要的科目都解析得出來。"""
+    from pipeline import financials
+    from pipeline.fin_detail import latest_fiscal_year
+    from pipeline.sources import fin_detail as src
+
+    year = latest_fiscal_year(financials.latest_due_quarter(d))
+    sid = "fin_detail"
+    try:
+        raw = client.get_bytes(src.url(FIN_DETAIL_SMOKE_CODE, year, 4))
+    except FetchError as exc:
+        return SmokeResult(sid, "fetch_error", message=str(exc)[:200])
+    with collect_format_warnings() as warnings:
+        try:
+            res = src.parse(raw, FIN_DETAIL_SMOKE_CODE, year, 4)
+        except ParseError as exc:
+            return SmokeResult(sid, "format_error", message=str(exc)[:300], warnings=list(warnings))
+    if res.no_data or res.df.empty:
+        return SmokeResult(sid, "no_data", message=res.message)
+    cur = res.df[res.df["cmp"] == 0]
+    missing = [c for c in FIN_DETAIL_REQUIRED if cur[c].isna().all()]
+    if missing:
+        return SmokeResult(sid, "format_error", len(res.df), missing, list(warnings), "必要科目缺少或無法解析")
+    note = f"{FIN_DETAIL_SMOKE_CODE} {year} 年報（{res.df['fmt'].iloc[0]}）"
+    return SmokeResult(sid, "compat" if warnings else "ok", len(res.df), [], list(warnings), note)
+
+
+def smoke_cbc_rates(client: PoliteClient) -> SmokeResult:
+    """央行貨幣市場利率：三個序列至少有一個解析得出來，而且最近 12 個月有報價。"""
+    from pipeline.core import config
+    from pipeline.sources import optional
+
+    sid = "cbc_rates"
+    try:
+        raw = client.get_bytes(str(config.source(sid)["url"]))
+    except FetchError as exc:
+        return SmokeResult(sid, "fetch_error", message=str(exc)[:200])
+    with collect_format_warnings() as warnings:
+        try:
+            df = optional.parse_cbc_rates(raw).df
+        except ParseError as exc:
+            return SmokeResult(sid, "format_error", message=str(exc)[:300], warnings=list(warnings))
+    recent = df.tail(12)[list(optional.RATE_SERIES)]
+    if recent.isna().all().all():
+        return SmokeResult(
+            sid, "format_error", len(df), list(optional.RATE_SERIES), list(warnings), "最近 12 個月都沒有報價"
+        )
+    return SmokeResult(
+        sid, "compat" if warnings else "ok", len(df), [], list(warnings), f"最新月份 {df['ym'].iloc[-1]}"
+    )

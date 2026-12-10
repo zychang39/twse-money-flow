@@ -98,6 +98,7 @@ def load(store: DataStore) -> Dataset:
         "esb_quotes": ["tpex_esb_quotes"],  # 興櫃股票行情（另外輸出，不進上市櫃的面板；2026-11-14）
         "style_etf_holdings": ["style_etf_holdings"],  # 風格與大盤 ETF 持股（順風檢查的類股超配；2026-11-13）
         "conference": ["conference"],
+        "fin_detail": ["fin_detail"],  # 個別公司完整財報科目（標準化 ROIC；2026-12）
     }.items():
         if sources:
             ds.tables[name] = _concat(store, sources)
@@ -116,6 +117,7 @@ def load(store: DataStore) -> Dataset:
         "intraday_index": ["twse_intraday_index"],  # 只需要最新一天（首頁 1D）
         "insider": ["twse_insider", "tpex_insider"],
         "cbc_money": ["cbc_money"],
+        "cbc_rates": ["cbc_rates"],  # 央行貨幣市場利率（無風險利率；取最新一份）
         "directors": ["twse_directors", "tpex_directors"],  # 董監持股與設質（每月；取最新一份）
     }.items():
         frames = [latest[1] for latest in (store.latest(s) for s in sources) if latest is not None]
