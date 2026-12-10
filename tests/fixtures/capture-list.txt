@@ -92,3 +92,24 @@ mops_t163sb20_get.html|https://mopsov.twse.com.tw/mops/web/ajax_t163sb20?encodeU
 mops_t35sc09_get.html|https://mopsov.twse.com.tw/mops/web/ajax_t35sc09?encodeURIComponent=1&step=1&firstin=1&off=1&TYPEK=sii&year={ROC}
 tpex_openapi_t187ap45_O.json|https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap45_O
 tpex_openapi_t187ap11_O.json|https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap11_O
+# 2026-12 研究流程第一階段（標準化 ROIC、QMV、診斷卡）：個別公司的完整財報科目（現金、借款、租賃、無形資產、折舊、研發、資本支出）。
+# 候選一：公開資訊觀測站個別公司的資產負債表／綜合損益表／現金流量表（ajax_t164sb03/04/05）；候選二：單一公司的 IFRS 財報頁（t164sb01，一次有三張表與會計項目代號）。
+# 取一般業（2330、2317 的 2016 年舊格式、6488 上櫃、2912 租賃多）、金融業（2882）、季報（2330 2025Q3），先看真實格式再寫解析器。
+mops_t164sb03_2330.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb03?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2330&year=113&season=04
+mops_t164sb04_2330.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb04?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2330&year=113&season=04
+mops_t164sb05_2330.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb05?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2330&year=113&season=04
+mops_t164sb03_2317_2016.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb03?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2317&year=105&season=04
+mops_t164sb03_2912.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb03?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2912&year=113&season=04
+mops_t164sb04_2912.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb04?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2912&year=113&season=04
+mops_t164sb05_2912.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb05?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2912&year=113&season=04
+mops_t164sb03_6488.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb03?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=6488&year=113&season=04
+mops_t164sb03_2882.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb03?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2882&year=113&season=04
+mops_t164sb04_2330_q3.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb04?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2330&year=114&season=03
+mops_t164sb05_2330_q3.html|https://mopsov.twse.com.tw/mops/web/ajax_t164sb05?encodeURIComponent=1&step=1&firstin=1&off=1&queryName=co_id&inpuType=co_id&TYPEK=all&isnew=false&co_id=2330&year=114&season=03
+mops_t164sb01_2330.html|https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=2330&SYEAR=2024&SSEASON=4&REPORT_ID=C
+mops_t164sb01_2317_2016.html|https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=2317&SYEAR=2016&SSEASON=4&REPORT_ID=C
+mops_t164sb01_2912.html|https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=2912&SYEAR=2024&SSEASON=4&REPORT_ID=C
+mops_t164sb01_6488.html|https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=6488&SYEAR=2024&SSEASON=4&REPORT_ID=C
+mops_t164sb01_2330_q3.html|https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=2330&SYEAR=2025&SSEASON=3&REPORT_ID=C
+# 無風險利率（報酬拆解照期間折算）：中央銀行貨幣市場利率（國庫券、商業本票次級市場；月資料）
+cbc_EG41M01.csv|https://www.cbc.gov.tw/public/data/OpenData/經研處/EG41M01.csv
