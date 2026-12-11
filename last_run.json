@@ -1,17 +1,22 @@
 {
- "task": "backfill",
- "at": "2026-12-12T07:52:52+08:00",
- "requests": 356,
+ "task": "kbar",
+ "at": "2026-12-12T07:57:30+08:00",
+ "requests": 0,
  "ok": 1,
  "failed": [],
  "pending": [],
- "format_warnings": [
-  "fin_detail"
- ],
- "remaining": 11811,
- "by_source": {
-  "fin_detail": 11811
- },
- "progressed": true,
- "chained": true
+ "kbar_target": "2026-12-11",
+ "fetched": 0,
+ "rows": 0,
+ "covered": 2347,
+ "total": 2393,
+ "remaining": 0,
+ "unfinished": 0,
+ "progressed": false,
+ "pruned": 0,
+ "by_tier": {
+  "1": 0,
+  "2": 0,
+  "3": 0
+ }
 }
