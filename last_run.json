@@ -1,17 +1,17 @@
 {
- "task": "catchup",
- "at": "2026-12-12T04:42:06+08:00",
- "requests": 0,
- "ok": 0,
+ "task": "backfill",
+ "at": "2026-12-12T05:08:57+08:00",
+ "requests": 270,
+ "ok": 1,
  "failed": [],
  "pending": [],
- "revised": [],
- "missing_before": [],
- "missing_after": [],
- "fixed": [],
- "attempt": 1,
- "retry": false,
- "poll_at": null,
- "progressed": false,
- "quick": false
+ "format_warnings": [
+  "fin_detail"
+ ],
+ "remaining": 13124,
+ "by_source": {
+  "fin_detail": 13124
+ },
+ "progressed": true,
+ "chained": true
 }
