@@ -1,22 +1,22 @@
 {
  "task": "kbar",
- "at": "2026-12-11T15:44:51+08:00",
+ "at": "2026-12-11T15:45:39+08:00",
  "requests": 0,
  "ok": 1,
  "failed": [],
  "pending": [],
  "kbar_target": "2026-12-11",
- "fetched": 2393,
- "rows": 358317,
+ "fetched": 0,
+ "rows": 0,
  "covered": 2347,
  "total": 2393,
  "remaining": 0,
  "unfinished": 0,
- "progressed": true,
- "pruned": 1,
+ "progressed": false,
+ "pruned": 0,
  "by_tier": {
-  "1": 500,
-  "2": 446,
-  "3": 1447
+  "1": 0,
+  "2": 0,
+  "3": 0
  }
 }
