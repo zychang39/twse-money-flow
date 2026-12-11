@@ -981,7 +981,7 @@
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
  "freshness": {
-  "at": "2026-12-11T08:00+08:00",
+  "at": "2026-12-11T09:46+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
@@ -2106,28 +2106,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-09T03:07:30+08:00",
-   "by_tier": {
-    "1": 0,
-    "2": 0,
-    "3": 0
-   },
-   "covered": 2333,
-   "failed": [],
-   "fetched": 0,
-   "kbar_target": "2026-12-08",
-   "ok": 1,
-   "pending": [],
-   "progressed": false,
-   "pruned": 0,
-   "remaining": 0,
-   "requests": 0,
-   "rows": 0,
-   "task": "kbar",
-   "total": 2388,
-   "unfinished": 0
-  },
-  {
    "at": "2026-12-09T03:29:15+08:00",
    "attempt": 1,
    "failed": [],
@@ -3061,6 +3039,24 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-11T09:46:18+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "skip:2026-12-11T10:44+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -3784,6 +3780,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-11T08:07:44+08:00",
+ "updated_at": "2026-12-11T09:46:18+08:00",
  "version": 1
 }
