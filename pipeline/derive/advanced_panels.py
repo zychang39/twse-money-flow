@@ -75,8 +75,8 @@ def advanced_panels(ds: Any, p: Any) -> dict[str, pd.DataFrame]:
         out["daytrade_pct"] = (wide(dt, "dt_volume") / p.volume * 100).where(p.volume > 0)
     out.update(whale_panels(ds.table("tdcc"), dates, codes))
     out.update(fundamental_panels(ds.table("financials"), dates, codes))
-    # 2026-11：生意體質（簡式 ROIC 與變化；選股欄位，依法定期限生效）
+    # 生意體質（標準化 ROIC 與變化；選股欄位，依法定期限生效；需要個別公司完整財報 fin_detail）
     from pipeline.derive import quality
 
-    out.update(quality.panels(ds.table("financials"), dates, codes))
+    out.update(quality.panels(ds.table("financials"), dates, codes, ds.table("fin_detail")))
     return out

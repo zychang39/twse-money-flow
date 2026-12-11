@@ -149,6 +149,18 @@ def cmd_run(args: argparse.Namespace) -> int:
         elif task == "periodic":
             tasks.task_periodic(ctx, sources)
             deploy = "true"
+            # 個別公司完整財報（fin_detail）這一次沒補完（每次執行有請求上限）→ 觸發回補接力，補到齊為止
+            # 只在這一次真的有跑、而且有前進時接力（來源連不上時不重複觸發）
+            ran_ok = any(r["source"] == "fin_detail" and r["status"] == "ok" for r in ctx.results)
+            left = int((ctx.manifest.get("fin_detail") or {}).get("remaining") or 0)
+            if left and ran_ok and args.chain:
+                from pipeline.notify.github import dispatch_workflow
+
+                extra["fin_detail_chained"] = dispatch_workflow(
+                    "data.yml",
+                    {"task": "backfill", "source": "fin_detail"},
+                    ref=os.environ.get("GITHUB_REF_NAME", "main"),
+                )
         elif task in ("backfill", HOLDERS_TASK):
             end = _date(args.end) or now_tpe().date()
             start = _date(args.start) or tasks.default_backfill_start(sources, end)
@@ -639,6 +651,17 @@ def cmd_validate_web(args: argparse.Namespace) -> int:
     return 1 if res["errors"] else 0
 
 
+def cmd_research_coverage(args: argparse.Namespace) -> int:
+    """研究流程第一階段的覆蓋率：每個指標有數字的普通股檔數，以及沒有數字的主要原因（PR 說明、資料健康用）。只讀，不寫前端 JSON。"""
+    from pipeline.derive.research import coverage_report, coverage_text
+
+    report = coverage_report(DataStore(args.data_dir))
+    print(coverage_text(report))
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 def cmd_smoke(args: argparse.Namespace) -> int:
     from pipeline.smoke import run_smoke, smoke_active_etf, to_markdown
 
@@ -649,6 +672,13 @@ def cmd_smoke(args: argparse.Namespace) -> int:
     if sources is None or "active_etf" in sources:
         # 主動式 ETF 各投信（2026-10-09）：日期用今天（投信端點以「最新一份」查詢）
         results += smoke_active_etf(client, now_tpe().date())
+    # 2026-12：不在註冊表上的兩個來源（個別公司完整財報取一家公司的最新年報、央行貨幣市場利率）
+    from pipeline.smoke import smoke_cbc_rates, smoke_fin_detail
+
+    if sources is None or "fin_detail" in sources:
+        results.append(smoke_fin_detail(client, d))
+    if sources is None or "cbc_rates" in sources:
+        results.append(smoke_cbc_rates(client))
     text = to_markdown(results, d)
     print(text)
     if args.summary:
@@ -774,6 +804,10 @@ def build_parser() -> argparse.ArgumentParser:
     sr.add_argument("--cache", default=None, help="頁面快取目錄（有檔案時不重抓）")
     sr.add_argument("--date", default=None, help="抓取日期（預設今天）")
     sr.set_defaults(func=cmd_sectors_refresh)
+    rc = sub.add_parser("research-coverage", help="研究流程第一階段：每個指標的覆蓋檔數與缺資料的主要原因（只讀）")
+    rc.add_argument("--data-dir", default="data")
+    rc.add_argument("--json", default="", help="另外把結果寫成 JSON 檔")
+    rc.set_defaults(func=cmd_research_coverage)
     smoke = sub.add_parser("smoke", help="資料源冒煙測試：抓取＋解析，檢查每個來源的必要欄位（不寫資料）")
     smoke.add_argument("--date", default="", help="交易日 YYYY-MM-DD 或 YYYYMMDD（預設今天）")
     smoke.add_argument("--source", default="", help="逗號分隔的來源 id（預設全部）")

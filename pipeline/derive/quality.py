@@ -1,11 +1,14 @@
-"""生意體質（2026-11；DECISIONS #470）：簡式 ROIC、拆解、年度走勢、新增投入的報酬、生意類型。
+"""生意體質（2026-11；2026-12 改用標準化 ROIC）：ROIC、拆解、年度走勢、新增投入的報酬、現金與配發。
 
-資料只用季財報彙總表（pipeline/financials.py）已有的欄位，不增加請求：
-- 稅後營業利益 NOPAT ＝ 營業利益 ×（1 − 有效稅率）；有效稅率＝所得稅 ÷ 稅前淨利，限制在 config/quality.yml 的範圍內。
-- 投入資本（簡式）＝ 資產總計 − 流動負債（＝ 權益總計 ＋ 非流動負債）。沒有扣超額現金，短期借款也被排除——標示「簡式」。
-- ROIC ＝ 近四季 NOPAT ÷ 期初與期末投入資本的平均（沒有一年前的資產負債表時用期末值）。
+ROIC 一律用全站唯一的標準化口徑（pipeline/derive/research.py；參數在 config/quality.yml 的 standard）：
+- 稅後營業利益 NOPAT ＝ 營業利益 ×（1 − 有效稅率）；有效稅率＝所得稅 ÷ 稅前淨利，稅前淨利 ≤ 0 或稅率不在 0–40% 時
+  改用近 5 個會計年度合理稅率的中位數（tax_fallback＝true）。
+- 投入資本 ＝ 權益總計（含非控制權益）＋有息負債（不含租賃負債）− 超額現金；超額現金＝max(0, 現金及約當現金＋流動金融資產 − 營收 × 2%)。
+- ROIC ＝ 近四季 NOPAT ÷ 期初（一年前同一季）與期末投入資本的平均；第 4 季就是年度 ROIC。
 - 近四季（TTM）＝ 本季累計 ＋ 去年全年 − 去年同季累計（季財報是年初至該季的累計值）。
-- 金融業的報表沒有營業利益與流動負債 → 不計算（status＝fin）。
+- 需要個別公司完整財報（fin_detail）的現金、流動金融資產、借款科目；沒有就不算（status＝none，missing 列出缺哪些），
+  不再用「資產總計 − 流動負債」的簡式算法頂替。金融業的報表沒有營業利益 → 不計算（status＝fin）。
+- 不再和固定的資金成本門檻比較，也不再分類型（2026-12 拿掉 hurdle、band、type、biz_type）；高低請看同業籃子（research/{代號}.json）。
 - 面板（選股、回測用）依法定申報期限生效，沒有前視偏差；個股頁的明細用已入庫的最新一季。
 """
 
@@ -18,27 +21,16 @@ import numpy as np
 import pandas as pd
 
 from pipeline.core import config
+from pipeline.derive import research
 from pipeline.derive.fundamentals import effective_date
 from pipeline.derive.metrics import as_of_panel
+from pipeline.derive.research import Accounts, Key, Rows
 
-Row = dict[str, float | None]
-Key = tuple[int, int]
-Rows = dict[Key, Row]
-
-FIELDS = (
-    "revenue",
-    "ni_parent",
-    "equity_parent",
-    "op_income",
-    "pretax",
-    "tax",
-    "total_assets",
-    "cur_liab",
-    "eps",
-    "cfo",
-)
 # 選股欄位（config/screener.yml）＝逐日面板
 PANEL_FIELDS = ("roic", "roic_min5", "roic_chg3", "op_margin", "roe_roic_gap", "revenue_chg_3y")
+#: 算標準化 ROIC 需要的項目（missing 用的鍵；與研究流程年度科目的欄位名稱相同，ic_begin＝一年前的投入資本）
+REQUIRED = ("rev", "oi", "tax", "cash", "fin_cur", "debt", "equity", "ic_begin")
+PCT_NOTE = "跨產業的百分位只供參考，判斷請看同業籃子"
 
 
 def cfg() -> dict[str, Any]:
@@ -55,50 +47,22 @@ def _f(v: Any) -> float | None:
     return x if x == x else None
 
 
-def rows_by_code(fin: pd.DataFrame) -> dict[str, Rows]:
-    """季財報（累計值）→ {代號: {(年, 季): 欄位}}。舊檔沒有的欄位視為空值。"""
-    if fin.empty:
-        return {}
-    fin = fin.sort_values(["code", "year", "quarter"]).drop_duplicates(["code", "year", "quarter"], keep="last")
-    have = [f for f in FIELDS if f in fin.columns]
-    out: dict[str, Rows] = {}
-    for rec in fin[["code", "year", "quarter", *have]].to_dict("records"):
-        row: Row = {f: _f(rec.get(f)) for f in FIELDS}
-        out.setdefault(str(rec["code"]), {})[(int(rec["year"]), int(rec["quarter"]))] = row
-    return out
+def rows_by_code(fin: pd.DataFrame, detail: pd.DataFrame | None = None) -> dict[str, Accounts]:
+    """季財報彙總表（累計值）＋個別公司完整財報 → {代號: 科目表}。舊檔沒有的欄位視為空值。"""
+    return research.accounts_by_code(detail, fin)
 
 
 def ttm(rows: Rows, y: int, q: int, field: str) -> float | None:
-    cur = rows.get((y, q))
-    if cur is None or cur[field] is None:
-        return None
-    if q == 4:
-        return cur[field]
-    full, same = rows.get((y - 1, 4)), rows.get((y - 1, q))
-    if full is None or same is None or full[field] is None or same[field] is None:
-        return None
-    return cur[field] + full[field] - same[field]  # type: ignore[operator]
-
-
-def invested(row: Row | None) -> float | None:
-    if row is None or row["total_assets"] is None or row["cur_liab"] is None:
-        return None
-    ic = row["total_assets"] - row["cur_liab"]
-    return ic if ic > 0 else None
-
-
-def tax_rate(pretax: float | None, tax: float | None) -> float:
-    t = cfg()["tax"]
-    if pretax is None or tax is None or pretax <= 0:
-        return float(t["default"])
-    return min(max(tax / pretax, float(t["min"])), float(t["max"]))
+    return research.ttm(rows, (y, q), field)
 
 
 class Points:
-    """一家公司各季的 ROIC 與拆解（有快取）。"""
+    """一家公司各季的標準化 ROIC 與拆解（有快取）。金額單位：千元；比率單位：%。"""
 
-    def __init__(self, rows: Rows) -> None:
-        self.rows = rows
+    def __init__(self, acc: Accounts) -> None:
+        self.acc = acc
+        self.rows = acc.rows
+        self.rule = research.roic_rule()
         self._cache: dict[Key, dict[str, Any] | None] = {}
 
     def at(self, y: int, q: int) -> dict[str, Any] | None:
@@ -109,19 +73,16 @@ class Points:
 
     def _compute(self, y: int, q: int) -> dict[str, Any] | None:
         rows = self.rows
-        op, rev = ttm(rows, y, q, "op_income"), ttm(rows, y, q, "revenue")
-        ic = invested(rows.get((y, q)))
-        if op is None or ic is None:
+        if (y, q) not in self.acc.detail or (y - 1, q) not in rows:
+            return None  # 沒有這一季的資產負債表明細，或沒有一年前的同一季
+        pt = research.ttm_point(self.acc, (y, q), self.rule)
+        if pt["roic"] is None:
             return None
-        ic0 = invested(rows.get((y - 1, q)))
-        avg = (ic + ic0) / 2 if ic0 is not None else ic
-        # 營業虧損時沒有稅盾：NOPAT＝營業利益
-        rate = tax_rate(ttm(rows, y, q, "pretax"), ttm(rows, y, q, "tax")) if op > 0 else 0.0
-        nopat = op * (1 - rate)
-        roic = nopat / avg * 100
-        ni, eq = ttm(rows, y, q, "ni_parent"), rows[(y, q)]["equity_parent"]
+        rev, op, nopat, avg = pt["rev"], pt["oi"], pt["nopat"], pt["ic_avg"]
+        ni, eq = ttm(rows, y, q, "ni_parent"), rows[(y, q)].get("equity_parent")
         roe = ni / eq * 100 if ni is not None and eq is not None and eq > 0 else None
         has_rev = rev is not None and rev > 0
+        roic = pt["roic"] * 100
         # 現金跟得上獲利嗎：近四季營業現金流 ÷ 歸屬母公司淨利（淨利 ≤ 0 不計算）
         cfo = ttm(rows, y, q, "cfo")
         cash_conv = cfo / ni * 100 if cfo is not None and ni is not None and ni > 0 else None
@@ -130,11 +91,12 @@ class Points:
             "q": q,
             "roic": roic,
             "nopat": nopat,
-            "ic": ic,
+            "ic": pt["ic"],
             "rev": rev,
-            "op_margin": op / rev * 100 if has_rev else None,  # type: ignore[operator]
-            "nopat_margin": nopat / rev * 100 if has_rev else None,  # type: ignore[operator]
-            "turnover": rev / avg if has_rev else None,  # type: ignore[operator]
+            "tax_fallback": bool(pt["fallback"]),
+            "op_margin": op / rev * 100 if has_rev else None,
+            "nopat_margin": nopat / rev * 100 if has_rev else None,
+            "turnover": rev / avg if has_rev else None,
             "roe": roe,
             "gap": roe - roic if roe is not None else None,
             "cash_conv": cash_conv,
@@ -142,12 +104,15 @@ class Points:
         }
 
     def quarters(self) -> list[Key]:
-        return sorted(k for k in self.rows if self.at(*k) is not None)
+        return sorted(k for k in self.acc.detail if self.at(*k) is not None)
 
     def annual(self, upto: Key | None = None) -> list[dict[str, Any]]:
-        """年度（第 4 季＝全年）ROIC，由舊到新；upto＝只看到這一季為止（面板用，避免前視）。"""
+        """年度（第 4 季＝全年）ROIC，由舊到新；upto＝只看到這一季為止（面板用，避免前視）。
+
+        某一年的數字只用到那一年與之前的財報（稅率的中位數也是），所以整段算一次再截斷不會有前視。
+        """
         out = []
-        for y, q in sorted(self.rows):
+        for y, q in sorted(self.acc.detail):
             if q != 4 or (upto is not None and (y, q) > upto):
                 continue
             p = self.at(y, 4)
@@ -156,50 +121,23 @@ class Points:
         return out
 
 
-def status_of(rows: Rows) -> str:
-    """ok（可以算）｜fin（金融業格式）｜none（還沒有資產負債欄位，例如舊檔尚未重抓）。"""
+def status_of(acc: Accounts, pts: Points | None = None) -> str:
+    """ok（算得出標準化 ROIC）｜fin（金融業格式：有資產總計、沒有營業利益）｜none（缺需要的科目）。"""
+    rows = acc.rows
     latest = [rows[k] for k in sorted(rows, reverse=True)[:4]]
-    if not any(r["total_assets"] is not None for r in latest):
-        return "none"
-    if not any(r["cur_liab"] is not None and r["op_income"] is not None for r in latest):
+    if any(r.get("total_assets") is not None for r in latest) and not any(
+        r.get("op_income") is not None for r in latest
+    ):
         return "fin"
-    return "ok"
+    return "ok" if (pts or Points(acc)).quarters() else "none"
 
 
-def legs(vals: list[float], swing: float) -> int:
-    """走勢有幾段（一段＝由前一個高點或低點反向走了至少 swing）。"""
-    if len(vals) < 2:
-        return 0
-    n, direction = 0, 0
-    hi = lo = ext = vals[0]
-    for v in vals[1:]:
-        if direction == 0:
-            hi, lo = max(hi, v), min(lo, v)
-            if v - lo >= swing:
-                direction, n, ext = 1, 1, v
-            elif hi - v >= swing:
-                direction, n, ext = -1, 1, v
-        elif direction == 1:
-            if v > ext:
-                ext = v
-            elif ext - v >= swing:
-                direction, ext = -1, v
-                n += 1
-        else:
-            if v < ext:
-                ext = v
-            elif v - ext >= swing:
-                direction, ext = 1, v
-                n += 1
-    return n
-
-
-def band_of(roic: float) -> str:
-    c = cfg()
-    hurdle, near = float(c["hurdle_pct"]), float(c["near_band"])
-    if roic >= hurdle + near:
-        return "above"
-    return "below" if roic <= hurdle - near else "near"
+def missing_of(acc: Accounts) -> list[str]:
+    """最新一季算不出標準化 ROIC 的原因：缺哪些項目（REQUIRED 的鍵）。"""
+    if not acc.rows:
+        return list(REQUIRED)
+    got = research.ttm_point(acc, max(acc.rows))["missing"]
+    return [k for k in REQUIRED if k in got] or [k for k in got if k not in REQUIRED] or ["ic_begin"]
 
 
 def down_streak(vals: list[float]) -> int:
@@ -218,69 +156,46 @@ def growth_pct(new: float | None, old: float | None) -> float | None:
     return (new / old - 1) * 100
 
 
-def classify(annual: list[float], latest: float, rev_growth: float | None) -> str | None:
-    """生意類型：steady｜cyclical｜fading；年度不足或都不符合 → None（只顯示高於／接近／低於門檻）。"""
-    c = cfg()
-    if len(annual) < int(c["history"]["min_years"]):
-        return None
-    hurdle = float(c["hurdle_pct"])
-    t = c["types"]
-    floor = hurdle + float(t["steady"]["margin"])
-    last = annual[-int(t["steady"]["years"]) :]
-    growing = rev_growth is not None and rev_growth > 0
-    if min(last) >= floor and latest >= floor and growing:
-        return "steady"
-    if legs([*annual, latest], float(t["cyclical"]["swing"])) >= int(t["cyclical"]["legs"]):
-        return "cyclical"
-    if growing and down_streak(annual) >= int(t["fading"]["down_years"]) and latest < hurdle:
-        return "fading"
-    return None
-
-
 def _r(v: float | None, nd: int = 1) -> float | None:
     return None if v is None or v != v else round(float(v), nd)
 
 
-def detail(rows: Rows) -> dict[str, Any]:
+def detail(acc: Accounts) -> dict[str, Any]:
     """個股檔的 quality 區塊（已入庫的最新一季）。金額單位：億元。"""
-    st = status_of(rows)
+    rows = acc.rows
+    pts = Points(acc)
+    st = status_of(acc, pts)
     if st == "fin":
         # 金融業不算 ROIC；附上近四季 ROE（歸屬母公司淨利 ÷ 母公司權益）讓畫面有數字可看
         for y, q in sorted(rows, reverse=True):
-            ni, eq = ttm(rows, y, q, "ni_parent"), rows[(y, q)]["equity_parent"]
+            ni, eq = ttm(rows, y, q, "ni_parent"), rows[(y, q)].get("equity_parent")
             if ni is not None and eq is not None and eq > 0:
                 return {"status": "fin", "period": f"{y}Q{q}", "roe": _r(ni / eq * 100)}
         return {"status": "fin"}
     if st != "ok":
-        return {"status": st}
+        return {"status": "none", "missing": missing_of(acc)}
     c = cfg()
-    pts = Points(rows)
-    keys = pts.quarters()
-    if not keys:
-        return {"status": "none"}
-    y, q = keys[-1]
+    y, q = pts.quarters()[-1]
     cur = pts.at(y, q)
     assert cur is not None
     max_years = int(c["history"]["max_years"])
     annual = pts.annual()[-max_years:]
     vals = [float(p["roic"]) for p in annual]
     enough = len(vals) >= int(c["history"]["min_years"])
-    span = int(c["types"]["steady"]["years"])
+    span = int(c["span_years"])
     rev_growth = growth_pct(annual[-1]["rev"], annual[-span]["rev"]) if len(annual) >= span else None
     inc = c["incremental"]
     old = pts.at(y - int(inc["years"]), q)
     incr = None
     if old is not None and cur["ic"] - old["ic"] > old["ic"] * float(inc["min_capital_growth_pct"]) / 100:
         incr = (cur["nopat"] - old["nopat"]) / (cur["ic"] - old["ic"]) * 100
-    hurdle = float(c["hurdle_pct"])
     roic = float(cur["roic"])
     return {
         "status": "ok",
+        "method": "standard",  # 標準化口徑（2026-12 起）；舊的簡式算法不再輸出
         "period": f"{y}Q{q}",
-        "hurdle": hurdle,
         "roic": _r(roic),
-        "spread": _r(roic - hurdle),
-        "band": band_of(roic),
+        "tax_fallback": cur["tax_fallback"],
         "op_margin": _r(cur["op_margin"]),
         "nopat_margin": _r(cur["nopat_margin"]),
         "turnover": _r(cur["turnover"], 2),
@@ -305,27 +220,27 @@ def detail(rows: Rows) -> dict[str, Any]:
         "down_years": down_streak(vals),
         "rev_growth5": _r(rev_growth),
         "incr_roic": _r(incr),
-        "type": classify(vals, roic, rev_growth),
     }
 
 
-def records(fin: pd.DataFrame) -> pd.DataFrame:
-    """各季的選股欄位（依法定期限生效）：code, effective, roic, roic_min5, roic_chg3, op_margin, roe_roic_gap, revenue_chg_3y。"""
+def records(fin: pd.DataFrame, detail_table: pd.DataFrame | None = None) -> pd.DataFrame:
+    """各季的選股欄位（依法定期限生效）：code, effective, roic, roic_min5, roic_chg3, op_margin, roe_roic_gap, revenue_chg_3y。
+
+    只有算得出標準化 ROIC 的期別才有一列（需要那一季與一年前同一季的資產負債表明細）。
+    """
     c = cfg()
-    span = int(c["types"]["steady"]["years"])
+    span = int(c["span_years"])
     back = int(c["change_years"])
     out = []
-    for code, rows in rows_by_code(fin).items():
-        if status_of(rows) != "ok":
-            continue
-        pts = Points(rows)
+    for code, acc in rows_by_code(fin, detail_table).items():
+        pts = Points(acc)
         for y, q in pts.quarters():
             cur = pts.at(y, q)
             assert cur is not None
             old = pts.at(y - back, q)
-            annual = [float(p["roic"]) for p in pts.annual(upto=(y, q))][-span:]
-            years = [p["y"] for p in pts.annual(upto=(y, q))][-span:]
-            full = len(annual) == span and years[-1] - years[0] == span - 1
+            hist = pts.annual(upto=(y, q))[-span:]
+            annual = [float(p["roic"]) for p in hist]
+            full = len(annual) == span and hist[-1]["y"] - hist[0]["y"] == span - 1
             out.append(
                 {
                     "code": code,
@@ -341,8 +256,10 @@ def records(fin: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out, columns=["code", "effective", *PANEL_FIELDS])
 
 
-def panels(fin: pd.DataFrame, dates: list[str], codes: list[str]) -> dict[str, pd.DataFrame]:
-    rec = records(fin)
+def panels(
+    fin: pd.DataFrame, dates: list[str], codes: list[str], detail_table: pd.DataFrame | None = None
+) -> dict[str, pd.DataFrame]:
+    rec = records(fin, detail_table)
     if rec.empty:
         return {}
     out: dict[str, pd.DataFrame] = {}
@@ -353,16 +270,24 @@ def panels(fin: pd.DataFrame, dates: list[str], codes: list[str]) -> dict[str, p
     return out
 
 
-def build(fin: pd.DataFrame, codes: list[str], by: dict[str, Rows] | None = None) -> dict[str, dict[str, Any]]:
-    """每檔的 quality 區塊，加上 ROIC 在全市場（可計算者）的百分位 pct（0–100，越高越好）。"""
-    by = rows_by_code(fin) if by is None else by
-    out: dict[str, dict[str, Any]] = {code: detail(by[code]) if code in by else {"status": "none"} for code in codes}
+def build(
+    fin: pd.DataFrame,
+    codes: list[str],
+    by: dict[str, Accounts] | None = None,
+    detail_table: pd.DataFrame | None = None,
+) -> dict[str, dict[str, Any]]:
+    """每檔的 quality 區塊，加上 ROIC 在全市場（可計算者）的百分位 pct（0–100，越高越好；跨產業，只供參考）。"""
+    by = rows_by_code(fin, detail_table) if by is None else by
+    out: dict[str, dict[str, Any]] = {
+        code: detail(by[code]) if code in by else {"status": "none", "missing": list(REQUIRED)} for code in codes
+    }
     have = [(code, d["roic"]) for code, d in out.items() if d.get("roic") is not None]
     if have:
         vals = np.array([v for _, v in have], dtype=float)
         order = vals.argsort().argsort()
         for (code, _), rank in zip(have, order, strict=True):
             out[code]["pct"] = round(float(rank) / max(len(have) - 1, 1) * 100)
+            out[code]["pct_note"] = PCT_NOTE
     return out
 
 
@@ -382,7 +307,7 @@ def payout_rows(rows: Rows, dividends: list[dict[str, Any]], last_date: str, yea
     out = []
     for y in range(this_year - years, this_year):
         prev = rows.get((y - 1, 4))
-        eps = prev["eps"] if prev else None
+        eps = prev.get("eps") if prev else None
         if eps is None and y not in cash:
             continue  # 沒有財報、也沒有配息紀錄的年度不列
         paid = cash.get(y, 0.0)
@@ -390,7 +315,11 @@ def payout_rows(rows: Rows, dividends: list[dict[str, Any]], last_date: str, yea
     return out
 
 
-def attach_payout(q: dict[str, Any] | None, rows: Rows | None, dividends: list[dict[str, Any]], last_date: str) -> None:
+def attach_payout(
+    q: dict[str, Any] | None, rows: Rows | Accounts | None, dividends: list[dict[str, Any]], last_date: str
+) -> None:
+    if isinstance(rows, Accounts):
+        rows = rows.rows
     if q is not None and q.get("status") == "ok" and rows:
         q["payout"] = payout_rows(rows, dividends, last_date)
 
@@ -409,12 +338,3 @@ def attach_insiders(q: dict[str, Any] | None, rec: dict[str, Any] | None, issued
     shares = _f(rec.get("shares"))
     hold = shares / issued * 100 if shares is not None and issued and issued == issued and issued > 0 else None
     q["insiders"] = {"ym": rec.get("ym"), "hold_pct": _r(hold), "pledge_pct": _r(_f(rec.get("pledge_pct")))}
-
-
-def chip(d: dict[str, Any]) -> str | None:
-    """summary 的 biz_type：類型優先，其次高於／接近／低於門檻；金融業 fin；沒有資料 None。"""
-    if d.get("status") == "fin":
-        return "fin"
-    if d.get("status") != "ok":
-        return None
-    return d.get("type") or d.get("band")

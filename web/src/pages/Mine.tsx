@@ -23,6 +23,12 @@ import { ChecklistSheet, CloseSheet } from '../components/Trades';
 import { IconChevron, IconPlus } from '../components/Icons';
 import { createPortal } from 'preact/compat';
 import { useAsync, useDb, useHistories, useRestoredState } from '../hooks';
+import { loadAttrTags, loadAttrTailwind, loadResearchMetrics } from '../data/api';
+import { useResearch } from '../db/research';
+import { STYLE_LABEL } from '../lib/attribution';
+import { metricRows, poolViews, rawOf } from '../lib/research/pool';
+import { qmvTable } from '../lib/research/score';
+import { tagRows, windLabel } from '../lib/tailwind';
 import { loadInactive, loadLists, loadMeta } from '../data/api';
 import { useScoredSummary } from '../data/useSummary';
 import { useUser } from '../data/useUser';
@@ -50,6 +56,8 @@ import { hasStop } from '../lib/ritual';
 type Seg = 'watch' | 'hold';
 /** 系統清單的群組 id（不會與使用者群組名稱衝突） */
 const HOT = '\u0000hot';
+/** 系統清單「優勢池」（2026-12）：跟探索 › 研究流程 › ② 優勢池是同一份資料；在這裡只看、不編輯 */
+const POOL = '\u0000pool';
 type SortKey = 'change' | 'pct' | 'rs' | 'foreign' | 'trust' | 'custom';
 /** 熱門動能清單的排序（M2，2026-10-03）：每檔列實際數值，可依 RS、成交值、20 日乖離、漲跌幅排序 */
 type HotSortKey = 'rs' | 'value' | 'bias' | 'pct';
@@ -326,8 +334,28 @@ export default function Mine() {
   if (pendingGroup.current && groups.includes(pendingGroup.current)) pendingGroup.current = null;
   const pickNewGroup = (g: string) => { pendingGroup.current = g; setGroup(g); };
   // 目前看的群組被刪除、改名或隱藏 → 換到第一個群組（都沒有就是系統清單）
-  const group = currentGroup(groupRaw, groups, hotShown ? HOT : null, pendingGroup.current);
-  const watchShown = group === HOT ? [] : watch.filter((w) => inGroup(w, group));
+  const research = useResearch();
+  const poolCodes = useMemo(() => (research?.pool ?? []).map((x) => x.code), [research]);
+  const group0 = currentGroup(groupRaw, groups, hotShown ? HOT : null, pendingGroup.current);
+  const group = groupRaw === POOL && poolCodes.length && groups.length ? POOL : group0;
+  /** 系統清單（熱門動能、優勢池）：只看，不能排序、選取、移動 */
+  const sysList = group === HOT || group === POOL;
+  // 優勢池的列要顯示風格、類股的狀態與 QMV 名次：看這個清單時才載入
+  const poolData = useAsync(() => (group === POOL ? Promise.all([loadAttrTailwind(), loadAttrTags(), loadResearchMetrics()]) : Promise.resolve(null)), [group === POOL]);
+  const poolInfo = useMemo(() => {
+    const d = poolData.data;
+    if (!d || !d[0] || !research) return new Map<string, string>();
+    const metrics = metricRows(d[2]);
+    const views = poolViews(research, d[0], tagRows(d[1]), metrics);
+    const table = qmvTable(views.filter((v) => !v.fin).map((v) => ({ code: v.entry.code, sector: v.sector, raw: rawOf(metrics.get(v.entry.code)) })), research.weights);
+    const rank = new Map(table.rows.map((r) => [r.code, r.rank] as const));
+    return new Map(views.map((v) => [v.entry.code, [
+      v.styleKey ? `${STYLE_LABEL[v.styleKey]} ${windLabel(v.styleState)}` : null,
+      v.sector ? `${v.sector} ${windLabel(v.sectorState)}` : null,
+      v.fin ? '金融保險另外比' : rank.get(v.entry.code) ? `QMV 第 ${rank.get(v.entry.code)}` : null,
+    ].filter(Boolean).join('・')] as const));
+  }, [poolData.data, research]);
+  const watchShown = sysList ? [] : watch.filter((w) => inGroup(w, group));
   const watchedSet = useMemo(() => new Set(watch.map((w) => w.code)), [watch]);
   const watchGroupsOf = useMemo(() => new Map(watch.map((w) => [w.code, groupsOf(w)] as const)), [watch]);
   // 換群組或換分段：離開選取模式
@@ -346,9 +374,9 @@ export default function Mine() {
 
   const rows = useMemo(() => {
     if (!byCode) return [];
-    const codes = seg === 'hold' ? holdCodes : group === HOT ? hotItems.map((h) => h.code) : watchShown.map((w) => w.code);
+    const codes = seg === 'hold' ? holdCodes : group === HOT ? hotItems.map((h) => h.code) : group === POOL ? poolCodes : watchShown.map((w) => w.code);
     return codes.map((c) => byCode.get(c)).filter((r): r is StockRow => !!r);
-  }, [byCode, seg, holdCodes, watchShown, group, hotItems]);
+  }, [byCode, seg, holdCodes, watchShown, group, hotItems, poolCodes]);
   // 頁首結論以「全部自選（不含同時持有的）」為準，與今晚頁同一個函式、同一個快照（M1-1）；不受群組篩選影響
   const watchSum = useMemo(() => watchSummary(watchRowsOf(watch, user?.trades ?? [], byCode), snap ?? null), [byCode, watch, user, snap]);
   const watchSig = snap === undefined ? 0 : watchSum.significant.length;
@@ -400,8 +428,8 @@ export default function Mine() {
     setCopied(`已建立群組「${name}」：${res.added + res.joined + res.same} 檔${res.joined ? `（${res.joined} 檔原本就在自選，原本的群組不動）` : ''}`);
   }
   // 個股頁分頁器的清單＝列表上顯示的順序與檔數（顯著 → 未達門檻 → 沒有最新資料的股票），兩邊的數量一致
-  const listCodes = [...(group === HOT ? rows.map((r) => r.code) : main.map((c) => c.code)), ...(group === HOT ? [] : missing)];
-  const openStock = (code: string) => { setListContext({ name: seg === 'hold' ? '持股' : group === HOT ? '熱門動能' : '自選', codes: listCodes }); navigate(`/stock/${code}`); };
+  const listCodes = [...(sysList ? rows.map((r) => r.code) : main.map((c) => c.code)), ...(sysList ? [] : missing)];
+  const openStock = (code: string) => { setListContext({ name: seg === 'hold' ? '持股' : group === HOT ? '熱門動能' : group === POOL ? '優勢池' : '自選', codes: listCodes }); navigate(`/stock/${code}`); };
   const previewRow = preview ? byCode?.get(preview) : undefined;
   const previewTrade = preview ? open.find((t) => t.code === preview) : undefined;
   const previewWatch = preview ? watch.find((w) => w.code === preview) : undefined;
@@ -414,6 +442,7 @@ export default function Mine() {
     if (group === HOT) {
       return watchedSet.has(code) ? [] : [{ id: 'add', label: '加入自選', kind: 'move', onClick: () => addWatch(code, '熱門動能', 'hot') }];
     }
+    if (group === POOL) return []; // 優勢池在研究流程裡編輯
     return watchedSet.has(code) ? [
       { id: 'move', label: '群組', kind: 'move', onClick: () => setMoving(code) },
       { id: 'remove', label: '移除', kind: 'remove', onClick: () => removeFrom([code]) },
@@ -482,6 +511,7 @@ export default function Mine() {
       if (!h) return '';
       return h.marks?.length ? <span>{hotSub(h)} <span class="tag risk">{h.marks.join('・')}</span></span> : hotSub(h);
     }
+    if (group === POOL) return poolInfo.get(code) ?? '';
     const w = watch.find((x) => x.code === code);
     return w?.origin === 'sample' ? '範例' : ''; // 清單一次只看一個群組，不用再寫群組名稱
   };
@@ -492,9 +522,9 @@ export default function Mine() {
   const moveGroups = groups.includes(DEFAULT_GROUP) ? groups : [DEFAULT_GROUP, ...groups];
   const showChips = seg === 'watch' && (watch.length > 0 || groups.length > 0);
   const hotLabel = lists.data?.hot_momentum.label ?? '熱門動能';
-  const emptyGroup = seg === 'watch' && !!user && group !== HOT && groups.includes(group) && !(counts.get(group) ?? 0);
-  const sortable = rows.length > 0 && group !== HOT;
-  const userGroup = seg === 'watch' && !!group && group !== HOT;
+  const emptyGroup = seg === 'watch' && !!user && !sysList && groups.includes(group) && !(counts.get(group) ?? 0);
+  const sortable = rows.length > 0 && !sysList;
+  const userGroup = seg === 'watch' && !!group && !sysList;
   const selectable = [...main.map((c) => c.code), ...missing];
   return (
     <div class="page">
@@ -525,10 +555,19 @@ export default function Mine() {
       {seg === 'watch' && user && !watch.length && !groups.length ? (
         <WelcomeCard onSearch={() => setAdding(true)} onSample={addSamples} onHot={() => setPicking(true)} hotCount={hotItems.length} sampleNames={sampleNames} />
       ) : null}
+      {/* 還沒有自選、但研究流程裡已經有優勢池：清單標籤列不會出現，這裡留一個入口 */}
+      {seg === 'watch' && user && !showChips && poolCodes.length ? (
+        <div class="list" style={{ marginTop: 'var(--s-4)' }}>
+          <a class="list-item brand" href="#/explore/attribution?seg=pool" data-testid="mine-pool-link">
+            <span class="grow" style={{ textAlign: 'left' }}><span class="body">優勢池 {poolCodes.length} 家</span><span class="caption muted" style={{ display: 'block' }}>在研究流程裡查看與編輯；加入自選後，這裡的清單標籤列會多一個「優勢池」</span></span>
+            <span class="chev"><IconChevron /></span>
+          </a>
+        </div>
+      ) : null}
 
       {showChips ? (
         <>
-          <GroupBar groups={groups} group={group} onPick={setGroup} hot={hotShown ? { id: HOT, label: hotLabel } : null}
+          <GroupBar groups={groups} group={group} onPick={setGroup} hot={hotShown ? { id: HOT, label: hotLabel } : null} extra={poolCodes.length ? [{ id: POOL, label: '優勢池' }] : []}
             editing={!!groupEdit} onNew={() => setGroupEdit({ focusNew: true })} onEdit={() => setGroupEdit({})} onDone={() => setGroupEdit(null)} />
           {groupEdit ? (
             <GroupEditor focusNew={!!groupEdit.focusNew} onClose={() => setGroupEdit(null)}
@@ -540,7 +579,15 @@ export default function Mine() {
         </>
       ) : null}
 
-      {seg === 'watch' && samples.length && group !== HOT ? (
+      {seg === 'watch' && group === POOL ? (
+        <div class="list">
+          <a class="list-item brand" href="#/explore/attribution?seg=pool" data-testid="mine-pool-head">
+            <span class="grow" style={{ textAlign: 'left' }}><span class="body">優勢池 {poolCodes.length} 家</span><span class="caption muted" style={{ display: 'block' }}>依規則產生，只排研究順序・到研究流程編輯</span></span>
+            <span class="chev"><IconChevron /></span>
+          </a>
+        </div>
+      ) : null}
+      {seg === 'watch' && samples.length && !sysList ? (
         <div class="banner info sample-note" role="status">
           <div class="grow"><span class="w6">範例自選</span>：{samples.length} 檔示範用的股票，隨時可以清除。</div>
           <button class="btn small" onClick={() => clearSampleWatch()}>清除範例</button>
@@ -587,11 +634,11 @@ export default function Mine() {
             </button>
           </div>
         ) : null}
-        {group === HOT ? rows.map((r) => (
+        {sysList ? rows.map((r) => (
           <StockListRow key={r.code} code={r.code} row={r} hist={hist.get(r.code)} sub={sub(r.code, [])}
             onOpen={() => openStock(r.code)} onPreview={() => setPreview(r.code)} actions={actionsFor(r.code)} />
         )) : null}
-        {group !== HOT ? main.map((c) => (
+        {!sysList ? main.map((c) => (
           <StockListRow key={c.code} code={c.code} row={c.row} hist={hist.get(c.code)} sub={sub(c.code, c.reasons)}
             onOpen={() => openStock(c.code)} onPreview={() => setPreview(c.code)} actions={actionsFor(c.code)} ariaExtra={c.reasons.map((r) => r.text).join('、')}
             select={selecting ? { checked: sel.has(c.code), onToggle: () => toggleSel(c.code) } : undefined} />

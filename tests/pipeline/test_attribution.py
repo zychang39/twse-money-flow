@@ -59,7 +59,12 @@ def test_build_recovers_beta_and_peers(tmp_path):
     assert res["stocks"] == 90 and res["months"] >= 30
     f = json.loads((tmp_path / "attribution" / "factors.json").read_text(encoding="utf-8"))
     assert set(f["f"]) == {"smb", "hml", "umd", "rmw", "lv"} and "style_ret" not in f
-    assert len(f["mkt"]) == len(f["months"]) == len(f["rf"])
+    assert len(f["mkt"]) == len(f["months"]) == len(f["rf"]) == len(f["rf_used"])
+    # 沒有央行的利率序列 → 用設定的固定年利率（rf_source.kind＝fixed）：年利率 × 當月天數 ÷ 365
+    assert f["rf_source"] == {"kind": "fixed", "series": None, "id": None, "month": None, "annual": f["rf_annual"]}
+    assert set(f["rf_used"]) == {"fixed"} and f["rf"][0] is None
+    k = f["months"].index("2024-02")
+    assert f["rf"][k] == round(f["rf_annual"] * 29 / 365, 6)  # 2024 年 2 月有 29 天
 
     s = json.loads((tmp_path / "attribution" / "1101.json").read_text(encoding="utf-8"))
     b, t = s["capm"]["b"]["mkt"], s["capm"]["t"]["mkt"]
@@ -156,8 +161,14 @@ def test_layer2_uses_peer_basket_and_style_etfs(tmp_path):
     by = {x["key"]: x for x in tw["styles"]}
     assert by["value"]["source"] == "etf" and abs(by["value"]["beta"] - 0.7) < 0.15
     assert len(by["value"]["x"]) == len(by["value"]["m"]) == len(s["r"])
-    # 未滿 12 個月：沒有 12 個月報酬，改用有資料以來的同一段期間（暫定）
-    assert by["momentum"]["r"]["12"] is None and by["momentum"]["since"]["state"] in ("tail", "neutral", "head")
+    # ETF 掛牌未滿 12 個月：沒有 12 個月報酬也沒有狀態（資料不足），不再用「有資料以來」的暫定狀態
+    assert by["momentum"]["r"]["12"] is None and by["momentum"]["state"] is None and "since" not in by["momentum"]
+    assert (
+        by["momentum"]["listed"] == dates[len(dates) - 200]
+        and by["momentum"]["etf_info"]["listed"] == by["momentum"]["listed"]
+    )
+    assert tw["snapshot_date"] <= tw["live_date"] == dates[-1] and len(tw["snapshots"]) == 13
+    assert by["value"]["basket"] is None and by["value"]["raw_state"] in ("tail", "neutral", "head")  # 沒有給特徵籃子
     assert [x["key"] for x in tw["sectors"]] == ["產業0"] and tw["sectors"][0]["n"] == 30
     tags = json.loads((tmp_path / "attribution" / "tags.json").read_text(encoding="utf-8"))
     assert tags["columns"] == ["code", "style", "sector", "styles", "held", "cap", "r12"]
@@ -166,7 +177,48 @@ def test_layer2_uses_peer_basket_and_style_etfs(tmp_path):
     assert row[:3] == ["1101", s["main"], "產業0"]
     assert (s["main"] is None) == (row[3] == []) and (s["main"] in row[3] if s["main"] else True)
     assert row[4] is None and row[5] > 0 and isinstance(row[6], float)
-    # 未滿 12 個月的風格：寫出已有幾個月、哪一天滿 12 個月
-    since = by["momentum"]["since"]
-    assert 0 < since["months"] < 12 and since["full"] > tw["date"]
     assert set(s["styles"]) == {"value", "quality", "momentum", "size", "lowvol"}
+
+
+def test_risk_free_from_central_bank_series_and_fallback():
+    """無風險利率：央行貨幣市場利率依序取第一個有報價的序列；每個月＝年利率 × 當月天數 ÷ 365，最後一個月算到最新交易日。"""
+    from pipeline.sources import optional
+    from tests.pipeline.conftest import sample
+
+    rates = optional.parse_cbc_rates(sample("cbc_EG41M01.csv")).df
+    rf = A.RiskFree.from_rates(rates, 0.015)
+    # 2026-10：國庫券 31–91 天沒有報價（-）→ 用 1–30 天的 0.87%；1987 年沒有國庫券報價 → 商業本票 31–90 天
+    assert rf.annual("2026-10") == (0.0087, "tb_1_30")
+    assert rf.annual("1987-05") == (0.0358, "cp_31_90")
+    assert rates.loc[rates["ym"] == "2026-10", "tb_31_91"].isna().all()
+    # 還沒公布的月份沿用最後一個有報價的月份並標 carried；比序列還早的月份才用固定年利率
+    assert rf.annual("2026-12") == (0.0087, "carried:tb_1_30") and rf.annual("1980-01") == (0.015, "fixed")
+    src = rf.source()
+    assert src["kind"] == "cbc" and src["series"] == "國庫券-次級市場-1-30天" and src["month"] == "2026-10"
+    assert src["annual"] == 0.0087 and src["id"] == "tb_1_30"
+    labels = ["2026-09", "2026-10", "2026-11", "2026-12"]
+    got, used = A.monthly_rf(rf, labels, pd.Timestamp("2026-12-10"), True)
+    assert used == ["tb_1_30", "tb_1_30", "carried:tb_1_30", "carried:tb_1_30"]
+    assert got[1] == 0.0087 * 31 / 365 and got[2] == 0.0087 * 30 / 365
+    assert got[3] == 0.0087 * 10 / 365  # 還沒過完的月份：算到最新交易日（12/10）
+    assert A.monthly_rf(rf, labels, pd.Timestamp("2026-12-31"), False)[0][3] == 0.0087 * 31 / 365
+    # 取不到序列（空表、沒有這個來源）→ 固定年利率
+    for empty in (None, pd.DataFrame(), pd.DataFrame(columns=["ym", "tb_1_30"])):
+        fx = A.RiskFree.from_rates(empty, 0.015)
+        assert fx.annual("2026-10") == (0.015, "fixed") and fx.source()["kind"] == "fixed"
+
+
+def test_factors_json_carries_cbc_risk_free(tmp_path):
+    adj, m_tr, value, shares, pb, roe, _industries, _group = _market()
+    months = pd.period_range("2022-12", "2025-10", freq="M")
+    rates = pd.DataFrame({"ym": [str(m) for m in months], "tb_31_91": 1.2, "tb_1_30": 1.0, "cp_31_90": 1.8})
+    rates.loc[rates["ym"] == "2024-02", "tb_31_91"] = np.nan  # 那個月第一順位沒有報價 → 用第二順位
+    fs = A.build_factors(adj, adj, value, shares, pb, roe, m_tr, CFG, rates)
+    f = A.factors_json(fs, CFG)
+    k = f["months"].index("2024-02")
+    assert f["rf_used"][k] == "tb_1_30" and f["rf"][k] == round(0.010 * 29 / 365, 6)
+    assert f["rf_used"][k + 1] == "tb_31_91" and f["rf"][k + 1] == round(0.012 * 31 / 365, 6)
+    assert (
+        f["rf_source"]["kind"] == "cbc" and f["rf_source"]["month"] == "2025-10" and f["rf_annual"] == CFG["rf_annual"]
+    )
+    assert f["rf_used"][-1] == "carried:tb_31_91"  # 資料到 2025-11，央行的序列只到 2025-10

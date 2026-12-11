@@ -1,0 +1,78 @@
+/* 研究流程・第一階段（2026-12）：五步的進度列、優勢池、排名、診斷卡。顏色只用既有的 tokens：紅綠＝正負、白灰＝資料、藍＝可點。 */
+
+/* 進度列：五個圓點對齊下方分段控制的五格；完成＝打勾（實心）、下一步＝白框、其他＝灰框。不可點，所以不用藍色 */
+.rs-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: var(--s-4) 0 var(--s-2); padding: 0 var(--s-1); list-style: none; }
+.rs-steps li { display: flex; justify-content: center; }
+.rs-dot {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  font-size: var(--fs-foot); line-height: 1; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--d-4);
+}
+.rs-steps li.next .rs-dot { color: var(--text-1); box-shadow: inset 0 0 0 1.5px var(--d-1); }
+.rs-steps li.done .rs-dot { color: var(--bg); background: var(--d-1); box-shadow: none; font-weight: var(--fw-semibold); }
+.rs-gives { margin-top: var(--s-3); }
+
+/* 優勢池 */
+.pool-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-3); }
+.wm-cell.against { box-shadow: none; outline: 1px dashed var(--d-3); outline-offset: -1px; }
+.wm-cell { position: relative; }
+.wm-note { position: absolute; right: var(--s-2); top: var(--s-1); font-size: var(--fs-foot); line-height: var(--lh-foot); font-weight: var(--fw-regular); color: var(--text-2); }
+.wm-cell[aria-pressed='true'] .wm-note { color: var(--on-brand); }
+.circle-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--s-2); }
+.circle-row .field { margin: var(--s-2) 0; }
+.circle-row > .ds-line { grid-column: 1 / -1; margin-top: 0; }
+[data-testid='pool-pane'] > .ui-seg { margin-top: var(--s-2); }
+[data-testid='pool-editor'] textarea.input, .sheet-body textarea.input { width: 100%; min-height: 4.5rem; padding: var(--s-3); resize: vertical; }
+.pick-pane > .ui-list { margin-top: var(--s-2); }
+.pick-pane > .ui-seg { margin-top: var(--s-3); }
+.pick-pane .chips.wrap { flex-wrap: wrap; overflow: visible; }
+.pick-pane .chips + .concl, .pick-pane .ui-list + .concl { margin-top: var(--s-4); }
+.pick-pane .chip { min-height: var(--tap); padding: 0 var(--s-4); }
+
+/* 排名表：名次｜公司｜Q｜M｜V｜綜合；整列可點（展開原始數字）。375 寬不需要左右滑動 */
+.qmv { margin-top: var(--s-2); border-radius: var(--r-card); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--card-edge); padding: 0 var(--card-pad); overflow: clip; }
+.qmv-head, .qmv-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 2.5rem 2.5rem 2.5rem 3rem; column-gap: var(--s-2); align-items: center; }
+.qmv-head { min-height: 2rem; }
+.qmv-head > span:nth-child(n + 3), .qmv-row > span:nth-child(n + 3) { text-align: right; }
+.qmv-row { width: 100%; min-height: var(--tap); padding: var(--s-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.qmv-item { box-shadow: inset 0 0.5px 0 var(--line); }
+.qmv-rank { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.qmv-name { display: flex; flex-direction: column; min-width: 0; }
+/* 代號、已圈選、實質平手：整個詞一起換行，不從詞中間斷開 */
+.qmv-sub { display: flex; flex-wrap: wrap; }
+.qmv-sub > span { white-space: nowrap; }
+.qmv-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-1); }
+.qmv-item.top .qmv-n, .qmv-item.top .qmv-rank { font-weight: var(--fw-semibold); color: var(--text-1); }
+.qmv-total { font-weight: var(--fw-semibold); }
+.qmv-detail { padding: 0 0 var(--s-4); }
+.qmv-detail .ui-list { background: var(--surface-2); }
+.qmv-detail .pool-actions { margin-top: var(--s-3); }
+.qmv-chart { display: block; width: 100%; height: auto; }
+.qc-grid { stroke: var(--line); stroke-width: 1; }
+.qc-zone { fill: var(--d-band); }
+.qc-tick, .qc-axis, .qc-label { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.qc-label { fill: var(--text-1); }
+.qc-dot { fill: var(--d-2); stroke: var(--d-1); stroke-width: 1; }
+.qc-dot.hollow { fill: none; stroke: var(--d-3); }
+.rs-weights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.rs-weights .field { margin: var(--s-2) 0; }
+.rs-weights .input { width: 100%; }
+[data-testid='rank-pane'] > .ui-seg, [data-testid='diag-pane'] > .ui-seg { margin-top: var(--s-2); }
+
+/* 診斷卡 */
+.diag-picks { flex-wrap: wrap; overflow: visible; margin-top: var(--s-2); }
+.diag-picks .chip, [data-testid='diag-card'] .chip { min-height: var(--tap); padding: 0 var(--s-4); }
+[data-testid='diag-card'] .chips.wrap { flex-wrap: wrap; overflow: visible; }
+[data-testid='diag-card'] > .ui-seg { margin-top: var(--s-3); }
+[data-testid='diag-card'] .chips + .concl, [data-testid='diag-card'] .field + .concl { margin-top: var(--s-4); }
+[data-testid='diag-card'] textarea.input, [data-testid='rank-pane'] textarea.input { width: 100%; min-height: 4.5rem; padding: var(--s-3); resize: vertical; }
+[data-testid='diag-card'] input.input { width: 100%; }
+.qc-iso { fill: none; stroke: var(--d-4); stroke-width: 1; stroke-dasharray: 3 3; }
+.diag-px { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+/* 同業的點狀分布：每家一個點，這家公司實心；直線是中位數 */
+.peer-dots { margin-top: var(--s-3); }
+.pd-track { position: relative; display: block; height: 1.75rem; border-radius: var(--r-sm); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--card-edge); margin: 0 0.5rem; }
+/* 用 transform 置中（不用負的 margin：間距稽核只接受 4 的倍數） */
+.pd-dot { position: absolute; top: 50%; width: 0.5rem; height: 0.5rem; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--d-2); }
+.pd-dot.own { width: 0.75rem; height: 0.75rem; background: var(--d-1); box-shadow: 0 0 0 2px var(--surface-1); }
+.pd-med { position: absolute; top: 0.25rem; bottom: 0.25rem; width: 0; border-left: 1.5px dashed var(--d-2); }
+.pd-axis { display: flex; justify-content: space-between; margin-top: var(--s-1); font-variant-numeric: tabular-nums; }

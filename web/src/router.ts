@@ -35,6 +35,8 @@ export function legacyRedirect(path: string, query: string): string | null {
     '/more/weekly': '/discipline/weekly',
     '/more/calendar': '/explore/calendar',
     '/more/disposition': '/explore/disposition',
+    // 2026-12：全市場的生意體質頁停用（跨產業比 ROIC＋類型標籤；DECISIONS #476）→ 研究流程
+    '/explore/quality': '/explore/attribution',
   };
   if (map[path]) return map[path];
   // E-08：小寫代號（#/stock/00980a）→ 大寫網址

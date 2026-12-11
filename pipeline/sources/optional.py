@@ -72,6 +72,41 @@ def parse_cbc_money(payload: bytes | str) -> ParseResult:
     return ParseResult(df.sort_values("ym").reset_index(drop=True))
 
 
+# ------------------------------------------------------------------ 央行貨幣市場利率（月資料 EG41M01.csv）
+#: 無風險利率依序取第一個有報價的序列（報酬拆解；pipeline/derive/attribution.RF_SERIES 用同一組 id）
+RATE_SERIES: dict[str, str] = {
+    "tb_31_91": "國庫券-次級市場-31-91天",
+    "tb_1_30": "國庫券-次級市場-1-30天",
+    "cp_31_90": "商業本票-次級市場-31-90天",
+}
+RATE_COLS = ["ym", *RATE_SERIES]
+
+
+def parse_cbc_rates(payload: bytes | str) -> ParseResult:
+    """期間格式 2026M10；利率為年利率（%）；「-」＝那個月沒有報價（空值）。三個序列都是選用欄位，但至少要有一個。"""
+    text = payload.decode("utf-8-sig", errors="replace") if isinstance(payload, bytes) else payload.lstrip("\ufeff")
+    rows = [r for r in csv.reader(io.StringIO(text)) if r]
+    if not rows or rows[0][0].strip() != "月":
+        raise ParseError("央行貨幣市場利率 CSV 格式不符（第一欄應為「月」）")
+    mapping: dict[str, FieldSpec] = {"ym": col("月")}
+    mapping.update({sid: opt(f"{name}(%)", name) for sid, name in RATE_SERIES.items()})
+    pos = resolve_fields(rows[0], mapping, source="央行貨幣市場利率")
+    if all(pos[sid] is None for sid in RATE_SERIES):
+        raise ParseError(f"央行貨幣市場利率：找不到國庫券或商業本票次級市場的欄位；實際欄位：{rows[0]}")
+    out = []
+    for r in rows[1:]:
+        m = re.fullmatch(r"(\d{4})M(\d{2})", str(cell(r, pos["ym"])).strip())
+        if not m:
+            continue
+        out.append({"ym": f"{m.group(1)}-{m.group(2)}", **{sid: to_num(cell(r, pos[sid])) for sid in RATE_SERIES}})
+    df = pd.DataFrame(out, columns=RATE_COLS)
+    if df.empty:
+        raise ParseError("央行貨幣市場利率 CSV 沒有資料列")
+    for sid in RATE_SERIES:
+        df[sid] = pd.to_numeric(df[sid], errors="coerce")
+    return ParseResult(df.sort_values("ym").reset_index(drop=True))
+
+
 # ------------------------------------------------------------------ 法人說明會（ajax_t100sb02_1）
 CONF_COLS = ["date", "code", "name", "time", "place", "text"]
 _ROW = re.compile(r"<tr class='(?:even|odd)'[^>]*>(.*?)</tr>", re.S)

@@ -346,15 +346,18 @@ BACKFILL_DEFAULT = [
 # 回補未指定來源時的完整清單：區間／月查詢 → 期交所、美債、財報、央行 → 每日（核心 3 年、進階近一年）
 # tdcc_history（集保個股歷史）只在明確指定時執行，不在完整回補清單中
 # tpex_esb（興櫃歷史行情，單檔按月）也只在明確指定時執行
+# fin_detail（個別公司完整財報，每家公司每份報表一次請求）也只在明確指定時執行；平常由 periodic 補新公布的報表
 CUSTOM_BACKFILL = [
     "taifex",
     "ust_10y",
     "financials",
     "cbc_money",
+    "cbc_rates",
     "investor_conference",
     "active_etf",
     "tdcc_history",
     "tpex_esb",
+    "fin_detail",
 ]
 BACKFILL_FULL = [
     *CORE_RANGE,
@@ -364,6 +367,7 @@ BACKFILL_FULL = [
     "ust_10y",
     "financials",
     "cbc_money",
+    "cbc_rates",
     *BACKFILL_DEFAULT,
     *ADVANCED_DAILY,
 ]

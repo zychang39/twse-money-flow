@@ -40,7 +40,9 @@ describe('順風檢查', () => {
     expect(windState(0.24, 0.2)).toBe('tail');
     expect(windState(0.15, 0.2)).toBe('neutral');
     expect(windState(-0.02, 0.2)).toBe('head');
-    expect(windState(0.205, 0.2)).toBe('neutral'); // 幾乎一樣 → 中性
+    expect(windState(0.205, 0.2)).toBe('tail'); // 2026-12：不另訂誤差帶；跟大盤幾乎一樣的情況交給穩健性檢查
+    expect(windState(0.2, 0.2)).toBe('neutral'); // 沒有贏過大盤
+    expect(windState(0.205, 0.2, 1)).toBe('neutral'); // 舊資料的誤差帶仍可指定
     expect(windState(-0.05, -0.1)).toBe('head'); // 大盤為負時規則不變
     expect(windState(null, 0.2)).toBeNull();
   });
@@ -140,7 +142,8 @@ describe('順風選股：用詞、刻度、找股票', () => {
   it('畫面的原始碼不再出現舊的變體用詞', () => {
     for (const f of ['../pages/AttributionWind.tsx', '../pages/AttributionPick.tsx', '../pages/Attribution.tsx', '../components/stock/AttrCard.tsx', './tailwind.ts']) {
       const text = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[ \t])\/\/.*$/gm, '$1');
-      expect(text, f).not.toMatch(/逆著風|比較像兩陣風|暫定順風|趨勢為正|趨勢為負/);
+      // 2026-12：優勢池有一個欄位叫「逆著風放進來的理由」（規格 R2.3 的欄位名稱），所以「逆著風」只禁止拿來當狀態（狀態一律寫逆風）
+      expect(text, f).not.toMatch(/比較像兩陣風|暫定順風|趨勢為正|趨勢為負|逆著風[做在]/);
     }
   });
 

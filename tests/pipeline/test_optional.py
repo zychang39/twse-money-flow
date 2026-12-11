@@ -31,6 +31,44 @@ def test_parse_cbc_money_rejects_other_csv() -> None:
         optional.parse_cbc_money(b"Date,10 Yr\n09/24/2026,4.1\n")
 
 
+def test_parse_cbc_rates() -> None:
+    """央行貨幣市場利率（真實樣本）：只取國庫券與商業本票次級市場三欄；「-」＝那個月沒有報價，不補值。"""
+    df = optional.parse_cbc_rates(sample("cbc_EG41M01.csv")).df
+    assert list(df.columns) == optional.RATE_COLS
+    assert df["ym"].is_monotonic_increasing and df["ym"].is_unique
+    last = df.iloc[-1]
+    assert last["ym"] == "2026-10"
+    assert pd.isna(last["tb_31_91"])  # 31–91 天國庫券那個月沒有成交 → 空值
+    assert last["tb_1_30"] == pytest.approx(0.87) and last["cp_31_90"] == pytest.approx(1.82)
+    first = df.iloc[0]
+    assert first["ym"] == "1987-05" and pd.isna(first["tb_1_30"]) and first["cp_31_90"] == pytest.approx(3.58)
+
+
+def test_parse_cbc_rates_rejects_other_csv_and_missing_series() -> None:
+    with pytest.raises(ParseError):
+        optional.parse_cbc_rates(b"Date,10 Yr\n09/24/2026,4.1\n")
+    # 三個序列都不在 → 失敗（不拿別的利率代替）
+    with pytest.raises(ParseError):
+        optional.parse_cbc_rates('"月","金融業拆款(%)"\n"2026M10","0.82"\n')
+    # 只剩商業本票一欄 → 其他兩欄補空值並記錄格式變動
+    res = optional.parse_cbc_rates('"月","商業本票-次級市場-31-90天(%)"\n"2026M10","1.82"\n')
+    assert res.df.iloc[0]["cp_31_90"] == pytest.approx(1.82) and pd.isna(res.df.iloc[0]["tb_31_91"])
+
+
+def test_run_cbc_rates_snapshot_by_latest_quoted_month(tmp_path) -> None:
+    ctx = make_ctx(tmp_path, {"EG41M01": sample("cbc_EG41M01.csv")}, now=datetime(2026, 11, 14, 10, 0, tzinfo=TPE))
+    tasks_advanced.run_cbc_rates(ctx)
+    rates = ctx.store.read("cbc_rates", date(2026, 10, 1))
+    assert rates is not None and rates["ym"].iloc[-1] == "2026-10"
+    tasks_advanced.run_cbc_rates(ctx)  # 同一個月再跑一次：不重寫
+    assert ctx.results[-1]["message"] == "本月已存在" and ctx.client.request_count == 2
+    assert not ctx.failures
+    # 抓不到 → 記錄失敗，已存的快照不動
+    bad = make_ctx(tmp_path, {"EG41M01": b"<html>error</html>"}, now=datetime(2026, 11, 21, 10, 0, tzinfo=TPE))
+    tasks_advanced.run_cbc_rates(bad)
+    assert bad.failures and bad.store.exists("cbc_rates", date(2026, 10, 1))
+
+
 def test_parse_conference() -> None:
     df = optional.parse_conference(sample("mops_t100sb02_get.html")).df
     assert len(df) == 23

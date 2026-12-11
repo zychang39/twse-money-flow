@@ -425,6 +425,8 @@ export interface AttrFactors {
   partial: boolean;
   rf_annual: number;
   rf: (number | null)[];
+  /** 2026-12：無風險利率的來源。kind＝cbc（央行貨幣市場利率，照各月天數折算）或 fixed（抓不到利率，退回固定假設） */
+  rf_source?: { kind: 'cbc' | 'fixed'; name: string; month: string | null; annual: number | null };
   mkt: (number | null)[];
   /** 台股自建的多空因子（只作對照；第二層 2026-11-13 起改用同業籃子與風格 ETF） */
   f: Record<AttrFactorKey, (number | null)[]>;
@@ -482,7 +484,18 @@ export interface AttrStock {
   main: StyleKey | null;
 }
 type PeriodR = Record<string, number | null>;
-export interface WindThermo { r: PeriodR; state: WindState | null; prev: WindState | null; m: (number | null)[]; x: (number | null)[] | null; beta: number | null }
+export interface WindThermo {
+  r: PeriodR; state: WindState | null; prev: WindState | null; m: (number | null)[]; x: (number | null)[] | null; beta: number | null;
+  // 2026-12（研究流程第一階段 R1）：舊資料沒有這幾欄
+  /** 只用規則初判（還沒做穩健性檢查）的狀態 */
+  raw_state?: WindState | null;
+  /** 穩健性檢查的三次重算：a＝終點改成前一個月底、b＝換另一個溫度計、c＝形成期改成 6 個月 */
+  checks?: { key: 'a' | 'b' | 'c'; r: number | null; m: number | null; state: WindState | null }[];
+  /** 最後的狀態為什麼跟初判不同：margin＝差距在誤差內、disagree＝兩把溫度計不一致 */
+  why?: 'margin' | 'disagree' | null;
+  /** 相對強勢但絕對為負（r ≤ 0 但贏過大盤）：只是註記 */
+  rel_strong?: boolean;
+}
 export interface WindStyle extends WindThermo {
   key: StyleKey;
   label: string;
@@ -501,6 +514,13 @@ export interface WindStyle extends WindThermo {
   alt?: { code: string; name: string; r: PeriodR };
   /** 類股權重（投信公布的持股）：w＝ETF、wm＝大盤、d＝超配（百分點）；alloc＝類股配置效果（小數） */
   weights?: { date: string | null; rows: { s: string; w: number; wm: number; d: number }[]; alloc: number | null };
+  /** 2026-12：ETF 的說明（追蹤指數、選股條件一句話、掛牌日、混了哪些條件） */
+  etf_info?: { index: string | null; rule: string | null; listed: string | null; mix: string | null };
+  /** 2026-12：第二個溫度計——特徵籃子（延伸做法）；n＝成分檔數 */
+  basket?: { r: PeriodR; state: WindState | null; n: number; rule: string | null } | null;
+  /** 2026-12：風格領先大盤的幅度（r − m）、配置貢獻占領先幅度的比例（領先 ≤ 0 時為 null） */
+  lead?: number | null;
+  alloc_share?: number | null;
 }
 export interface WindSector extends WindThermo {
   key: string;
@@ -509,8 +529,10 @@ export interface WindSector extends WindThermo {
   w: number | null;
   n: number;
   top?: { code: string; name: string; w: number };
-  /** 排除最大權值股的等權籃子（至少 5 家） */
-  ex_top?: { r12: number | null; n: number };
+  /** 排除最大權值股的等權籃子（至少 5 家）；state＝這個籃子自己的狀態（2026-12） */
+  ex_top?: { r12: number | null; n: number; state?: WindState | null };
+  /** 2026-12：兩個數字的狀態不同＝權值股帶動（不計入順風數） */
+  led?: boolean;
 }
 /** 順風檢查（2026-11-13；pipeline/derive/tailwind.py；attribution/tailwind.json） */
 export interface Tailwind {
@@ -524,6 +546,18 @@ export interface Tailwind {
   market: { name: string; r: PeriodR; etf: { code: string; name: string; r: PeriodR } | null };
   styles: WindStyle[];
   sectors: WindSector[];
+  // 2026-12（研究流程第一階段 R1）：舊資料沒有這幾欄
+  /** 本月快照日（每月第一個交易日）：主要數字與狀態以這一天為準；live_date＝最新交易日 */
+  snapshot_date?: string;
+  live_date?: string;
+  /** 近 13 個月的月快照 */
+  snapshots?: import('../lib/research/types').WindSnapshot[];
+  /** 順風類股之間：近 12 個月月報酬相關 ≥ 門檻的分組（連通分量）、各組合的相關係數、用了哪一段月份 */
+  sector_groups?: { groups: string[][]; pairs: { a: string; b: string; corr: number }[]; months?: string[] };
+  sector_tail_count?: number;
+  sector_led_count?: number;
+  /** 配置貢獻占風格領先幅度達這個比例 → 風格這一軸偏弱 */
+  overlap_weak_share?: number;
 }
 /**
  * 每檔的風格與類股（順風選股 › 找股票）：列＝[代號, 主要風格, 類股, 屬於的風格, 在風格 ETF 的權重 %, 市值（億元）, 近 12 個月報酬]。

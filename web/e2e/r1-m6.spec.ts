@@ -84,7 +84,7 @@ for (const width of [375, 393]) {
       expect(await sub.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('normal');
     });
 
-    test('U-06（M4）：探索頁不捲動就看得到全部 10 個功能格（2026-11-19：12 → 10，順風選股排第一）與 3 個指數格；每格的即時數值一行', async ({ page }) => {
+    test('U-06（M4）：探索頁不捲動就看得到全部 10 個功能格（2026-11-19：12 → 10，第一格是研究流程）與 3 個指數格；每格的即時數值一行', async ({ page }) => {
       await page.goto('#/explore');
       const tiles = page.locator('.ex-tile');
       await expect(tiles).toHaveCount(10);

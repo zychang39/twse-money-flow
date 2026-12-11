@@ -1,6 +1,6 @@
 /**
  * 探索（M4）：主版面不捲動就能看到全部入口。指數三格並排；功能格兩欄，每格＝圖示＋標題＋一行即時數值。
- * 2026-11-19：12 格 → 10 格。第一格是最常用的「順風選股」（原「報酬拆解」）；
+ * 2026-11-19：12 格 → 10 格。第一格是最常用的「研究流程」（2026-12 改名，原「順風選股」「報酬拆解」；副標是第一階段的進度）；
  * 「回測」移到選股 › 更多、「指標效度表」移到策略庫 › 依據（網址不變；DECISIONS #475）。
  * 數值一律來自同一個來源（策略數＝strategies.json 的分級、ETF 涵蓋＝market.json、族群＝sectors.json）。
  */
@@ -17,7 +17,8 @@ import type { EvidenceFile } from '../lib/evidence';
 import { labStatus } from '../lib/labStatus';
 import type { StrategiesFile } from '../lib/strategies';
 import { fmtNum } from '../lib/format';
-import { styleNow } from '../lib/tailwind';
+import { useResearch } from '../db/research';
+import { type ResearchState, monthOf } from '../lib/research/state';
 import { moodOf, useAmbient } from '../lib/ambient';
 import { todayTpe } from '../lib/dates';
 import '../styles/explore.css';
@@ -50,11 +51,15 @@ function Tile({ icon, title, value, href, testid }: { icon: ComponentChildren; t
   );
 }
 
-/** 順風選股卡片：目前順風的風格（風格 ETF 過去 12 個月自己賺錢且贏大盤） */
-function attrTile(a: { data: import('../data/types').Tailwind | null; loading: boolean }): string {
-  if (!a.data) return a.loading ? '載入中' : '風向・找股票・個股';
-  const up = a.data.styles.filter((s) => styleNow(s, a.data!).state === 'tail').map((s) => s.label);
-  return up.length ? `順風：${up.join('、')}` : '沒有順風的風格';
+/** 研究流程卡片（原「順風選股」）：副標顯示第一階段目前的進度——下一步是哪一步 */
+function researchTile(r: ResearchState | null, tw: import('../data/types').Tailwind | null, loading: boolean): string {
+  if (!r || !tw) return loading ? '載入中' : '風向到診斷';
+  const month = monthOf(tw.snapshot_date ?? tw.date);
+  if (!r.acks[`month:${month}`]) return '① 本月風向未看';
+  if (r.pool.length < 5) return `② 優勢池 ${r.pool.length} 家`;
+  if (r.picks.codes.length < 2) return '③ 排名待圈選';
+  const cards = r.picks.codes.filter((c) => r.cards[c]?.breaker?.confirmedAt).length;
+  return cards < r.picks.codes.length ? `④ 診斷 ${cards}／${r.picks.codes.length}` : '①–④ 都完成';
 }
 
 /** 融資增減卡片：最新一天的資減／資增家數 */
@@ -75,6 +80,7 @@ export default function Explore() {
   const mf = useAsync(() => loadMomentumSummary().catch(() => null), []);
   const margin = useAsync(loadMarginIndex, []);
   const attr = useAsync(loadAttrTailwind, []);
+  const research = useResearch();
   const lab = labStatus(ev.data ?? null, st.data?.strategies ?? null);
   const env = envInfo(market.data?.env?.lights);
   const rk = market.data?.etf_ranking;
@@ -97,7 +103,7 @@ export default function Explore() {
         <IndexTile name="加權報酬指數" short="報酬指數" values={index.data?.series[TAIEX_TR]} pending={index.data ? undefined : pending(index)} />
       </div>
       <nav class="ex-grid" aria-label="功能">
-        <Tile icon={<IconAttribution />} title="順風選股" href="#/explore/attribution" testid="ex-attribution" value={attrTile(attr)} />
+        <Tile icon={<IconAttribution />} title="研究流程" href="#/explore/attribution" testid="ex-attribution" value={researchTile(research, attr.data ?? null, attr.loading)} />
         <Tile icon={<IconFilter />} title="選股" href="#/explore/screener" testid="ex-screener" value={lab ? `今日新觸發 ${lab.today} 檔` : pending(st)} />
         <Tile icon={<IconBooks />} title="策略庫" href="#/explore/strategies" testid="ex-strategies" value={lab ? `有效 ${lab.grades.valid}・觀察 ${lab.grades.watch}` : pending(st)} />
         <Tile icon={<IconThermo />} title="市場溫度" href="#/explore/market" testid="ex-market" value={market.data ? envCounts(env) : pending(market)} />
