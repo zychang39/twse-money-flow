@@ -1,20 +1,17 @@
 {
- "task": "catchup",
- "at": "2026-12-12T08:31:04+08:00",
- "requests": 72,
- "ok": 31,
+ "task": "backfill",
+ "at": "2026-12-12T08:33:42+08:00",
+ "requests": 288,
+ "ok": 1,
  "failed": [],
  "pending": [],
  "format_warnings": [
   "twse_fulldelivery"
  ],
- "revised": [],
- "missing_before": [],
- "missing_after": [],
- "fixed": [],
- "attempt": 1,
- "retry": false,
- "poll_at": null,
+ "remaining": 11535,
+ "by_source": {
+  "fin_detail": 11535
+ },
  "progressed": true,
  "quick": false
 }
