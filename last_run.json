@@ -1,16 +1,16 @@
 {
  "task": "backfill",
- "at": "2026-12-12T11:17:04+08:00",
- "requests": 324,
+ "at": "2026-12-12T11:58:09+08:00",
+ "requests": 325,
  "ok": 1,
  "failed": [],
  "pending": [],
  "format_warnings": [
   "fin_detail"
  ],
- "remaining": 10332,
+ "remaining": 9983,
  "by_source": {
-  "fin_detail": 10332
+  "fin_detail": 9983
  },
  "progressed": true,
  "chained": true
