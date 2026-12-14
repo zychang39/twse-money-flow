@@ -1,14 +1,41 @@
 {
- "task": "backfill",
- "at": "2026-12-13T08:21:27+08:00",
- "requests": 313,
- "ok": 1,
+ "task": "catchup",
+ "at": "2026-12-14T22:04:52+08:00",
+ "requests": 135,
+ "ok": 53,
  "failed": [],
  "pending": [],
  "format_warnings": [
-  "fin_detail"
+  "twse_fulldelivery"
  ],
- "remaining": 0,
- "by_source": {},
- "progressed": true
+ "revised": [],
+ "missing_before": [
+  "quotes",
+  "index",
+  "intraday",
+  "insti",
+  "insti_amount",
+  "taifex",
+  "valuation",
+  "qfii",
+  "margin_flash"
+ ],
+ "missing_after": [],
+ "fixed": [
+  "index",
+  "insti",
+  "insti_amount",
+  "intraday",
+  "margin_flash",
+  "qfii",
+  "quotes",
+  "taifex",
+  "valuation"
+ ],
+ "attempt": 1,
+ "retry": false,
+ "poll_at": null,
+ "progressed": true,
+ "quick": false,
+ "kbar_dispatched": true
 }
