@@ -1,22 +1,38 @@
 {
- "task": "kbar",
- "at": "2026-12-15T15:53:33+08:00",
- "requests": 0,
- "ok": 1,
+ "task": "catchup",
+ "at": "2026-12-15T16:16:28+08:00",
+ "requests": 116,
+ "ok": 38,
  "failed": [],
- "pending": [],
- "kbar_target": "2026-12-15",
- "fetched": 2392,
- "rows": 359439,
- "covered": 2344,
- "total": 2392,
- "remaining": 0,
- "unfinished": 0,
+ "pending": [
+  "tpex_valuation",
+  "twse_insti",
+  "twse_valuation",
+  "twse_insti",
+  "twse_valuation"
+ ],
+ "format_warnings": [
+  "twse_fulldelivery"
+ ],
+ "revised": [],
+ "missing_before": [
+  "insti",
+  "insti_amount",
+  "taifex",
+  "valuation"
+ ],
+ "missing_after": [
+  "insti",
+  "valuation"
+ ],
+ "fixed": [
+  "insti_amount",
+  "taifex"
+ ],
+ "attempt": 1,
+ "retry": true,
+ "poll_at": null,
  "progressed": true,
- "pruned": 1,
- "by_tier": {
-  "1": 500,
-  "2": 504,
-  "3": 1388
- }
+ "quick": false,
+ "relay": "2026-12-15T17:02+08:00"
 }
