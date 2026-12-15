@@ -3384,7 +3384,7 @@
   "updated_at": "2026-12-13T07:46+08:00"
  },
  "freshness": {
-  "at": "2026-12-15T11:20+08:00",
+  "at": "2026-12-15T11:31+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
@@ -4526,23 +4526,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-12T11:58:09+08:00",
-   "by_source": {
-    "fin_detail": 9983
-   },
-   "chained": true,
-   "failed": [],
-   "format_warnings": [
-    "fin_detail"
-   ],
-   "ok": 1,
-   "pending": [],
-   "progressed": true,
-   "remaining": 9983,
-   "requests": 325,
-   "task": "backfill"
-  },
-  {
    "at": "2026-12-12T12:39:12+08:00",
    "by_source": {
     "fin_detail": 9626
@@ -5248,6 +5231,24 @@
    "quick": false,
    "relay": "2026-12-15T15:02+08:00",
    "requests": 74,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
+  },
+  {
+   "at": "2026-12-15T11:31:39+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "skip:2026-12-15T15:02+08:00",
+   "requests": 0,
    "retry": false,
    "revised": [],
    "task": "catchup"
@@ -6029,6 +6030,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-15T11:26:25+08:00",
+ "updated_at": "2026-12-15T11:31:39+08:00",
  "version": 1
 }
