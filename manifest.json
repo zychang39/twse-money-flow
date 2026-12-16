@@ -3384,12 +3384,9 @@
   "updated_at": "2026-12-13T07:46+08:00"
  },
  "freshness": {
-  "at": "2026-12-16T22:02+08:00",
+  "at": "2026-12-16T23:16+08:00",
   "attempt": 1,
-  "fixed": [
-   "daytrade",
-   "sbl"
-  ],
+  "fixed": [],
   "missing": [],
   "next_poll": null,
   "next_retry": null
@@ -4505,47 +4502,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-14T22:04:52+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [
-    "index",
-    "insti",
-    "insti_amount",
-    "intraday",
-    "margin_flash",
-    "qfii",
-    "quotes",
-    "taifex",
-    "valuation"
-   ],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "kbar_dispatched": true,
-   "missing_after": [],
-   "missing_before": [
-    "quotes",
-    "index",
-    "intraday",
-    "insti",
-    "insti_amount",
-    "taifex",
-    "valuation",
-    "qfii",
-    "margin_flash"
-   ],
-   "ok": 53,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "requests": 135,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-14T22:38:50+08:00",
    "by_tier": {
     "1": 500,
@@ -5510,6 +5466,23 @@
     "tpex_insti_amount 2026-12-16"
    ],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-16T23:16:56+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6288,6 +6261,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-16T22:10:08+08:00",
+ "updated_at": "2026-12-16T23:16:56+08:00",
  "version": 1
 }
