@@ -3384,11 +3384,9 @@
   "updated_at": "2026-12-13T07:46+08:00"
  },
  "freshness": {
-  "at": "2026-12-16T18:02+08:00",
-  "attempt": 4,
-  "fixed": [
-   "valuation"
-  ],
+  "at": "2026-12-16T19:40+08:00",
+  "attempt": 1,
+  "fixed": [],
   "missing": [
    {
     "dates": [
@@ -3403,8 +3401,8 @@
    }
   ],
   "next_poll": null,
-  "next_retry": null,
-  "next_run": "2026-12-16T20:52+08:00"
+  "next_retry": "2026-12-16T20:40+08:00",
+  "next_run": "2026-12-16T20:40+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4517,23 +4515,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-13T05:01:15+08:00",
-   "by_source": {
-    "fin_detail": 1781
-   },
-   "chained": true,
-   "failed": [],
-   "format_warnings": [
-    "fin_detail"
-   ],
-   "ok": 1,
-   "pending": [],
-   "progressed": true,
-   "remaining": 1781,
-   "requests": 285,
-   "task": "backfill"
-  },
-  {
    "at": "2026-12-13T05:41:58+08:00",
    "by_source": {
     "fin_detail": 1435
@@ -5470,6 +5451,31 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-16T19:40:31+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "qfii"
+   ],
+   "ok": 0,
+   "pending": [
+    "twse_qfii",
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-16T20:40+08:00",
+   "requests": 1,
+   "retry": true,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6151,9 +6157,9 @@
   },
   "twse_qfii": {
    "consecutive_failures": 1,
-   "last_attempt": "2026-12-16T18:02:14+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 4 次補抓）",
-   "last_status": "failed",
+   "last_attempt": "2026-12-16T19:40:27+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 1 次補抓）",
+   "last_status": "pending",
    "last_success": "2026-12-15",
    "last_success_at": "2026-12-15T20:52:18+08:00",
    "rows": 1375,
@@ -6243,6 +6249,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-16T18:02:17+08:00",
+ "updated_at": "2026-12-16T19:40:31+08:00",
  "version": 1
 }
