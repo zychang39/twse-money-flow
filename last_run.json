@@ -1,12 +1,10 @@
 {
  "task": "catchup",
- "at": "2026-12-16T15:13:22+08:00",
- "requests": 106,
- "ok": 35,
+ "at": "2026-12-16T15:14:35+08:00",
+ "requests": 105,
+ "ok": 36,
  "failed": [],
- "pending": [
-  "tpex_index"
- ],
+ "pending": [],
  "format_warnings": [
   "twse_fulldelivery"
  ],
@@ -16,10 +14,9 @@
   "index",
   "intraday"
  ],
- "missing_after": [
-  "index"
- ],
+ "missing_after": [],
  "fixed": [
+  "index",
   "intraday",
   "quotes"
  ],
@@ -28,6 +25,6 @@
  "poll_at": null,
  "progressed": true,
  "quick": false,
- "relay": "2026-12-16T16:02+08:00",
+ "relay": "skip:2026-12-16T15:02+08:00",
  "kbar_dispatched": true
 }
