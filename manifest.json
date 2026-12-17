@@ -4115,8 +4115,8 @@
   "weeks": 52
  },
  "kbar": {
-  "at": "2026-12-17T15:14+08:00",
-  "covered": 2354,
+  "at": "2026-12-17T21:49+08:00",
+  "covered": 2355,
   "empty": [
    "00625K",
    "00643K",
@@ -4159,12 +4159,49 @@
    "9960"
   ],
   "failed": [],
-  "no_trade": [],
+  "no_trade": [
+   "00625K",
+   "00643K",
+   "00656R",
+   "00707R",
+   "00986B",
+   "1312A",
+   "1441",
+   "1521",
+   "1813",
+   "2073",
+   "2752",
+   "2836A",
+   "2891B",
+   "2937",
+   "2938",
+   "3064",
+   "3085",
+   "3492",
+   "4305",
+   "4413",
+   "4535",
+   "4581",
+   "4806",
+   "5345",
+   "5520",
+   "6198",
+   "6212",
+   "6236",
+   "6592A",
+   "6988",
+   "7753",
+   "8349A",
+   "8444",
+   "8488",
+   "8923",
+   "9960"
+  ],
   "remaining": 0,
-  "rounds": 1,
+  "rounds": 2,
   "stopped": null,
   "target": "2026-12-17",
-  "total": 2393,
+  "total": 2394,
   "unfinished": 0
  },
  "last_target_date": "2026-11-13",
@@ -4477,30 +4514,6 @@
   }
  },
  "runs": [
-  {
-   "at": "2026-12-15T20:52:21+08:00",
-   "attempt": 3,
-   "failed": [],
-   "fixed": [
-    "margin_flash",
-    "qfii"
-   ],
-   "missing_after": [],
-   "missing_before": [
-    "qfii",
-    "margin_flash"
-   ],
-   "ok": 5,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-12-15T22:02+08:00",
-   "requests": 3,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
   {
    "at": "2026-12-15T22:10:06+08:00",
    "attempt": 1,
@@ -5454,6 +5467,28 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-17T21:49:49+08:00",
+   "by_tier": {
+    "1": 0,
+    "2": 0,
+    "3": 1
+   },
+   "covered": 2355,
+   "failed": [],
+   "fetched": 1,
+   "kbar_target": "2026-12-17",
+   "ok": 1,
+   "pending": [],
+   "progressed": true,
+   "pruned": 0,
+   "remaining": 0,
+   "requests": 0,
+   "rows": 51,
+   "task": "kbar",
+   "total": 2394,
+   "unfinished": 0
   }
  ],
  "sources": {
@@ -6205,12 +6240,12 @@
   },
   "yahoo_kbar": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-17T15:46:44+08:00",
-   "last_message": "涵蓋 2354/2393 檔；本次 2393 檔請求、失敗 0、查無 39、當日無成交略過 0",
+   "last_attempt": "2026-12-17T21:49:49+08:00",
+   "last_message": "涵蓋 2355/2394 檔；本次 1 檔請求、失敗 0、查無 39、當日無成交略過 36",
    "last_status": "ok",
    "last_success": "2026-12-17",
-   "last_success_at": "2026-12-17T15:46:44+08:00",
-   "rows": 2354,
+   "last_success_at": "2026-12-17T21:49:49+08:00",
+   "rows": 2355,
    "validation": "ok"
   }
  },
@@ -6232,6 +6267,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-17T20:55:15+08:00",
+ "updated_at": "2026-12-17T21:49:49+08:00",
  "version": 1
 }
