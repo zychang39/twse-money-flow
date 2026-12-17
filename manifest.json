@@ -3384,12 +3384,13 @@
   "updated_at": "2026-12-13T07:46+08:00"
  },
  "freshness": {
-  "at": "2026-12-17T23:16+08:00",
+  "at": "2026-12-18T03:11+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
   "next_poll": null,
-  "next_retry": null
+  "next_retry": null,
+  "next_run": "2026-12-18T08:11+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4493,44 +4494,19 @@
  },
  "recheck": {
   "tpex_insti": {
-   "2026-12-16": "22:00",
    "2026-12-17": "22:00"
   },
   "tpex_insti_amount": {
-   "2026-12-16": "22:00",
    "2026-12-17": "22:00"
   },
   "twse_insti": {
-   "2026-12-16": "22:00",
    "2026-12-17": "22:00"
   },
   "twse_insti_amount": {
-   "2026-12-16": "22:00",
    "2026-12-17": "22:00"
   }
  },
  "runs": [
-  {
-   "at": "2026-12-16T08:20:08+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "missing_after": [],
-   "missing_before": [],
-   "ok": 31,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "skip:2026-12-16T08:24+08:00",
-   "requests": 74,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
   {
    "at": "2026-12-16T08:24:04+08:00",
    "attempt": 1,
@@ -5483,6 +5459,24 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-18T03:11:08+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-18T08:11+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6261,6 +6255,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-17T23:16:05+08:00",
+ "updated_at": "2026-12-18T03:11:08+08:00",
  "version": 1
 }
