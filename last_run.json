@@ -1,29 +1,22 @@
 {
- "task": "catchup",
- "at": "2026-12-18T20:53:19+08:00",
- "requests": 4,
- "ok": 4,
- "failed": [
-  "twse_qfii 2026-12-18 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!"
- ],
- "pending": [
-  "twse_qfii"
- ],
- "revised": [],
- "missing_before": [
-  "qfii",
-  "margin_flash"
- ],
- "missing_after": [
-  "qfii"
- ],
- "fixed": [
-  "margin_flash"
- ],
- "attempt": 1,
- "retry": true,
- "poll_at": null,
+ "task": "kbar",
+ "at": "2026-12-18T21:25:55+08:00",
+ "requests": 0,
+ "ok": 1,
+ "failed": [],
+ "pending": [],
+ "kbar_target": "2026-12-18",
+ "fetched": 6,
+ "rows": 577,
+ "covered": 2362,
+ "total": 2400,
+ "remaining": 0,
+ "unfinished": 0,
  "progressed": true,
- "quick": true,
- "relay": "2026-12-18T21:52+08:00"
+ "pruned": 0,
+ "by_tier": {
+  "1": 2,
+  "2": 0,
+  "3": 4
+ }
 }
