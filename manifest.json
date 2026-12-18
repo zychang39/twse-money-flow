@@ -3384,15 +3384,13 @@
   "updated_at": "2026-12-13T07:46+08:00"
  },
  "freshness": {
-  "at": "2026-12-18T21:47+08:00",
-  "attempt": 1,
-  "fixed": [
-   "qfii"
-  ],
+  "at": "2026-12-18T21:52+08:00",
+  "attempt": 2,
+  "fixed": [],
   "missing": [],
   "next_poll": null,
   "next_retry": null,
-  "next_run": "2026-12-18T21:52+08:00"
+  "next_run": "2026-12-18T22:02+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4512,35 +4510,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-16T20:52:17+08:00",
-   "attempt": 3,
-   "failed": [
-    "twse_qfii 2026-12-16 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!"
-   ],
-   "fixed": [
-    "margin_flash"
-   ],
-   "missing_after": [
-    "qfii"
-   ],
-   "missing_before": [
-    "qfii",
-    "margin_flash"
-   ],
-   "ok": 4,
-   "pending": [
-    "twse_qfii"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": true,
-   "relay": "2026-12-16T21:52+08:00",
-   "requests": 3,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-16T21:24:26+08:00",
    "attempt": 1,
    "failed": [],
@@ -5499,6 +5468,24 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-18T21:52:04+08:00",
+   "attempt": 2,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-18T22:02+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6277,6 +6264,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-18T21:47:05+08:00",
+ "updated_at": "2026-12-18T21:52:04+08:00",
  "version": 1
 }
