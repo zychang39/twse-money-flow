@@ -3398,22 +3398,12 @@
   "updated_at": "2026-12-19T15:22+08:00"
  },
  "freshness": {
-  "at": "2026-12-21T17:02+08:00",
-  "attempt": 3,
-  "fixed": [],
+  "at": "2026-12-21T18:02+08:00",
+  "attempt": 4,
+  "fixed": [
+   "valuation"
+  ],
   "missing": [
-   {
-    "dates": [
-     "2026-12-21"
-    ],
-    "due": "2026-12-21",
-    "key": "valuation",
-    "label": "本益比、淨值比",
-    "sources": [
-     "twse_valuation",
-     "tpex_valuation"
-    ]
-   },
    {
     "dates": [
      "2026-12-21"
@@ -3422,14 +3412,13 @@
     "key": "qfii",
     "label": "外資持股比",
     "sources": [
-     "twse_qfii",
-     "tpex_qfii"
+     "twse_qfii"
     ]
    }
   ],
   "next_poll": null,
-  "next_retry": "2026-12-21T18:02+08:00",
-  "next_run": "2026-12-21T18:02+08:00"
+  "next_retry": null,
+  "next_run": "2026-12-21T20:52+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4521,24 +4510,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-17T13:38:55+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [],
-   "missing_after": [],
-   "missing_before": [],
-   "ok": 0,
-   "pending": [],
-   "poll_at": null,
-   "progressed": false,
-   "quick": false,
-   "relay": "skip:2026-12-17T15:02+08:00",
-   "requests": 0,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-17T15:13:27+08:00",
    "attempt": 1,
    "failed": [],
@@ -5553,6 +5524,35 @@
     "twse_insti 2026-12-21"
    ],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-21T18:02:21+08:00",
+   "attempt": 4,
+   "failed": [
+    "twse_qfii 2026-12-21 外資持股比：預期時間已過仍未取得（第 4 次補抓）"
+   ],
+   "fixed": [
+    "valuation"
+   ],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "valuation",
+    "qfii"
+   ],
+   "ok": 3,
+   "pending": [
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": true,
+   "quick": false,
+   "relay": "2026-12-21T20:52+08:00",
+   "requests": 4,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -5909,11 +5909,11 @@
   },
   "tpex_qfii": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-21T17:03:06+08:00",
-   "last_message": "尚未公布或無資料：ok",
-   "last_status": "pending",
-   "last_success": "2026-12-18",
-   "last_success_at": "2026-12-18T18:04:31+08:00",
+   "last_attempt": "2026-12-21T18:02:04+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-21",
+   "last_success_at": "2026-12-21T18:02:04+08:00",
    "rows": 901,
    "validation": "ok"
   },
@@ -5959,11 +5959,11 @@
   },
   "tpex_valuation": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-21T17:03:11+08:00",
-   "last_message": "尚未公布或無資料：ok",
-   "last_status": "pending",
-   "last_success": "2026-12-18",
-   "last_success_at": "2026-12-18T18:04:35+08:00",
+   "last_attempt": "2026-12-21T18:02:09+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-21",
+   "last_success_at": "2026-12-21T18:02:09+08:00",
    "rows": 899,
    "validation": "ok"
   },
@@ -6203,14 +6203,14 @@
    "validation": "ok"
   },
   "twse_qfii": {
-   "consecutive_failures": 0,
-   "last_attempt": "2026-12-21T17:17:27+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 3 次補抓）",
-   "last_status": "pending",
+   "consecutive_failures": 1,
+   "last_attempt": "2026-12-21T18:02:18+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 4 次補抓）",
+   "last_status": "failed",
    "last_success": "2026-12-18",
    "last_success_at": "2026-12-18T21:47:02+08:00",
    "rows": 1379,
-   "validation": "ok"
+   "validation": "failed"
   },
   "twse_quotes": {
    "consecutive_failures": 0,
@@ -6254,11 +6254,11 @@
   },
   "twse_valuation": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-21T17:17:27+08:00",
-   "last_message": "本益比、淨值比：預期時間已過仍未取得（第 3 次補抓）",
-   "last_status": "pending",
-   "last_success": "2026-12-18",
-   "last_success_at": "2026-12-18T18:04:44+08:00",
+   "last_attempt": "2026-12-21T18:02:18+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-21",
+   "last_success_at": "2026-12-21T18:02:18+08:00",
    "rows": 1091,
    "validation": "ok"
   },
@@ -6296,6 +6296,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-21T17:17:29+08:00",
+ "updated_at": "2026-12-21T18:02:21+08:00",
  "version": 1
 }
