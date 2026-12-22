@@ -3398,12 +3398,13 @@
   "updated_at": "2026-12-19T15:22+08:00"
  },
  "freshness": {
-  "at": "2026-12-22T22:57+08:00",
+  "at": "2026-12-23T00:00+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
   "next_poll": null,
-  "next_retry": null
+  "next_retry": null,
+  "next_run": "2026-12-23T05:00+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4565,52 +4566,19 @@
  },
  "recheck": {
   "tpex_insti": {
-   "2026-12-21": "22:00",
    "2026-12-22": "22:00"
   },
   "tpex_insti_amount": {
-   "2026-12-21": "22:00",
    "2026-12-22": "22:00"
   },
   "twse_insti": {
-   "2026-12-21": "22:00",
    "2026-12-22": "22:00"
   },
   "twse_insti_amount": {
-   "2026-12-21": "22:00",
    "2026-12-22": "22:00"
   }
  },
  "runs": [
-  {
-   "at": "2026-12-18T20:53:19+08:00",
-   "attempt": 1,
-   "failed": [
-    "twse_qfii 2026-12-18 尚未公布或無資料：查詢日期大於可查詢最大日期，請重新查詢!"
-   ],
-   "fixed": [
-    "margin_flash"
-   ],
-   "missing_after": [
-    "qfii"
-   ],
-   "missing_before": [
-    "qfii",
-    "margin_flash"
-   ],
-   "ok": 4,
-   "pending": [
-    "twse_qfii"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": true,
-   "relay": "2026-12-18T21:52+08:00",
-   "requests": 4,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
   {
    "at": "2026-12-18T21:25:55+08:00",
    "by_tier": {
@@ -5586,6 +5554,24 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-23T00:00:48+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "relay": "2026-12-23T05:00+08:00",
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6334,6 +6320,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-22T22:57:29+08:00",
+ "updated_at": "2026-12-23T00:00:48+08:00",
  "version": 1
 }
