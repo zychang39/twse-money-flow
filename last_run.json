@@ -1,10 +1,13 @@
 {
  "task": "catchup",
- "at": "2026-12-22T06:10:36+08:00",
- "requests": 0,
- "ok": 0,
+ "at": "2026-12-22T10:57:11+08:00",
+ "requests": 77,
+ "ok": 31,
  "failed": [],
  "pending": [],
+ "format_warnings": [
+  "twse_fulldelivery"
+ ],
  "revised": [],
  "missing_before": [],
  "missing_after": [],
@@ -12,7 +15,7 @@
  "attempt": 1,
  "retry": false,
  "poll_at": null,
- "progressed": false,
+ "progressed": true,
  "quick": false,
- "relay": "skip:2026-12-22T10:49+08:00"
+ "relay": "2026-12-22T15:02+08:00"
 }
