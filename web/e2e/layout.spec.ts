@@ -58,6 +58,13 @@ const PAGES: { name: string; hash: string; prepare?: (page: Page) => Promise<voi
   { name: '今晚・我的', hash: '#/?seg=mine' },
   { name: '我的股票', hash: '#/mine' },
   { name: '探索', hash: '#/explore' },
+  // 2026-12-24 Vincent 選股：清單、方法與公司頁各分頁
+  { name: 'Vincent 選股', hash: '#/explore/vincent', prepare: async (p) => { await expect(p.getByTestId('vc-rows')).toBeVisible(); } },
+  { name: 'Vincent 方法', hash: '#/explore/vincent?seg=method', prepare: async (p) => { await expect(p.getByTestId('vc-method')).toBeVisible(); } },
+  { name: 'Vincent 公司・總覽', hash: '#/explore/vincent/2330', prepare: async (p) => { await expect(p.getByTestId('vc-overview')).toBeVisible(); } },
+  { name: 'Vincent 公司・經濟', hash: '#/explore/vincent/2330?seg=economics', prepare: async (p) => { await expect(p.getByTestId('vc-dupont-table')).toBeVisible(); } },
+  { name: 'Vincent 公司・持續', hash: '#/explore/vincent/2330?seg=duration', prepare: async (p) => { await expect(p.getByTestId('vc-cycle')).toBeVisible(); await p.getByTestId('vc-list-optionality-head').click(); } },
+  { name: 'Vincent 公司・治理', hash: '#/explore/vincent/2330?seg=governance', prepare: async (p) => { await expect(p.getByTestId('vc-capital')).toBeVisible(); } },
   { name: '選股', hash: '#/explore/screener' },
   { name: '產業', hash: '#/explore/sectors' },
   { name: '主動式 ETF', hash: '#/explore/etf' },

@@ -2,13 +2,15 @@
  * 探索（M4）：主版面不捲動就能看到全部入口。指數三格並排；功能格兩欄，每格＝圖示＋標題＋一行即時數值。
  * 2026-11-19：12 格 → 10 格。第一格是最常用的「研究流程」（2026-12 改名，原「順風選股」「報酬拆解」；副標是第一階段的進度）；
  * 「回測」移到選股 › 更多、「指標效度表」移到策略庫 › 依據（網址不變；DECISIONS #475）。
+ * 2026-12-24：加入「Vincent 選股」（11 格，放在研究流程旁；DECISIONS #477）。
  * 數值一律來自同一個來源（策略數＝strategies.json 的分級、ETF 涵蓋＝market.json、族群＝sectors.json）。
  */
 import type { ComponentChildren } from 'preact';
 import { TopBar } from '../components/Chrome';
 import { PageTitle, Signed } from '../components/ui';
-import { IconAlert, IconBooks, IconBriefcase, IconCalendar, IconFilter, IconLayers, IconMargin, IconThermo, IconAttribution } from '../components/Icons';
-import { useAsync } from '../hooks';
+import { IconAlert, IconBooks, IconBriefcase, IconCalendar, IconFilter, IconLayers, IconMargin, IconThermo, IconAttribution, IconDecode } from '../components/Icons';
+import { useAsync, useDb } from '../hooks';
+import { listTheses } from '../db/db';
 import { loadAttrTailwind, loadIndex, loadJson, loadMarginIndex, loadMarket, loadSectors } from '../data/api';
 import type { MarginIndex } from '../data/types';
 import { TAIEX, TAIEX_TR, TPEX } from '../data/types';
@@ -81,6 +83,8 @@ export default function Explore() {
   const margin = useAsync(loadMarginIndex, []);
   const attr = useAsync(loadAttrTailwind, []);
   const research = useResearch();
+  const theses = useDb(listTheses);
+  const followed = (theses ?? []).filter((t) => t.vincent?.follow).length;
   const lab = labStatus(ev.data ?? null, st.data?.strategies ?? null);
   const env = envInfo(market.data?.env?.lights);
   const rk = market.data?.etf_ranking;
@@ -104,6 +108,7 @@ export default function Explore() {
       </div>
       <nav class="ex-grid" aria-label="功能">
         <Tile icon={<IconAttribution />} title="研究流程" href="#/explore/attribution" testid="ex-attribution" value={researchTile(research, attr.data ?? null, attr.loading)} />
+        <Tile icon={<IconDecode />} title="Vincent 選股" href="#/explore/vincent" testid="ex-vincent" value={followed ? `追蹤 ${followed} 家` : '生意・持續性・治理'} />
         <Tile icon={<IconFilter />} title="選股" href="#/explore/screener" testid="ex-screener" value={lab ? `今日新觸發 ${lab.today} 檔` : pending(st)} />
         <Tile icon={<IconBooks />} title="策略庫" href="#/explore/strategies" testid="ex-strategies" value={lab ? `有效 ${lab.grades.valid}・觀察 ${lab.grades.watch}` : pending(st)} />
         <Tile icon={<IconThermo />} title="市場溫度" href="#/explore/market" testid="ex-market" value={market.data ? envCounts(env) : pending(market)} />

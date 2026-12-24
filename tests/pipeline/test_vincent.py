@@ -169,7 +169,7 @@ def test_config_checks_reference_exported_metrics():
             for cond in check.get("any") or [check]:
                 assert cond["metric"] in V.METRICS, cond
                 assert cond.get("ref") is None or cond["ref"] in V.METRICS
-                assert cond["op"] in (">", ">=", "<", "<=") and cond["kind"] in ("pct", "x", "pp")
+                assert cond["op"] in (">", ">=", "<", "<=") and cond["kind"] in ("pct", "x", "pp", "dpct")
     assert len(ids) == len(set(ids))
     for preset in cfg["presets"]:
         assert set(preset["checks"]) <= set(ids) and len(preset["label"]) <= 5

@@ -16,7 +16,7 @@ params:
   transfer_window_days: 365  # 內部人申報轉讓看多久以內
 
 # 每個面向的條件。metric／ref 是 vincent/screen.json 的欄位；op：>、>=、<、<=；kind：pct（小數 → %）、x（倍）、pp（百分點）
-# any：任一個子條件成立就算通過（子條件都沒有資料 → 資料不足）。
+#   dpct（兩個比率的差，小數 → 百分點）。any：任一個子條件成立就算通過（子條件都沒有資料 → 資料不足）。
 dimensions:
   - id: economics
     name: 經濟性
@@ -34,7 +34,7 @@ dimensions:
       - { id: growth,   name: 營收 5 年年化 5% 以上, metric: rev_cagr5,   op: ">=", value: 0.05, kind: pct, note: 最新會計年度營收和 5 年前比的年化成長 }
       - { id: incr,     name: 新投入的資本賺得到,     metric: incr_roic3,  op: ">=", value: 0.10, kind: pct, note: 和 3 年前比，多出來的 NOPAT ÷ 多出來的投入資本；投入資本沒有增加時不適用 }
       - { id: reinvest, name: 有在再投資,             metric: reinvest5,   op: ">=", value: 0.20, kind: pct, note: 近 5 年投入資本增加額 ÷ 同期 NOPAT 合計 }
-      - { id: trough,   name: 景氣谷底墊高,           metric: trough_up,   op: ">",  value: 0.0, kind: pp, note: 營業利益率近 4 年的最低點比再前 4 年的最低點高 }
+      - { id: trough,   name: 景氣谷底墊高,           metric: trough_up,   op: ">",  value: 0.0, kind: dpct, note: 營業利益率近 4 年的最低點比再前 4 年的最低點高 }
       - { id: gm,       name: 毛利率穩定,             metric: gm_sd,       op: "<=", value: 5.0, kind: pp, note: 年度毛利率近 5 年的標準差（百分點） }
   - id: governance
     name: 治理
@@ -48,8 +48,8 @@ dimensions:
           - { metric: incr_roic3, op: ">=", value: 0.10, kind: pct }
           - { metric: payout5,    op: ">=", value: 0.5,  kind: pct }
       - { id: div_fcf,  name: 股利由自由現金流支應, metric: div_cover5, op: ">=", value: 1.0, kind: x, note: 近 5 年自由現金流合計 ÷ 發放現金股利合計；小於 1 代表部分股利靠借錢或舊現金 }
-      - { id: rec,      name: 應收沒長得比營收快,   metric: rec_gap3,  op: "<=", value: 0.05, kind: pp, note: 應收帳款與票據的 3 年年化成長 − 營收的 3 年年化成長 }
-      - { id: inv,      name: 存貨沒長得比營收快,   metric: inv_gap3,  op: "<=", value: 0.05, kind: pp, note: 存貨的 3 年年化成長 − 營收的 3 年年化成長 }
+      - { id: rec,      name: 應收沒長得比營收快,   metric: rec_gap3,  op: "<=", value: 0.05, kind: dpct, note: 應收帳款與票據的 3 年年化成長 − 營收的 3 年年化成長 }
+      - { id: inv,      name: 存貨沒長得比營收快,   metric: inv_gap3,  op: "<=", value: 0.05, kind: dpct, note: 存貨的 3 年年化成長 − 營收的 3 年年化成長 }
       - { id: pledge,   name: 董監質押比不高,       metric: pledge_pct, op: "<=", value: 0.2, kind: pct, note: 董事監察人設質股數 ÷ 持股（最新一個月） }
       - { id: transfer, name: 內部人沒有大量申報轉讓, metric: transfer_pct, op: "<=", value: 0.01, kind: pct, note: 近一年董監、經理人、大股東以市場方式申報轉讓的股數 ÷ 發行股數（贈與、信託不算） }
   - id: expectation

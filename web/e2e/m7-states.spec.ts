@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 402, height: 874 }, serviceWorkers: 'block' });
 
-const PAGES = ['#/', '#/?seg=market', '#/mine', '#/stock/2330', '#/stock/2330?seg=c', '#/stock/2330?seg=f', '#/explore', '#/explore/screener', '#/explore/strategies',
+const PAGES = ['#/explore/vincent', '#/explore/vincent/2330', '#/', '#/?seg=market', '#/mine', '#/stock/2330', '#/stock/2330?seg=c', '#/stock/2330?seg=f', '#/explore', '#/explore/screener', '#/explore/strategies',
   '#/explore/strategies/rev_confirm', '#/explore/sectors', '#/explore/market', '#/explore/evidence', '#/explore/etf', '#/explore/calendar', '#/explore/disposition', '#/discipline', '#/me/health'];
 
 for (const hash of PAGES) {
@@ -39,7 +39,7 @@ for (const hash of PAGES) {
 }
 
 // 資料落後：把時間設在資料日之後 10 天（中間有多個交易日）→ 各頁頁首下方顯示橘色「資料落後 收盤行情 …（落後 N 個交易日）」，可點進資料健康頁
-const STALE_PAGES: [string, string][] = [['#/', 'brief-lag'], ['#/stock/2330', 'stock-stale'], ['#/explore', 'page-stale'], ['#/explore/screener', 'page-stale'],
+const STALE_PAGES: [string, string][] = [['#/explore/vincent', 'stale-note'], ['#/', 'brief-lag'], ['#/stock/2330', 'stock-stale'], ['#/explore', 'page-stale'], ['#/explore/screener', 'page-stale'],
   ['#/explore/strategies', 'page-stale'], ['#/explore/sectors', 'page-stale'], ['#/explore/market', 'page-stale'], ['#/explore/evidence', 'page-stale'], ['#/explore/etf', 'page-stale'], ['#/explore/disposition', 'page-stale']];
 for (const [hash, id] of STALE_PAGES) {
   test(`資料落後：${hash}`, async ({ page, request }) => {

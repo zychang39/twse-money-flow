@@ -165,6 +165,16 @@ export const loadResearchStock = (code: string) => getJson<import('../lib/resear
   if (isNotFound(e)) return null;
   throw e;
 });
+/** Vincent 選股（2026-12）：全市場指標；舊版部署沒有這個檔 → null */
+export const loadVincentScreen = () => getJson<import('../lib/vincent/types').VScreenFile>('vincent/screen.json').catch((e: unknown) => {
+  if (isNotFound(e)) return null;
+  throw e;
+});
+/** Vincent 選股：一檔的年度淨利／股利與申報轉讓紀錄；沒有檔案 → null */
+export const loadVincentStock = (code: string) => getJson<import('../lib/vincent/types').VStock>(`vincent/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
+  if (isNotFound(e)) return null;
+  throw e;
+});
 export const loadAttrStock = (code: string) => getJson<import('./types').AttrStock>(`attribution/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
   if (isNotFound(e)) return null;
   throw e;
