@@ -319,6 +319,21 @@ YEAR_LABELS: dict[str, str] = {
     "capex": "資本支出",
 }
 YEAR_KEYS = tuple(YEAR_LABELS)
+#: Vincent 選股另外用的年度科目（2026-12）：欄位 → 科目表的名稱。淨利與 EPS 彙總表就有；其餘要解析版本 2 的完整財報，
+#: 舊版本抓的年度是空值（畫面寫「資料累積中」）。不列入診斷卡的「缺科目」清單。
+EXTRA_YEAR_KEYS: dict[str, str] = {
+    "ni": "ni_parent",
+    "eqp": "equity_parent",
+    "eps": "eps",
+    "rec": "receivables",
+    "inv": "inventory",
+    "rel_recv": "rel_recv",
+    "capital": "share_capital",
+    "div_paid": "div_paid",
+    "buyback": "buyback",
+    "issue": "stock_issue",
+    "acq": "acquisitions",
+}
 FIN_INDUSTRY = "金融保險"
 
 
@@ -450,6 +465,7 @@ def fin_year(row: Row, y: int, unit: float = 1000.0) -> FinYear:
         "equity": m(row.get("equity_total")),
         "ocf": m(row.get("cfo")),
         "capex": m(row.get("capex")),
+        **{k: (row.get(src_name) if k == "eps" else m(row.get(src_name))) for k, src_name in EXTRA_YEAR_KEYS.items()},
     }
 
 

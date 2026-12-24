@@ -48,12 +48,19 @@ BALANCE = (
     "cip",
     "equity_total",
     "nci",
+    "receivables",
+    "inventory",
+    "rel_recv",
+    "share_capital",
 )
 INCOME = ("revenue", "gross_profit", "op_income", "pretax", "tax", "rd", "selling")
-CASHFLOW = ("cfo", "dep", "amort", "capex")
+CASHFLOW = ("cfo", "dep", "amort", "capex", "div_paid", "buyback", "stock_issue", "acquisitions")
 ACCOUNTS = (*BALANCE, *INCOME, *CASHFLOW)
 #: report＝C 合併、A 個別；fmt＝coded／named；cmp＝1 表示這一列來自比較欄（前一期），0＝當期；fetched＝抓取日
-COLS = ["code", "year", "quarter", *ACCOUNTS, "report", "fmt", "cmp", "fetched"]
+COLS = ["code", "year", "quarter", *ACCOUNTS, "report", "fmt", "cmp", "ver", "fetched"]
+#: 解析版本：2＝多抓應收、存貨、關係人其他應收款、普通股股本、股利發放、庫藏股買回、現金增資、併購（2026-12）。
+#: 已入庫但版本較舊的報表會排在「還沒抓的報表」之後重抓（pipeline/fin_detail.py）
+PARSE_VERSION = 2
 LEASE_FROM = 2019  # IFRS 16 開始適用的年度
 
 _TABLE = re.compile(r"<table[^>]*>(.*?)</table>", re.S)
@@ -91,6 +98,9 @@ ZERO_IF_ABSENT: dict[str, dict[str, tuple[str, ...]]] = {
         "dep": ("A20100", "折舊費用"),
         "amort": ("A20200", "攤銷費用"),
         "capex": ("B02700", "取得不動產、廠房及設備"),
+        "div_paid": ("C04500", "發放現金股利"),
+        "buyback": ("C04900", "庫藏股票買回成本"),
+        "stock_issue": ("C04600", "現金增資"),
     },
 }
 #: 流動金融資產：新準則三類（代號）；2017 年以前舊準則的對應分類（名稱）
@@ -104,6 +114,28 @@ FIN_CUR_NAMES = (
     "以成本衡量之金融資產－流動",
     "無活絡市場之債務工具投資－流動",
 )
+#: 幾個科目合計的欄位：有列出的加起來、都沒有 → 0（任一列有但沒有數字 → 空值）
+SUM_PARTS: dict[str, dict[str, tuple[tuple[str, ...], ...]]] = {
+    "balance": {
+        "receivables": (
+            ("1150", "應收票據淨額"),
+            ("1170", "應收帳款淨額"),
+            ("1180", "應收帳款－關係人淨額"),
+        ),
+        "inventory": (("130X", "存貨"),),
+        "rel_recv": (("1210", "其他應收款－關係人淨額", "其他應收款－關係人"),),
+    },
+    "cash": {
+        "acquisitions": (
+            ("B01800", "取得採用權益法之投資"),
+            ("B02200", "對子公司之收購（扣除所取得之現金）", "取得子公司之淨現金流出"),
+        ),
+    },
+}
+#: 現金流出的科目（報表上是負數或括號）：存成正數
+OUTFLOWS = ("capex", "div_paid", "buyback", "acquisitions")
+#: 普通股股本（沒有那一列時用股本合計）；都沒有 → 空值（不能當 0）
+CAPITAL_KEYS = ("3110", "普通股股本", "3100", "股本合計")
 #: 主表沒有單獨列示就是空值的科目
 NAN_IF_ABSENT: dict[str, tuple[str, ...]] = {
     "goodwill": ("1805", "商譽"),
@@ -233,12 +265,15 @@ def parse(payload: bytes | str, code: str, year: int, season: int, report: str =
             for name, keys in ZERO_IF_ABSENT[kind].items():
                 found, v = _get(table, keys, i)
                 rec[name] = v if found else 0.0
+            for name, parts in SUM_PARTS.get(kind, {}).items():
+                rec[name] = _sum_parts(table, parts, i)
             if kind == "balance":
                 _balance_extras(rec, table, i, key[0], coded)
             elif kind == "income":
                 _income_extras(rec, table, i)
             else:
-                rec["capex"] = None if rec["capex"] is None else abs(rec["capex"])
+                for name in OUTFLOWS:
+                    rec[name] = None if rec[name] is None else abs(rec[name])
     out = []
     for (y, q), rec in sorted(recs.items(), reverse=True):
         if not all(k in rec for k in ("cash", "revenue", "cfo")):
@@ -252,6 +287,7 @@ def parse(payload: bytes | str, code: str, year: int, season: int, report: str =
                 "report": report,
                 "fmt": "coded" if coded else "named",
                 "cmp": 0 if (y, q) == (year, season) else 1,
+                "ver": PARSE_VERSION,
             }
         )
     df = pd.DataFrame(out, columns=COLS[:-1])
@@ -260,6 +296,13 @@ def parse(payload: bytes | str, code: str, year: int, season: int, report: str =
     for a in ACCOUNTS:
         df[a] = pd.to_numeric(df[a], errors="coerce")
     return ParseResult(df)
+
+
+def _sum_parts(table: Mapping[str, list[float | None]], parts: Sequence[Sequence[str]], i: int) -> float | None:
+    """幾列合計：有列出的相加；都沒有 → 0；任一列有列出但沒有數字 → 空值。"""
+    got = [_get(table, keys, i) for keys in parts]
+    vals = [v for found, v in got if found]
+    return None if any(v is None for v in vals) else float(sum(v for v in vals if v is not None))
 
 
 def _balance_extras(
@@ -284,6 +327,7 @@ def _balance_extras(
         rec["lease_noncur"] = vn if fn else (0.0 if none_at_all else None)
     for name, keys in NAN_IF_ABSENT.items():
         rec[name] = _get(table, keys, i)[1]
+    rec["share_capital"] = _get(table, CAPITAL_KEYS, i)[1]
 
 
 def _income_extras(rec: dict[str, Any], table: Mapping[str, list[float | None]], i: int) -> None:

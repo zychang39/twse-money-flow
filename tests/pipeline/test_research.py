@@ -90,7 +90,7 @@ def test_accounts_merge_summary_and_detail():
     y = R.annual_years(acc)[-1]
     assert y["y"] == 2025 and y["rev"] == 4.1 and y["debt"] == 0.2 and y["lease"] == 0 and y["da"] == 0.05
     assert y["equity"] == 0.8 and y["capex"] == 0.1 and y["goodwill"] is None and y["intang"] == 0.01
-    assert set(y) == {"y", *R.YEAR_KEYS}
+    assert set(y) == {"y", *R.YEAR_KEYS, *R.EXTRA_YEAR_KEYS}
     # 有息負債五個科目缺一個、租賃兩個科目缺一個 → 合計沒有數字（不當 0）
     part = R.fin_year({**acc.rows[(2025, 4)], "cur_ltd": None, "lease_cur": None}, 2025)
     assert part["debt"] is None and part["lease"] is None

@@ -31,6 +31,9 @@ export interface FinYear {
   /** 股東權益（含非控制權益） */
   equity: N;
   ocf: N; capex: N;
+  /** Vincent 選股另外用（解析版本 2 以後的財報才有部分欄位）：歸屬母公司淨利與權益、每股盈餘、應收、存貨、關係人其他應收款、
+   *  普通股股本、發放現金股利、買回庫藏股、現金增資、併購支出 */
+  ni?: N; eqp?: N; eps?: N; rec?: N; inv?: N; rel_recv?: N; capital?: N; div_paid?: N; buyback?: N; issue?: N; acq?: N;
 }
 
 export interface RoicRule {

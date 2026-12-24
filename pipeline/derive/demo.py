@@ -229,6 +229,9 @@ DEMO_LOSS = "5347"
 #: 主表有單獨列商譽的示範股；有固定資產毛額、累計折舊、未完工程（附註類）的示範股（其餘是空值，畫面寫資料不足）
 DEMO_GOODWILL = {"2317", "2454"}
 DEMO_NOTES = {"2330": 2.2, "2454": 2.0, "1101": 3.0}  # 固定資產毛額 ÷ 淨額
+#: Vincent 選股示範：應收與存貨長得比營收快的一檔、股本逐年膨脹的一檔
+DEMO_RECEIVABLE_BLOAT = {"3105"}
+DEMO_DILUTION = {"3105": 1.08, "8069": 1.05}
 #: 租賃負債沒有在主表單獨列示的示範股（淨負債標 ndNoLease）
 DEMO_NO_LEASE = {"6488"}
 DEMO_RD = {"2330": 0.08, "2454": 0.2, "6488": 0.04, "8069": 0.09, "3105": 0.1, "5347": 0.05}
@@ -287,9 +290,19 @@ def _demo_detail_row(
         "dep": ic * 0.08 * part,
         "amort": ic * 0.005 * part,
         "capex": ic * (0.3 if code == "2330" else 0.12) * part,
+        # Vincent 選股：應收、存貨、股本、股利與籌資（DEMO_RECEIVABLE_BLOAT 的應收與存貨長得比營收快）
+        "receivables": rev_year * (0.12 if code not in DEMO_RECEIVABLE_BLOAT else 0.12 * 1.2 ** (k + 4)),
+        "inventory": rev_year * (0.08 if code not in DEMO_RECEIVABLE_BLOAT else 0.08 * 1.25 ** (k + 4)),
+        "rel_recv": rev_year * 0.0005,
+        "share_capital": base * 1e4 * (DEMO_DILUTION.get(code, 1.0) ** (k + 8)),
+        "div_paid": float(str(fin.get("ni_parent") or 0)) * 0.6,
+        "buyback": rev_ytd * 0.002 if code == "2330" else 0.0,
+        "stock_issue": ic * 0.05 * part if code in DEMO_DILUTION else 0.0,
+        "acquisitions": ic * 0.01 * part if code == "2317" else 0.0,
         "report": "C",
         "fmt": "coded" if coded else "named",
         "cmp": 0,
+        "ver": 2,
     }
 
 

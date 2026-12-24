@@ -397,6 +397,33 @@ def build_research(
         return {"error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
+def build_vincent(ds: Dataset, p: Panels, out: Path, ctx: dict[str, Any], codes: list[str]) -> dict[str, Any]:
+    """Vincent 選股（vincent/screen.json、vincent/{代號}.json；2026-12）。失敗只記錄，不影響其他輸出。"""
+    from pipeline.core.normalize import is_common_stock
+    from pipeline.derive import quality as qualitymod
+    from pipeline.derive import stockdetail, vincent
+
+    try:
+        funds = ctx.get("funds")
+        if funds is None:
+            return {"error": ctx.get("error") or "沒有財報科目表"}
+        ex = ds.exright
+        with_cash = set(ex["code"].astype(str)) if not ex.empty else set()
+        dividends = {c: stockdetail.dividends_for(ds, c) for c in p.codes if is_common_stock(c) and c in with_cash}
+        return vincent.build(
+            p=p,
+            funds=funds,
+            dividends=dividends,
+            directors=qualitymod.directors_by_code(ds.table("directors")),
+            transfers=ds.table("insider_hist"),
+            out=out,
+            codes=codes,
+        )
+    except Exception as exc:
+        log.exception("Vincent 選股輸出失敗")
+        return {"error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
 def build_attribution(
     ds: Dataset,
     p: Panels,
@@ -633,6 +660,7 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
     sector_report["research"] = build_research(
         ds, p, sec_layers, out, research_ctx, [c for c in active if c in set(p.codes)]
     )
+    sector_report["vincent"] = build_vincent(ds, p, out, research_ctx, [c for c in active if c in set(p.codes)])
     inferred = p.events[p.events["source"] == "inferred"] if not p.events.empty else p.events
     meta_extra = {
         "adjust_events": len(p.events),
@@ -666,6 +694,8 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
         meta_extra["research"] = {
             k: sector_report["research"].get(k) for k in ("stocks", "date", "total", "coverage", "basket_date")
         }
+    if sector_report["vincent"].get("stocks"):
+        meta_extra["vincent"] = {k: sector_report["vincent"].get(k) for k in ("stocks", "date", "total", "coverage")}
     return {
         "stocks": written,
         "dates": len(p.dates),

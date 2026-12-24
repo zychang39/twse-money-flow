@@ -249,3 +249,54 @@ def test_smoke_checks_required_accounts():
     rates = smoke.smoke_cbc_rates(Client(sample("cbc_EG41M01.csv")))  # type: ignore[arg-type]
     assert rates.status == "ok" and "2026-10" in rates.message
     assert smoke.smoke_cbc_rates(Client(b"a,b\n1,2\n")).status == "format_error"  # type: ignore[arg-type]
+
+
+def test_parse_capital_allocation_accounts():
+    """2026-12：應收、存貨、關係人其他應收款、股本，以及股利、庫藏股、現金增資、併購（現金流出一律存正數）。"""
+    cur = _row(src.parse(sample("mops_t164sb01_2330.html"), "2330", 2024, 4).df, 2024, 4)
+    assert cur["receivables"] == 270683235 + 1404473 and cur["inventory"] == 287868810 and cur["rel_recv"] == 251
+    assert cur["share_capital"] == 259327332
+    assert cur["div_paid"] == 363055226 and cur["buyback"] == 3089177 and cur["stock_issue"] == 0
+    assert cur["acquisitions"] == 3738753 and cur["ver"] == src.PARSE_VERSION
+    wafer = _row(src.parse(sample("mops_t164sb01_6488.html"), "6488", 2024, 4).df, 2024, 4)
+    assert wafer["stock_issue"] == 21891434
+    old = _row(src.parse(sample("mops_t164sb01_2317_2016.html"), "2317", 2016, 4).df, 2016, 4)
+    assert old["acquisitions"] == 63030417 + 5482763 and old["div_paid"] == 62553153
+    assert old["share_capital"] == 173287383
+
+
+def test_merge_fills_old_version_rows_from_comparative_column():
+    old = pd.DataFrame([{"code": "2330", "year": 2023, "quarter": 4, "cash": 1.0, "fmt": "coded", "cmp": 0}])
+    new = pd.DataFrame(
+        [{"code": "2330", "year": 2023, "quarter": 4, "cash": 9.0, "div_paid": 5.0, "fmt": "coded", "cmp": 1, "ver": 2}]
+    )
+    got = fin_detail.merge(old, new).iloc[0]
+    # 原本報表上的數字保留（不用比較欄的重編數字），新科目補上、版本升級
+    assert got["cash"] == 1.0 and got["div_paid"] == 5.0 and got["ver"] == 2 and got["cmp"] == 0
+    # 已經是新版本的當期列：比較欄不動它
+    again = fin_detail.merge(fin_detail.merge(old, new), new.assign(div_paid=7.0)).iloc[0]
+    assert again["div_paid"] == 5.0
+
+
+def test_run_refetches_old_version_reports_after_missing_ones(tmp_path):
+    routes = {
+        "CO_ID=2330&SYEAR=2025&SSEASON=3": sample("mops_t164sb01_2330_q3.html"),
+        "CO_ID=2330&SYEAR=2024&SSEASON=4": sample("mops_t164sb01_2330.html"),
+        "CO_ID=": b"<html><form id='t164form'></form></html>",
+    }
+    ctx = make_ctx(tmp_path, routes, now=datetime(2025, 12, 10, 10, 0, tzinfo=TPE))
+    _seed_universe(ctx)
+    fin_detail.run(ctx, date(2023, 1, 1))
+    # 把台積電 2024 年報改回舊版本（沒有 ver 與新科目）
+    old = ctx.store.read("fin_detail", date(2024, 12, 1))
+    assert old is not None
+    ctx.store.write("fin_detail", date(2024, 12, 1), old.drop(columns=["ver", "div_paid", "buyback"]))
+    ctx.client.urls.clear()
+    assert fin_detail.run(ctx, date(2023, 1, 1)) == 0
+    assert any("CO_ID=2330&SYEAR=2024&SSEASON=4" in u for u in ctx.client.urls)
+    got = ctx.store.read("fin_detail", date(2024, 12, 1))
+    assert got is not None and got.loc[got["code"].astype(str) == "2330", "ver"].tolist() == [2]
+    assert got.loc[got["code"].astype(str) == "2330", "div_paid"].tolist() == [363055226]
+    ctx.client.urls.clear()
+    fin_detail.run(ctx, date(2023, 1, 1))
+    assert ctx.client.urls == []  # 補完就不再抓
