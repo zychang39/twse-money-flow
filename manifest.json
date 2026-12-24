@@ -923,60 +923,60 @@
  ],
  "coverage": {
   "tpex_attention": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2023-06-01"
   },
   "tpex_capreduce": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "tpex_disposition": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2015-01-01"
   },
   "tpex_etfrevsplit": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "tpex_etfsplit": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "tpex_exright": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "twse_attention": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2023-06-01"
   },
   "twse_capreduce": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "twse_disposition": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2015-01-01"
   },
   "twse_etfsplit": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "twse_exright": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   },
   "twse_fulldelivery": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2026-09-20"
   },
   "twse_parchange": {
-   "end": "2026-12-23",
+   "end": "2026-12-24",
    "start": "2016-01-01"
   }
  },
  "daily_extras": {
-  "at": "2026-12-24T09:03+08:00"
+  "at": "2026-12-24T15:02+08:00"
  },
  "digest_date": "2026-10-02",
  "esb_history_progress": {},
@@ -3398,13 +3398,17 @@
   "updated_at": "2026-12-19T15:22+08:00"
  },
  "freshness": {
-  "at": "2026-12-24T14:14+08:00",
+  "at": "2026-12-24T15:02+08:00",
   "attempt": 1,
-  "fixed": [],
+  "fixed": [
+   "index",
+   "intraday",
+   "quotes"
+  ],
   "missing": [],
   "next_poll": null,
   "next_retry": null,
-  "next_run": "2026-12-24T15:02+08:00"
+  "next_run": "2026-12-24T16:02+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4575,24 +4579,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-22T06:10:36+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [],
-   "missing_after": [],
-   "missing_before": [],
-   "ok": 0,
-   "pending": [],
-   "poll_at": null,
-   "progressed": false,
-   "quick": false,
-   "relay": "skip:2026-12-22T10:49+08:00",
-   "requests": 0,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-22T10:57:11+08:00",
    "attempt": 1,
    "failed": [],
@@ -5555,17 +5541,47 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-24T15:13:24+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [
+    "index",
+    "intraday",
+    "quotes"
+   ],
+   "format_warnings": [
+    "twse_fulldelivery"
+   ],
+   "kbar_dispatched": true,
+   "missing_after": [],
+   "missing_before": [
+    "quotes",
+    "index",
+    "intraday"
+   ],
+   "ok": 36,
+   "pending": [],
+   "poll_at": null,
+   "progressed": true,
+   "quick": false,
+   "relay": "2026-12-24T16:02+08:00",
+   "requests": 108,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
   "active_etf": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:14:02+08:00",
+   "last_attempt": "2026-12-24T15:12:36+08:00",
    "last_message": "已取得 38/43 檔主動式 ETF 持股（中國信託投信、元大投信、凱基投信、台新投信、安聯投信、富邦投信、復華投信、摩根投信、永豐投信、第一金投信、統一投信、群益投信、聯博投信、野村投信）；其餘投信（兆豐投信、國泰投信）的官網擋本工具的自動抓取，未涵蓋",
    "last_status": "ok",
    "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:14:02+08:00",
-   "rows": 1793,
+   "last_success_at": "2026-12-24T15:12:36+08:00",
+   "rows": 2139,
    "validation": "ok"
   },
   "cbc_money": {
@@ -5703,51 +5719,51 @@
   },
   "tpex_attention": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:04:21+08:00",
+   "last_attempt": "2026-12-24T15:04:18+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:04:21+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:18+08:00",
    "rows": 178,
    "validation": "ok"
   },
   "tpex_attention_accum": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:06:32+08:00",
+   "last_attempt": "2026-12-24T15:04:40+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:06:32+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:40+08:00",
    "rows": 1,
    "validation": "ok"
   },
   "tpex_capreduce": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:04:10+08:00",
+   "last_attempt": "2026-12-24T15:04:10+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:04:10+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:10+08:00",
    "rows": 0,
    "validation": "ok"
   },
   "tpex_cmode": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:09:42+08:00",
+   "last_attempt": "2026-12-24T15:05:19+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:09:42+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:19+08:00",
    "rows": 21,
    "validation": "ok"
   },
   "tpex_company": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:08:27+08:00",
+   "last_attempt": "2026-12-24T15:04:57+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:08:27+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:57+08:00",
    "rows": 903,
    "validation": "ok"
   },
@@ -5791,81 +5807,81 @@
   },
   "tpex_disposition": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:05:22+08:00",
+   "last_attempt": "2026-12-24T15:04:27+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:05:22+08:00",
-   "rows": 37,
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:27+08:00",
+   "rows": 39,
    "validation": "ok"
   },
   "tpex_esb": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:14:07+08:00",
+   "last_attempt": "2026-12-24T15:13:20+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:14:07+08:00",
-   "rows": 349,
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:13:20+08:00",
+   "rows": 344,
    "validation": "ok"
   },
   "tpex_etfrevsplit": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:29+08:00",
+   "last_attempt": "2026-12-24T15:03:55+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:29+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:03:55+08:00",
    "rows": 0,
    "validation": "ok"
   },
   "tpex_etfsplit": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:20+08:00",
+   "last_attempt": "2026-12-24T15:03:51+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:20+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:03:51+08:00",
    "rows": 0,
    "validation": "ok"
   },
   "tpex_exright": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:39+08:00",
+   "last_attempt": "2026-12-24T15:04:03+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:39+08:00",
-   "rows": 52,
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:03+08:00",
+   "rows": 53,
    "validation": "ok"
   },
   "tpex_exright_notice": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:08:16+08:00",
-   "last_message": "內容未變動",
+   "last_attempt": "2026-12-24T15:04:48+08:00",
+   "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:08:16+08:00",
-   "rows": 67,
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:48+08:00",
+   "rows": 68,
    "validation": "ok"
   },
   "tpex_index": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-23T15:03:01+08:00",
+   "last_attempt": "2026-12-24T15:03:32+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T15:03:01+08:00",
-   "rows": 17,
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:03:32+08:00",
+   "rows": 18,
    "validation": "ok"
   },
   "tpex_insider": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:10:11+08:00",
-   "last_message": null,
+   "last_attempt": "2026-12-24T15:05:35+08:00",
+   "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:10:11+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:35+08:00",
    "rows": 4,
    "validation": "ok"
   },
@@ -5921,21 +5937,21 @@
   },
   "tpex_quotes": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-23T15:02:52+08:00",
+   "last_attempt": "2026-12-24T15:02:27+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T15:02:52+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:02:27+08:00",
    "rows": 1019,
    "validation": "ok"
   },
   "tpex_revenue": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:09:26+08:00",
+   "last_attempt": "2026-12-24T15:05:06+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:09:26+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:06+08:00",
    "rows": 900,
    "validation": "ok"
   },
@@ -5951,11 +5967,11 @@
   },
   "tpex_short_halt": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:10:00+08:00",
-   "last_message": "內容未變動",
+   "last_attempt": "2026-12-24T15:05:26+08:00",
+   "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:10:00+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:26+08:00",
    "rows": 14,
    "validation": "ok"
   },
@@ -5971,51 +5987,51 @@
   },
   "twse_attention": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:04:14+08:00",
+   "last_attempt": "2026-12-24T15:04:15+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:04:14+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:15+08:00",
    "rows": 173,
    "validation": "ok"
   },
   "twse_attention_accum": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:05:33+08:00",
-   "last_message": null,
+   "last_attempt": "2026-12-24T15:04:37+08:00",
+   "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:05:33+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:37+08:00",
    "rows": 1,
    "validation": "ok"
   },
   "twse_capreduce": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:43+08:00",
+   "last_attempt": "2026-12-24T15:04:06+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:43+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:06+08:00",
    "rows": 3,
    "validation": "ok"
   },
   "twse_cmode": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:09:35+08:00",
+   "last_attempt": "2026-12-24T15:05:15+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:09:35+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:15+08:00",
    "rows": 9,
    "validation": "ok"
   },
   "twse_company": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:08:22+08:00",
-   "last_message": null,
+   "last_attempt": "2026-12-24T15:04:52+08:00",
+   "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:08:22+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:52+08:00",
    "rows": 1101,
    "validation": "ok"
   },
@@ -6041,11 +6057,11 @@
   },
   "twse_delisted": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:09:31+08:00",
+   "last_attempt": "2026-12-24T15:05:11+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:09:31+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:11+08:00",
    "rows": 267,
    "validation": "ok"
   },
@@ -6061,56 +6077,56 @@
   },
   "twse_disposition": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:04:26+08:00",
+   "last_attempt": "2026-12-24T15:04:23+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:04:26+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:23+08:00",
    "rows": 11,
    "validation": "ok"
   },
   "twse_etfsplit": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:08+08:00",
+   "last_attempt": "2026-12-24T15:03:39+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:08+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:03:39+08:00",
    "rows": 0,
    "validation": "ok"
   },
   "twse_exright": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:33+08:00",
+   "last_attempt": "2026-12-24T15:03:59+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:33+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:03:59+08:00",
    "rows": 50,
    "validation": "ok"
   },
   "twse_exright_notice": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:06:47+08:00",
+   "last_attempt": "2026-12-24T15:04:44+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:06:47+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:44+08:00",
    "rows": 24,
    "validation": "ok"
   },
   "twse_fulldelivery": {
    "consecutive_failures": 0,
-   "format_warning_at": "2026-12-24T09:05:26+08:00",
-   "format_warning_date": "2026-12-23",
+   "format_warning_at": "2026-12-24T15:04:32+08:00",
+   "format_warning_date": "2026-12-24",
    "format_warnings": [
     "BFIHBU：欄位「日期」改名為「新增變更交易日期」，已自動對應"
    ],
-   "last_attempt": "2026-12-24T09:05:26+08:00",
+   "last_attempt": "2026-12-24T15:04:32+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:05:26+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:04:32+08:00",
    "rows": 0,
    "validation": "ok"
   },
@@ -6126,21 +6142,21 @@
   },
   "twse_index": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-23T15:02:03+08:00",
+   "last_attempt": "2026-12-24T15:02:02+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T15:02:03+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:02:02+08:00",
    "rows": 270,
    "validation": "ok"
   },
   "twse_insider": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:10:04+08:00",
-   "last_message": null,
+   "last_attempt": "2026-12-24T15:05:30+08:00",
+   "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:10:04+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:30+08:00",
    "rows": 19,
    "validation": "ok"
   },
@@ -6166,11 +6182,11 @@
   },
   "twse_intraday_index": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-23T15:02:56+08:00",
+   "last_attempt": "2026-12-24T15:02:31+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T15:02:56+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:02:31+08:00",
    "rows": 3241,
    "validation": "ok"
   },
@@ -6196,11 +6212,11 @@
   },
   "twse_parchange": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:03:04+08:00",
+   "last_attempt": "2026-12-24T15:03:35+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:03:04+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:03:35+08:00",
    "rows": 0,
    "validation": "ok"
   },
@@ -6216,21 +6232,21 @@
   },
   "twse_quotes": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-23T15:02:03+08:00",
+   "last_attempt": "2026-12-24T15:02:02+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T15:02:03+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:02:02+08:00",
    "rows": 1379,
    "validation": "ok"
   },
   "twse_revenue": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:08:31+08:00",
+   "last_attempt": "2026-12-24T15:05:01+08:00",
    "last_message": null,
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:08:31+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:01+08:00",
    "rows": 1090,
    "validation": "ok"
   },
@@ -6246,11 +6262,11 @@
   },
   "twse_short_halt": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:09:46+08:00",
+   "last_attempt": "2026-12-24T15:05:23+08:00",
    "last_message": "內容未變動",
    "last_status": "ok",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:09:46+08:00",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T15:05:23+08:00",
    "rows": 16,
    "validation": "ok"
   },
@@ -6266,11 +6282,11 @@
   },
   "ust_10y": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T09:10:16+08:00",
+   "last_attempt": "2026-12-24T15:05:40+08:00",
    "last_message": null,
    "last_status": "ok",
    "last_success": "2026-12-23",
-   "last_success_at": "2026-12-24T09:10:16+08:00",
+   "last_success_at": "2026-12-24T15:05:40+08:00",
    "rows": 245,
    "validation": "ok"
   },
@@ -6287,22 +6303,12 @@
  },
  "stages": {
   "close": {
-   "at": "16:02",
+   "at": "15:02",
    "status": "done",
    "waited": 0
   },
-  "credit": {
-   "at": "20:52",
-   "status": "done",
-   "waited": 0
-  },
-  "date": "2026-12-23",
-  "insti": {
-   "at": "16:39",
-   "status": "done",
-   "waited": 0
-  }
+  "date": "2026-12-24"
  },
- "updated_at": "2026-12-24T14:14:04+08:00",
+ "updated_at": "2026-12-24T15:13:24+08:00",
  "version": 1
 }
