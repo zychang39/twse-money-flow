@@ -3398,22 +3398,12 @@
   "updated_at": "2026-12-19T15:22+08:00"
  },
  "freshness": {
-  "at": "2026-12-24T17:02+08:00",
-  "attempt": 2,
-  "fixed": [],
+  "at": "2026-12-24T18:02+08:00",
+  "attempt": 3,
+  "fixed": [
+   "valuation"
+  ],
   "missing": [
-   {
-    "dates": [
-     "2026-12-24"
-    ],
-    "due": "2026-12-24",
-    "key": "valuation",
-    "label": "本益比、淨值比",
-    "sources": [
-     "twse_valuation",
-     "tpex_valuation"
-    ]
-   },
    {
     "dates": [
      "2026-12-24"
@@ -3422,14 +3412,13 @@
     "key": "qfii",
     "label": "外資持股比",
     "sources": [
-     "twse_qfii",
-     "tpex_qfii"
+     "twse_qfii"
     ]
    }
   ],
   "next_poll": null,
-  "next_retry": "2026-12-24T18:02+08:00",
-  "next_run": "2026-12-24T18:02+08:00"
+  "next_retry": "2026-12-24T19:02+08:00",
+  "next_run": "2026-12-24T19:02+08:00"
  },
  "holders_backfill": {
   "codes": 1991,
@@ -4527,46 +4516,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-22T16:13:45+08:00",
-   "attempt": 2,
-   "failed": [],
-   "fixed": [
-    "index",
-    "insti_amount",
-    "taifex"
-   ],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "missing_after": [
-    "insti",
-    "valuation"
-   ],
-   "missing_before": [
-    "index",
-    "insti",
-    "insti_amount",
-    "taifex",
-    "valuation"
-   ],
-   "ok": 39,
-   "pending": [
-    "tpex_valuation",
-    "twse_insti",
-    "twse_valuation",
-    "twse_insti",
-    "twse_valuation"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-12-22T17:02+08:00",
-   "requests": 115,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-22T16:43:34+08:00",
    "attempt": 1,
    "failed": [],
@@ -5550,6 +5499,34 @@
     "twse_insti 2026-12-24"
    ],
    "task": "catchup"
+  },
+  {
+   "at": "2026-12-24T18:02:57+08:00",
+   "attempt": 3,
+   "failed": [],
+   "fixed": [
+    "valuation"
+   ],
+   "missing_after": [
+    "qfii"
+   ],
+   "missing_before": [
+    "valuation",
+    "qfii"
+   ],
+   "ok": 3,
+   "pending": [
+    "twse_qfii",
+    "twse_qfii"
+   ],
+   "poll_at": null,
+   "progressed": true,
+   "quick": false,
+   "relay": "2026-12-24T19:02+08:00",
+   "requests": 5,
+   "retry": true,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -5906,11 +5883,11 @@
   },
   "tpex_qfii": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T17:02:09+08:00",
-   "last_message": "尚未公布或無資料：ok",
-   "last_status": "pending",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T18:02:24+08:00",
+   "last_attempt": "2026-12-24T18:02:17+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T18:02:17+08:00",
    "rows": 901,
    "validation": "ok"
   },
@@ -5956,11 +5933,11 @@
   },
   "tpex_valuation": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T17:02:13+08:00",
-   "last_message": "尚未公布或無資料：ok",
-   "last_status": "pending",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T18:02:28+08:00",
+   "last_attempt": "2026-12-24T18:02:44+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T18:02:44+08:00",
    "rows": 899,
    "validation": "ok"
   },
@@ -6201,8 +6178,8 @@
   },
   "twse_qfii": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T17:14:38+08:00",
-   "last_message": "外資持股比：預期時間已過仍未取得（第 2 次補抓）",
+   "last_attempt": "2026-12-24T18:02:54+08:00",
+   "last_message": "外資持股比：預期時間已過仍未取得（第 3 次補抓）",
    "last_status": "pending",
    "last_success": "2026-12-23",
    "last_success_at": "2026-12-23T21:52:02+08:00",
@@ -6251,11 +6228,11 @@
   },
   "twse_valuation": {
    "consecutive_failures": 0,
-   "last_attempt": "2026-12-24T17:14:38+08:00",
-   "last_message": "本益比、淨值比：預期時間已過仍未取得（第 2 次補抓）",
-   "last_status": "pending",
-   "last_success": "2026-12-23",
-   "last_success_at": "2026-12-23T18:02:39+08:00",
+   "last_attempt": "2026-12-24T18:02:54+08:00",
+   "last_message": null,
+   "last_status": "ok",
+   "last_success": "2026-12-24",
+   "last_success_at": "2026-12-24T18:02:54+08:00",
    "rows": 1091,
    "validation": "ok"
   },
@@ -6293,6 +6270,6 @@
    "waited": 0
   }
  },
- "updated_at": "2026-12-24T17:14:41+08:00",
+ "updated_at": "2026-12-24T18:02:57+08:00",
  "version": 1
 }
