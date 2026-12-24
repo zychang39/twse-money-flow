@@ -217,7 +217,12 @@ export function moatAnswered(t: Thesis): { total: number } {
 export const ackKey = {
   breaker: (b: ThesisBreaker) => `b:${b.field}${b.op}${Array.isArray(b.value) ? b.value.join('~') : b.value}`,
   event: (e: ThesisEvent) => `e:${e.date}:${e.label}`,
+  /** Vincent 選股的關鍵變數（lib/vincent/case）：名稱＋臨界值 */
+  keyVar: (name: string, b: ThesisBreaker) => `v:${name}:${ackKey.breaker(b)}`,
 };
+
+/** 有設定自動比對的關鍵變數 */
+const autoVars = (t: Thesis): { name: string; auto: ThesisBreaker }[] => (t.vincent?.vars ?? []).flatMap((v) => (v.auto ? [{ name: v.name || '未命名', auto: v.auto }] : []));
 
 export interface Reminder {
   code: string;
@@ -240,6 +245,11 @@ export function dueItems(t: Thesis, row: StockRow | undefined, today: string, ca
     const key = ackKey.breaker(b);
     if (st.triggered && !acks.has(key)) out.push({ code: t.code, name: t.name, kind: 'breaker', text: `碰到推翻條件：${st.label}`, when: st.currentText.replace(/^現在 /, ''), date: null, key });
   }
+  for (const v of autoVars(t)) {
+    const st = breakerStatus(v.auto, row);
+    const key = ackKey.keyVar(v.name, v.auto);
+    if (st.triggered && !acks.has(key)) out.push({ code: t.code, name: t.name, kind: 'breaker', text: `關鍵變數「${v.name}」到臨界值：${st.label}`, when: st.currentText.replace(/^現在 /, ''), date: null, key });
+  }
   for (const e of sortEvents(t.events)) {
     const st = eventStatus(e, today, cal);
     const key = ackKey.event(e);
@@ -258,7 +268,7 @@ export function reminders(theses: Thesis[], byCode: Map<string, StockRow> | unde
 
 /** 按下「已回頭看過」：把目前到期的事記成看過，更新 reviewedAt；順便清掉已經不存在的舊紀錄 */
 export function acknowledge(t: Thesis, due: Reminder[], nowIso: string): Thesis {
-  const live = new Set([...t.breakers.map(ackKey.breaker), ...t.events.map(ackKey.event)]);
+  const live = new Set([...t.breakers.map(ackKey.breaker), ...t.events.map(ackKey.event), ...autoVars(t).map((v) => ackKey.keyVar(v.name, v.auto))]);
   const acks = [...new Set([...(t.acks ?? []), ...due.map((d) => d.key)])].filter((k) => live.has(k));
   return { ...t, acks, reviewedAt: nowIso };
 }

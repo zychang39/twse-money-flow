@@ -272,7 +272,8 @@
   - 2019 年度起：每列有 4 碼會計項目代號（現金流量表是 `A20100` 這種 6 碼）與名稱，明細都展開，負數用括號。解析時以代號為主、名稱為別名。
   - 2018 年度以前：只有名稱（多半加「合計」「淨額」），不展開「其他流動負債」的細項 → `cur_ltd` 一律是空值。
 - **比較欄**：年報每張表附前一年度的數字（一次請求得到兩個年度）；季報的損益表有四欄（當季、去年同季、今年累計、去年累計），只取兩個累計欄；資產負債表有三欄（本期末、去年底、去年同期末），取本期末與去年同期末。來自比較欄的列記 `cmp=1`；之後抓到那一期自己的報表（`cmp=0`）時覆蓋。
-- **正規化欄位**（`raw/fin_detail/{年}/{季底日}.csv.gz`，每期一檔、每家公司一列；單位新臺幣千元）：`code, year, quarter`；資產負債（期末值）`cash, fin_cur, st_debt, st_notes, cur_ltd, bonds, lt_debt, lease_cur, lease_noncur, goodwill, intangibles, ppe, ppe_gross, acc_dep, cip, equity_total, nci`；損益（年初至該季累計）`revenue, gross_profit, op_income, pretax, tax, rd, selling`；現金流量（年初至該季累計）`cfo, dep, amort, capex`（資本支出存正數）；`report`（C／A）、`fmt`（coded／named）、`cmp`、`fetched`（抓取日）。
+- **正規化欄位**（`raw/fin_detail/{年}/{季底日}.csv.gz`，每期一檔、每家公司一列；單位新臺幣千元）：`code, year, quarter`；資產負債（期末值）`cash, fin_cur, st_debt, st_notes, cur_ltd, bonds, lt_debt, lease_cur, lease_noncur, goodwill, intangibles, ppe, ppe_gross, acc_dep, cip, equity_total, nci`；損益（年初至該季累計）`revenue, gross_profit, op_income, pretax, tax, rd, selling`；現金流量（年初至該季累計）`cfo, dep, amort, capex`（資本支出存正數）；`report`（C／A）、`fmt`（coded／named）、`cmp`、`ver`（解析版本）、`fetched`（抓取日）。
+- **解析版本 2（2026-12-24，Vincent 選股）**：同一份報表多抓 `receivables`（應收票據 1150＋應收帳款 1170＋應收帳款－關係人 1180）、`inventory`（130X）、`rel_recv`（其他應收款－關係人 1210）、`share_capital`（普通股股本 3110，沒有時用股本合計 3100）、`div_paid`（發放現金股利 C04500）、`buyback`（庫藏股票買回成本 C04900）、`stock_issue`（現金增資 C04600）、`acquisitions`（取得採用權益法之投資 B01800＋對子公司之收購 B02200）；現金流出一律存正數，主表沒有那一列當 0（股本例外：沒有就是空值）。版本較舊的已入庫報表在「還沒抓的報表」之後自動重抓；重抓時原本報表上的數字保留，只補缺的科目。補齊前相關指標顯示「資料累積中」。
 - **必要與選用**：`cash, equity_total, revenue, op_income, pretax, tax, cfo` 是必要科目，找不到就整份報表失敗、不入庫（該公司記在 `manifest.fin_detail.skip`，30 天後再試）。其他科目「沒有那一列」的意思依科目而定：
   - 借款五項、流動金融資產、無形資產、非控制權益、折舊、攤銷、資本支出：報表解析成功而沒有那一列 → 0（那家公司沒有這個科目）。
   - `goodwill, ppe_gross, acc_dep, cip`：主表通常不單獨列示（在附註裡）→ 空值，不當 0。這份文件沒有附註層級的標記，所以這四欄多數公司是空的。

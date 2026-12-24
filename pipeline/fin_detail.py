@@ -74,9 +74,9 @@ def universe(store: Any, exclude_industry_codes: set[str]) -> list[str]:
     return [code for _, code in sorted(rows)]
 
 
-def load_index(store: Any) -> dict[str, dict[Key, tuple[str, int]]]:
-    """已入庫的期別：{代號: {(年, 季): (格式, 是否來自比較欄)}}。"""
-    out: dict[str, dict[Key, tuple[str, int]]] = {}
+def load_index(store: Any) -> dict[str, dict[Key, tuple[str, int, int]]]:
+    """已入庫的期別：{代號: {(年, 季): (格式, 是否來自比較欄, 解析版本)}}。"""
+    out: dict[str, dict[Key, tuple[str, int, int]]] = {}
     for d in store.dates(SOURCE):
         df = store.read(SOURCE, d)
         if df is None or df.empty:
@@ -84,13 +84,14 @@ def load_index(store: Any) -> dict[str, dict[Key, tuple[str, int]]]:
         key = (d.year, (d.month - 1) // 3 + 1)
         fmt = df["fmt"] if "fmt" in df.columns else pd.Series("coded", index=df.index)
         cmp_ = df["cmp"] if "cmp" in df.columns else pd.Series(0, index=df.index)
-        for code, f, c in zip(df["code"].astype(str), fmt, cmp_, strict=True):
-            out.setdefault(code, {})[key] = (str(f), int(c) if c == c else 0)
+        ver = df["ver"] if "ver" in df.columns else pd.Series(1, index=df.index)
+        for code, f, c, v in zip(df["code"].astype(str), fmt, cmp_, ver, strict=True):
+            out.setdefault(code, {})[key] = (str(f), int(c) if c == c else 0, int(v) if v == v else 1)
     return out
 
 
 def plan(
-    have: dict[Key, tuple[str, int]],
+    have: dict[Key, tuple[str, int, int]] | dict[Key, tuple[str, int]],
     nodata: dict[str, str],
     latest: Key,
     start_year: int,
@@ -143,8 +144,16 @@ def plan(
     return out
 
 
+def _current(rec: dict[str, Any]) -> bool:
+    v = rec.get("ver")
+    return v is not None and v == v and int(v) >= src.PARSE_VERSION
+
+
 def merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
-    """同一期別檔的合併：當期欄（cmp＝0）一律覆蓋；比較欄（cmp＝1）只在原本沒有、或原本是舊格式而新的有代號時才寫入。"""
+    """同一期別檔的合併：當期欄（cmp＝0）一律覆蓋；比較欄（cmp＝1）在原本沒有、或原本是舊格式而新的有代號時寫入。
+
+    原本那一列是舊解析版本（少了新科目）時：保留原本報表上的數字，只把缺的科目從比較欄補上，並記成新版本。
+    """
     if old is None or old.empty:
         return new.sort_values("code").reset_index(drop=True)
     keep = []
@@ -153,9 +162,13 @@ def merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
         cur = by.get(str(rec["code"]))
         if cur is None or int(rec["cmp"]) == 0 or (str(cur.get("fmt")) == "named" and rec["fmt"] == "coded"):
             keep.append(rec)
+        elif not _current(cur) and _current(rec):
+            have = {k: v for k, v in cur.items() if v is not None and v == v}
+            keep.append({**rec, **have, "ver": rec["ver"]})
     if not keep:
         return old
-    add = pd.DataFrame(keep, columns=new.columns)
+    cols = list(dict.fromkeys([*old.columns, *new.columns]))
+    add = pd.DataFrame(keep, columns=cols)
     rest = old[~old["code"].astype(str).isin(set(add["code"].astype(str)))]
     return pd.concat([rest, add], ignore_index=True).sort_values("code").reset_index(drop=True)
 
@@ -187,13 +200,22 @@ def run(ctx: Any, start: date | None = None, end: date | None = None, max_reques
     index = load_index(ctx.store)
     today_iso = ctx.today.isoformat()
     todo: list[tuple[str, list[Key]]] = []
+    upgrades: list[tuple[str, list[Key]]] = []  # 舊解析版本的報表：缺的先抓完，再重抓補新科目
     for code in codes:
         seen = skip.get(code)
         if seen and date.fromisoformat(seen["at"]) > ctx.today - timedelta(days=RETRY_SKIP_DAYS):
             continue
-        keys = plan(index.get(code, {}), nodata.get(code, {}), latest, start_year, int(cfg["coded_from"]), ctx.today)
+        have = index.get(code, {})
+        args = (nodata.get(code, {}), latest, start_year, int(cfg["coded_from"]), ctx.today)
+        keys = plan(have, *args)
         if keys:
             todo.append((code, keys))
+        current = {k: v for k, v in have.items() if v[2] >= src.PARSE_VERSION}
+        if len(current) < len(have):
+            again = [k for k in plan(current, *args) if k not in keys]
+            if again:
+                upgrades.append((code, again))
+    todo += upgrades
     total = sum(len(k) for _, k in todo)
     used = done = rows_written = 0
     errors: list[str] = []

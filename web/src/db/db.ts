@@ -155,6 +155,8 @@ export interface Thesis {
   updatedAt: string;
   /** 最近一次按「已回頭看過」的時間（ISO） */
   reviewedAt?: string;
+  /** Vincent 選股的手填資料（lib/vincent/case.ts）：追蹤、市場假設、關鍵變數、情境與自問清單 */
+  vincent?: import('../lib/vincent/case').VincentCase;
 }
 
 /**

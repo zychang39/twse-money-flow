@@ -1,0 +1,66 @@
+# Vincent 選股（2026-12；DECISIONS #477、METHODOLOGY §4.20）：探索 › Vincent 選股。
+# 方法來源：Vincent《商業解碼》課程 CH1–CH4（經濟性、持續性、治理、市場預期）；以下條件與門檻是本站自行訂定的操作化定義，
+# 不是課程原文，也不是策略訊號：只用來排研究順序（不進策略庫、選股觸發、回測、新觸發清單）。
+# pipeline（pipeline/derive/vincent.py）只算指標；門檻在前端判定（web/src/lib/vincent/screen.ts）——改門檻不用重跑資料。
+version: 1
+
+params:
+  r: 0.09              # 反推用的折現率（課程：股權成本粗估 8–10%，不求精確）
+  ronic: 0.15          # 反推用的新投入資本報酬率（每多成長一點要先投入多少資本）
+  r_band: [0.08, 0.10] # 資金成本區間：ROIC 落在區間裡＝看不出有沒有賺到資金成本
+  r_options: [0.08, 0.09, 0.10]
+  ronic_options: [0.12, 0.15, 0.25]
+  margin_years: 5      # 常態利潤率＝近幾個會計年度 NOPAT 利潤率的中位數
+  liquidity_days: 60   # 日均成交值的天數
+  liquidity_min: 30000000   # 「只看成交夠多的」門檻（元／日）
+  transfer_window_days: 365  # 內部人申報轉讓看多久以內
+
+# 每個面向的條件。metric／ref 是 vincent/screen.json 的欄位；op：>、>=、<、<=；kind：pct（小數 → %）、x（倍）、pp（百分點）
+#   dpct（兩個比率的差，小數 → 百分點）。any：任一個子條件成立就算通過（子條件都沒有資料 → 資料不足）。
+dimensions:
+  - id: economics
+    name: 經濟性
+    ask: 這門生意賺得比資金成本多嗎？是怎麼賺的？
+    checks:
+      - { id: roic_cost,  name: ROIC 高於資金成本區間, metric: roic3,     op: ">",  value: 0.10, kind: pct, note: 近 3 個會計年度平均的標準化 ROIC；高於 8–10% 這段資金成本區間的上緣 }
+      - { id: roic_floor, name: 最差的年度也有 8%,    metric: roic_min5, op: ">=", value: 0.08, kind: pct, note: 近 5 個會計年度最低的 ROIC；看高報酬是不是只靠景氣好的那幾年 }
+      - { id: roic_peer,  name: ROIC 高於同業中位數,  metric: roic3,     op: ">",  ref: peer_roic3, kind: pct, note: 和同一個官方產業的公司比（中位數） }
+      - { id: cash,       name: 現金跟得上獲利,       metric: cash_conv5, op: ">=", value: 0.8, kind: pct, note: 近 5 年營業現金流合計 ÷ 歸屬母公司淨利合計 }
+      - { id: leverage,   name: 淨負債不重,           metric: nd_ebitda, op: "<=", value: 2.0, kind: x, note: 最新一季的淨負債 ÷ 近四季 EBITDA；高 ROE 是不是靠借錢 }
+  - id: duration
+    name: 持續性
+    ask: 高報酬能維持多久？賺到的錢能不能用同樣的報酬再投資？
+    checks:
+      - { id: growth,   name: 營收 5 年年化 5% 以上, metric: rev_cagr5,   op: ">=", value: 0.05, kind: pct, note: 最新會計年度營收和 5 年前比的年化成長 }
+      - { id: incr,     name: 新投入的資本賺得到,     metric: incr_roic3,  op: ">=", value: 0.10, kind: pct, note: 和 3 年前比，多出來的 NOPAT ÷ 多出來的投入資本；投入資本沒有增加時不適用 }
+      - { id: reinvest, name: 有在再投資,             metric: reinvest5,   op: ">=", value: 0.20, kind: pct, note: 近 5 年投入資本增加額 ÷ 同期 NOPAT 合計 }
+      - { id: trough,   name: 景氣谷底墊高,           metric: trough_up,   op: ">",  value: 0.0, kind: dpct, note: 營業利益率近 4 年的最低點比再前 4 年的最低點高 }
+      - { id: gm,       name: 毛利率穩定,             metric: gm_sd,       op: "<=", value: 5.0, kind: pp, note: 年度毛利率近 5 年的標準差（百分點） }
+  - id: governance
+    name: 治理
+    ask: 公司把賺到的錢用在哪？外部股東分得到嗎？
+    checks:
+      - { id: dilution, name: 股本沒有膨脹,       metric: capital_cagr5, op: "<=", value: 0.03, kind: pct, note: 普通股股本近 5 年年化增加幅度（現金增資、股票股利、併購發股都會增加） }
+      - id: payout_fit
+        name: 留下的錢有去處
+        note: 新投入的資本賺得到（10% 以上），或者把一半以上的盈餘發還股東
+        any:
+          - { metric: incr_roic3, op: ">=", value: 0.10, kind: pct }
+          - { metric: payout5,    op: ">=", value: 0.5,  kind: pct }
+      - { id: div_fcf,  name: 股利由自由現金流支應, metric: div_cover5, op: ">=", value: 1.0, kind: x, note: 近 5 年自由現金流合計 ÷ 發放現金股利合計；小於 1 代表部分股利靠借錢或舊現金 }
+      - { id: rec,      name: 應收沒長得比營收快,   metric: rec_gap3,  op: "<=", value: 0.05, kind: dpct, note: 應收帳款與票據的 3 年年化成長 − 營收的 3 年年化成長 }
+      - { id: inv,      name: 存貨沒長得比營收快,   metric: inv_gap3,  op: "<=", value: 0.05, kind: dpct, note: 存貨的 3 年年化成長 − 營收的 3 年年化成長 }
+      - { id: pledge,   name: 董監質押比不高,       metric: pledge_pct, op: "<=", value: 0.2, kind: pct, note: 董事監察人設質股數 ÷ 持股（最新一個月） }
+      - { id: transfer, name: 內部人沒有大量申報轉讓, metric: transfer_pct, op: "<=", value: 0.01, kind: pct, note: 近一年董監、經理人、大股東以市場方式申報轉讓的股數 ÷ 發行股數（贈與、信託不算） }
+  - id: expectation
+    name: 市場預期
+    ask: 現在的價格要求公司做到什麼？比它做過的多還是少？
+    checks:
+      - { id: expect, name: 價格要求低於過去成長, metric: implied_g, op: "<=", ref: rev_cagr5, kind: pct, note: 由目前企業價值反推的長期成長率（折現率 9%、新投入資本報酬 15%、常態利潤率取近 5 年中位數）不超過營收 5 年年化成長 }
+
+# 內建的研究清單（選股頁的切換）。名稱要看得出條件（主標最多 5 個字、副標列條件）。
+presets:
+  - { id: roic,    label: ROIC高,   subtitle: ROIC 高於資金成本・現金跟得上・淨負債不重, checks: [roic_cost, cash, leverage] }
+  - { id: reinv,   label: 再投資高, subtitle: ROIC 高・新投入賺得到・持續再投資・營收成長, checks: [roic_cost, incr, reinvest, growth] }
+  - { id: expect,  label: 要求偏低, subtitle: ROIC 高・現金跟得上・價格要求低於過去成長, checks: [roic_cost, cash, expect] }
+  - { id: return,  label: 返還穩定, subtitle: 現金跟得上・股利由現金流支應・股本不膨脹, checks: [cash, div_fcf, dilution, pledge] }

@@ -31,6 +31,13 @@ def _concat(store: DataStore, sources: list[str], market_names: list[str] | None
     return pd.concat(frames, ignore_index=True)
 
 
+def with_code(df: pd.DataFrame) -> pd.DataFrame:
+    """丟掉沒有代號的列：名單是空的時候，櫃買會回一列全空白的佔位列（2026-12-23 起）。"""
+    if df.empty or "code" not in df.columns:
+        return df.copy()
+    return df[df["code"].fillna("").astype(str).str.strip() != ""].copy()
+
+
 @dataclass
 class Dataset:
     store: DataStore
@@ -99,6 +106,7 @@ def load(store: DataStore) -> Dataset:
         "style_etf_holdings": ["style_etf_holdings"],  # 風格與大盤 ETF 持股（順風檢查的類股超配；2026-11-13）
         "conference": ["conference"],
         "fin_detail": ["fin_detail"],  # 個別公司完整財報科目（標準化 ROIC；2026-12）
+        "insider_hist": ["twse_insider", "tpex_insider"],  # 內部人申報轉讓的歷次快照（Vincent 選股看近一年；2026-12）
     }.items():
         if sources:
             ds.tables[name] = _concat(store, sources)
@@ -141,7 +149,7 @@ def load(store: DataStore) -> Dataset:
     for sid, attr in [("twse_attention_accum", None), ("tpex_attention_accum", None)]:
         latest = store.latest(sid)
         if latest is not None:
-            df = latest[1].copy()
+            df = with_code(latest[1])
             df["market"] = "twse" if sid.startswith("twse") else "tpex"
             ds.attention_accum = pd.concat([ds.attention_accum, df], ignore_index=True)
         _ = attr

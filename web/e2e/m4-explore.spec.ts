@@ -132,10 +132,11 @@ test('選股：策略膠囊（含全部）→ 新觸發｜篩出 → 第一個�
   await expect(page.locator('.scr-row').first()).not.toContainText(/買進|賣出|推薦/);
 });
 
-test('探索：不捲動就看得到 10 個功能格（2026-11-19：第一格是研究流程，原順風選股；回測、指標效度表移到選股與策略庫）；格內數值來自資料', async ({ page }) => {
+test('探索：不捲動就看得到 11 個功能格（2026-11-19：第一格是研究流程，原順風選股；回測、指標效度表移到選股與策略庫；2026-12-24：加入 Vincent 選股）；格內數值來自資料', async ({ page }) => {
   await page.goto('#/explore');
-  await expect(page.locator('.ex-tile')).toHaveCount(10);
+  await expect(page.locator('.ex-tile')).toHaveCount(11);
   await expect(page.locator('.ex-tile').first()).toContainText('研究流程');
+  await expect(page.getByTestId('ex-vincent')).toContainText('Vincent 選股');
   await expect(page.getByTestId('ex-sectors')).toContainText(/第 1 名|—/);
   await page.getByTestId('ex-sectors').click();
   await expect(page).toHaveURL(/#\/explore\/sectors/);
