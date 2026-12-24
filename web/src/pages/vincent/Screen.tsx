@@ -1,5 +1,5 @@
 /**
- * 探索 › Vincent 選股（2026-12；#/explore/vincent?seg=screen|follow|method；DECISIONS #477、METHODOLOGY §4.13）。
+ * 探索 › Vincent 選股（2026-12；#/explore/vincent?seg=screen|follow|method；DECISIONS #477、METHODOLOGY §4.20）。
  * - 選股：內建四組條件或自己勾；勾選的條件全部通過才列出。不加總分、不給總評，依規則產生、只排研究順序。
  * - 追蹤：列入追蹤或寫過內容的公司（研究筆記同一份資料），顯示條件通過情形與到期提醒。
  * - 方法：每一項條件的定義與門檻。
@@ -56,8 +56,15 @@ function ScreenTab({ d, byCode, summaryRows }: { d: ScreenData; byCode: Map<stri
   const saved = useDb(getPrefs);
   const [editing, setEditing] = useState(false);
   const [shown, setShown] = useRestoredState<number>('vc-shown', PAGE);
-  const prefs = saved ?? DEFAULT_PREFS;
-  const save = (p: Partial<Prefs>) => { setShown(PAGE); void setSetting(PREFS_KEY, { ...prefs, ...p }); };
+  // 畫面先改、再寫入本機（否則勾選框會在寫入完成前被舊值蓋回去）
+  const [local, setLocal] = useState<Prefs | null>(null);
+  const prefs = local ?? saved ?? DEFAULT_PREFS;
+  const save = (p: Partial<Prefs>) => {
+    const next = { ...prefs, ...p };
+    setLocal(next);
+    setShown(PAGE);
+    void setSetting(PREFS_KEY, next);
+  };
   const preset = vincentConfig.presets.find((p) => p.id === prefs.preset);
   const checks = preset ? preset.checks : prefs.custom;
   const result = useMemo(() => runScreen(d.rows, { checks, liquidOnly: prefs.liquidOnly, allowMissing: prefs.allowMissing }), [d, checks.join(), prefs.liquidOnly, prefs.allowMissing]);

@@ -65,6 +65,8 @@ const PAGES: { name: string; hash: string; prepare?: (page: Page) => Promise<voi
   { name: 'Vincent 公司・經濟', hash: '#/explore/vincent/2330?seg=economics', prepare: async (p) => { await expect(p.getByTestId('vc-dupont-table')).toBeVisible(); } },
   { name: 'Vincent 公司・持續', hash: '#/explore/vincent/2330?seg=duration', prepare: async (p) => { await expect(p.getByTestId('vc-cycle')).toBeVisible(); await p.getByTestId('vc-list-optionality-head').click(); } },
   { name: 'Vincent 公司・治理', hash: '#/explore/vincent/2330?seg=governance', prepare: async (p) => { await expect(p.getByTestId('vc-capital')).toBeVisible(); } },
+  { name: 'Vincent 公司・估值', hash: '#/explore/vincent/2330?seg=value', prepare: async (p) => { await p.getByTestId('vc-sc-start').click(); await expect(p.getByTestId('vc-scenario').first()).toBeVisible(); } },
+  { name: 'Vincent 公司・論點', hash: '#/explore/vincent/2330?seg=thesis', prepare: async (p) => { await p.getByTestId('vc-var-add').click(); await p.getByTestId('vc-var-auto').click(); await p.getByTestId('vc-list-gap-head').click(); } },
   { name: '選股', hash: '#/explore/screener' },
   { name: '產業', hash: '#/explore/sectors' },
   { name: '主動式 ETF', hash: '#/explore/etf' },

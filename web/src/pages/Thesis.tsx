@@ -141,7 +141,7 @@ function useNote(code: string, name: string) {
 
 const Toggle = () => <span class="ui-row-toggle" aria-hidden="true"><IconChevronDown /></span>;
 
-function Events({ t, update, hist, today, cal }: { t: Thesis; update: (p: Partial<Thesis>) => void; hist: StockHistory | null | undefined; today: string; cal: TradingCalendar }) {
+export function Events({ t, update, hist, today, cal }: { t: Thesis; update: (p: Partial<Thesis>) => void; hist: StockHistory | null | undefined; today: string; cal: TradingCalendar }) {
   const [open, setOpen] = useState<string | null>(null);
   const [custom, setCustom] = useState(false);
   const [draft, setDraft] = useState({ date: '', label: '' });
@@ -187,7 +187,7 @@ function Events({ t, update, hist, today, cal }: { t: Thesis; update: (p: Partia
   );
 }
 
-function Breakers({ t, update, row }: { t: Thesis; update: (p: Partial<Thesis>) => void; row: StockRow | undefined }) {
+export function Breakers({ t, update, row }: { t: Thesis; update: (p: Partial<Thesis>) => void; row: StockRow | undefined }) {
   const [open, setOpen] = useState<number | null>(null);
   const fields = useMemo(breakerFields, []);
   const groups = [...new Set(fields.map((f) => f.group))];

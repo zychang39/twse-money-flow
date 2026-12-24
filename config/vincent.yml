@@ -1,7 +1,7 @@
-# Vincent 選股（2026-12；DECISIONS #477、METHODOLOGY §4.13）：探索 › Vincent 選股。
+# Vincent 選股（2026-12；DECISIONS #477、METHODOLOGY §4.20）：探索 › Vincent 選股。
 # 方法來源：Vincent《商業解碼》課程 CH1–CH4（經濟性、持續性、治理、市場預期）；以下條件與門檻是本站自行訂定的操作化定義，
 # 不是課程原文，也不是策略訊號：只用來排研究順序（不進策略庫、選股觸發、回測、新觸發清單）。
-# pipeline（pipeline/derive/vincent.py）只算指標；門檻在前端判定（web/src/lib/vincent/checks.ts）——改門檻不用重跑資料。
+# pipeline（pipeline/derive/vincent.py）只算指標；門檻在前端判定（web/src/lib/vincent/screen.ts）——改門檻不用重跑資料。
 version: 1
 
 params:

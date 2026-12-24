@@ -1,4 +1,4 @@
-"""Vincent 選股（2026-12；DECISIONS #477、METHODOLOGY §4.13）：全市場普通股的經濟性、持續性、治理與市場預期指標。
+"""Vincent 選股（2026-12；DECISIONS #477、METHODOLOGY §4.20）：全市場普通股的經濟性、持續性、治理與市場預期指標。
 
 輸出：
 - vincent/screen.json：每檔一列的指標（小數；沒有數字是空值，why 欄寫缺哪一項）。條件的門檻在前端判定（config/vincent.yml），

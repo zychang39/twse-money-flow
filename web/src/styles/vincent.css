@@ -25,3 +25,13 @@
 .vc-form .field:first-child { margin-top: 0; }
 .vc-form .field:last-child { margin-bottom: 0; }
 .vc-foot { margin-top: var(--s-4); }
+/* 估值與論點 */
+.vc-seg-cap { margin: var(--s-1) 0 var(--s-2); }
+.vc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.vc-scenario { margin-top: var(--s-2); }
+.vc-scenario .btn.small, .vc-var .btn.small, .vc-auto .btn.small { min-height: var(--tap); }
+.vc-var { padding-bottom: var(--s-3); }
+.vc-var .btn.small, .vc-auto { margin-top: var(--s-2); }
+.vc-auto { display: grid; gap: var(--s-2); }
+.vc-page .ui-card + .concl { margin-top: var(--s-4); }
+.vc-page .ui-card + .ui-card { margin-top: var(--s-2); }

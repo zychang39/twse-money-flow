@@ -9,11 +9,13 @@ import { loadResearchStock, loadVincentStock } from '../../data/api';
 import { useScoredSummary } from '../../data/useSummary';
 import { useAsync, useSegParam } from '../../hooks';
 import { RULE_NOTE, useCaseNote, useScreen } from './shared';
+import CasePane from './Case';
 import { Duration, Economics, Governance, Overview } from './tabs';
+import ValuePane from './Value';
 import '../../styles/vincent.css';
 
-const TABS = [['overview', '總覽'], ['economics', '經濟'], ['duration', '持續'], ['governance', '治理']] as const;
-type TabId = (typeof TABS)[number][0] | 'value' | 'thesis';
+const TABS = [['overview', '總覽'], ['economics', '經濟'], ['duration', '持續'], ['governance', '治理'], ['value', '估值'], ['thesis', '論點']] as const;
+type TabId = (typeof TABS)[number][0];
 
 export default function VincentCompany({ code }: { code: string }) {
   const [tab, setTab] = useSegParam<TabId>(TABS.map(([v]) => v), 'overview', 'seg');
@@ -46,12 +48,15 @@ export default function VincentCompany({ code }: { code: string }) {
         <Button variant={note.vc.follow ? 'fill' : 'plain'} onClick={() => note.setCase({ ...note.vc, follow: !note.vc.follow })} testid="vc-follow-btn">{note.vc.follow ? '追蹤中' : '加入追蹤'}</Button>
         <Button href={`#/stock/${code}`} testid="vc-to-stock">個股頁</Button>
       </div>
-      <Seg options={TABS} value={tab as (typeof TABS)[number][0]} onChange={(v) => setTab(v)} label="公司解碼的分頁" testid="vc-company-tab" sticky />
+      <Seg options={TABS} value={tab} onChange={setTab} label="公司解碼的分頁" testid="vc-company-tab" sticky />
       <div class="seg-pane">
         {tab === 'overview' ? <Overview d={d} onTab={(t) => setTab(t)} />
           : tab === 'economics' ? <Economics d={d} />
             : tab === 'duration' ? <Duration d={d} note={note} />
-              : <Governance d={d} note={note} />}
+              : tab === 'governance' ? <Governance d={d} note={note} />
+                : !note.t ? <Loading />
+                  : tab === 'value' ? <ValuePane d={d} note={note} />
+                    : <CasePane code={code} note={note} info={info} row={row} />}
         <p class="ui-foot ui-muted vc-foot">{RULE_NOTE}。僅供研究參考，非投資建議。</p>
       </div>
     </div>

@@ -134,3 +134,13 @@
 | 個股 › 總覽 › 分數 | 多一列「優勢池第 N 名・Q／M／V」（在優勢池內才有） | → `?seg=rank` |
 | 我的股票 › 群組列 | 多一個系統清單「優勢池」（同一份資料，只看） | `#/mine` |
 | 流程 › 今日流程 | 多一區「研究節奏」（每月、每季、年度、事件） | `#/discipline` |
+
+## 2026-12-24 Vincent 選股；探索 10 → 11 格（DECISIONS #477；全部是新增，既有位置不變）
+| 內容 | 位置 | 網址 |
+|---|---|---|
+| 條件清單（四組內建＋自己勾） | 探索 › Vincent 選股（第 2 格）› 選股 | `#/explore/vincent` |
+| 追蹤中的公司 | 探索 › Vincent 選股 › 追蹤 | `?seg=follow` |
+| 方法與條件說明 | 探索 › Vincent 選股 › 方法 | `?seg=method` |
+| 公司解碼：總覽／經濟／持續／治理／估值／論點 | Vincent 公司頁 | `#/explore/vincent/:code?seg=overview｜economics｜duration｜governance｜value｜thesis` |
+| 主張、驗證事件、認錯條件 | 和研究筆記同一份資料 | `#/discipline/thesis/:code` |
+| 關鍵變數到臨界值的提醒 | 併入既有的研究筆記提醒（簡報） | — |
