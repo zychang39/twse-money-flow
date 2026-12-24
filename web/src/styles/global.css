@@ -1077,7 +1077,8 @@ p a, .meta-line a, li a { text-decoration: underline; text-decoration-thickness:
 .if-card.ui-card { padding: 0; }
 .if-table th, .if-table td { padding: var(--s-1); }
 .if-table th:first-child, .if-table td:first-child { padding-left: var(--s-4); }
-.if-table th:last-child, .if-table td:last-child { padding-right: var(--s-4); }
+/* 最右欄右內距 8：16 的話可用寬度只剩 47px，375pt 放不下「佔 35.2%」這類小字 */
+.if-table th:last-child, .if-table td:last-child { padding-right: var(--s-2); padding-left: 0; }
 .if-table .cd-sub { margin-top: 0; }
 .if-fold { overflow: clip; }
 .if-table { --row-table: 3.25rem; }
