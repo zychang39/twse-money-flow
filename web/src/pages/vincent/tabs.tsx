@@ -155,7 +155,7 @@ export function Duration({ d, note }: { d: CompanyData; note: CaseNote }) {
         <Section title="營收與營業利益率" testid="vc-cycle" info={<p>把幾年擺在一起看景氣循環：低點一次比一次高是結構在變好，利潤率隨景氣大起大落就是循環股，要用中週期的數字看。</p>}>
           <Table caption="年度營收與營業利益率" rowKey={(r: (typeof table)[number]) => String(r.y)} rows={recent(table, 8)} cols={[
             { key: 'y', label: '年度', render: (r) => r.y },
-            { key: 'rev', label: '營收', render: (r) => yi(r.rev) },
+            { key: 'rev', label: '營收（億）', render: (r) => (r.rev === null ? '—' : fmtNum(r.rev / 100, 0)) },
             { key: 'yoy', label: '年增', render: (r) => fmtKind(r.yoy, 'pct') },
             { key: 'om', label: '營益率', render: (r) => fmtKind(r.om, 'pct') },
           ]} />
@@ -196,6 +196,7 @@ export function Governance({ d, note }: { d: CompanyData; note: CaseNote }) {
               return <Row key={k} label={label} sub={v !== null && ocf && ocf > 0 ? `營業現金流的 ${fmtNum((v / ocf) * 100, 0)}%` : undefined} value={yi(v)} />;
             })}
           </List>
+          {uses.some(([, k]) => sum(k) === null) ? <Interp testid="vc-capital-note">「—」是資料累積中：這些科目要重抓完整財報，排程補齊中。</Interp> : null}
         </Section>
       ) : null}
       {annual.length ? (

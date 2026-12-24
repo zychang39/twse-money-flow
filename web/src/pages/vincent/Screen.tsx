@@ -78,7 +78,7 @@ function ScreenTab({ d, byCode, summaryRows }: { d: ScreenData; byCode: Map<stri
         <StockSearch rows={summaryRows} onPick={(r) => open(r.code)} placeholder="直接解碼一家公司：代號或名稱" />
       </Card>
 
-      <Section title="條件組合" testid="vc-presets" info={<><p>勾選的條件<strong>全部通過</strong>才列出；不加總分。金融保險業的獲利結構不同，不在清單裡（個別公司仍可看）。</p><p>{RULE_NOTE}。</p></>}>
+      <Section title="條件組合" testid="vc-presets" info={<><p>勾選的條件<strong>全部通過</strong>才列出；不加總分。金融保險業的獲利結構不同，不在清單裡（個別公司仍可看）。</p><p>投入資本很小的公司，ROIC 會大到超過 100%：代表生意不太需要資本，彼此之間比大小沒有意義。</p><p>{RULE_NOTE}。</p></>}>
         <div class="chips vc-presets" role="group" aria-label="條件組合">
           {vincentConfig.presets.map((p) => (
             <button key={p.id} type="button" class="chip" aria-pressed={prefs.preset === p.id} onClick={() => save({ preset: p.id })} data-testid={`vc-preset-${p.id}`}>{p.label}</button>

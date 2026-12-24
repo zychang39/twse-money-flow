@@ -100,6 +100,12 @@ export const dimensionResults = (d: Dimension, row: VRow): CheckResult[] => d.ch
 const signed = (v: number, d: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
 const plain = (v: number, d: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
 
+/** 百分比整數、帶正負號；四捨五入後是 0 就寫 0%（不出現 −0%） */
+export const signedPct = (v: number): string => {
+  const n = Math.round(v * 100) || 0;
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
+};
+
 export function fmtKind(v: number | null | undefined, kind: Kind, digits?: number): string {
   if (!isNum(v)) return '—';
   if (kind === 'pct') return `${plain(v * 100, digits ?? 1)}%`;

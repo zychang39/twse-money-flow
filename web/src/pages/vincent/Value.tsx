@@ -7,13 +7,12 @@ import { Conclusion, Interp } from '../../components/kit';
 import { Button, Card, List, Row, Section, Seg, StatGrid, Table } from '../../components/ui';
 import { fmtNum } from '../../lib/format';
 import { MAX_SCENARIOS, type Scenario } from '../../lib/vincent/case';
-import { fmtKind, vincentConfig } from '../../lib/vincent/screen';
+import { dimensionResults, fmtKind, signedPct, vincentConfig } from '../../lib/vincent/screen';
 import {
   MARGIN_LABEL, type MarginKey, type ReverseInputs, expectedValue, impliedAt, impliedRoe, priceMove, reverseInputs, suggestTool, valueAt,
 } from '../../lib/vincent/value';
 import { type CaseNote, CheckRows } from './shared';
 import { type CompanyData, dimension, yi } from './tabs';
-import { dimensionResults } from '../../lib/vincent/screen';
 
 const P = vincentConfig.params;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -102,7 +101,7 @@ function Reverse({ x, past, intrinsic }: { x: ReverseInputs; past: number | null
 
 // ---------------------------------------------------------------- 金融業：股價淨值比
 
-function PbView({ pb, roe }: { pb: number | null; roe: number | null }) {
+function PbView({ pb, roe, roeWhy }: { pb: number | null; roe: number | null; roeWhy?: string }) {
   const [r, setR] = useState<number>(P.r);
   const [g, setG] = useState<number | null>(0.03);
   const need = g === null ? null : impliedRoe(pb, r, g);
@@ -113,6 +112,7 @@ function PbView({ pb, roe }: { pb: number | null; roe: number | null }) {
       <Card class="vc-form"><PctInput id="vc-pb-g" label="長期成長率（%）" value={g} onChange={setG} /></Card>
       <Conclusion testid="vc-pb-sum">{need === null ? '缺股價淨值比或假設不合理' : `目前價格要求長期 ROE 約 ${fmtKind(need, 'pct')}`}</Conclusion>
       <Card><StatGrid items={[{ label: '股價淨值比', value: pb === null ? '—' : fmtKind(pb, 'x') }, { label: '近 3 年 ROE', value: fmtKind(roe, 'pct') }]} /></Card>
+      {roe === null && roeWhy ? <Interp>近 3 年 ROE 資料不足：{roeWhy}。</Interp> : null}
     </Section>
   );
 }
@@ -133,12 +133,12 @@ function Double({ pe }: { pe: number | null }) {
             <NumInput id="vc-yr" label="年數" value={years} onChange={setYears} />
             <NumInput id="vc-pe1" label={`到時的本益比（現在 ${pe.toFixed(1)}）`} value={to} onChange={setTo} />
           </Card>
-          <Conclusion testid="vc-double-sum">{move === null ? '請填完三個數字' : `股價約 ${fmtKind(move.total, 'dpct', 0).replace(' 個百分點', '%')}`}</Conclusion>
+          <Conclusion testid="vc-double-sum">{move === null ? '請填完三個數字' : `股價約 ${signedPct(move.total)}`}</Conclusion>
           {move ? (
             <Card>
               <StatGrid items={[
-                { label: '獲利帶來', value: `${fmtNum(move.fromEps * 100, 0)}%` },
-                { label: '本益比帶來', value: `${fmtNum(move.fromMultiple * 100, 0)}%` },
+                { label: '獲利帶來', value: signedPct(move.fromEps) },
+                { label: '本益比帶來', value: signedPct(move.fromMultiple) },
               ]} />
             </Card>
           ) : null}
@@ -197,7 +197,7 @@ export default function ValuePane({ d, note }: { d: CompanyData; note: CaseNote 
         <List><Row label={tool.name} sub={tool.why} subWide /></List>
         <p class="ui-foot ui-muted">歷史本益比區間是「今天和過去一樣」的假設；生意改變了，區間就不能照用。</p>
       </Section>
-      {row.fin ? <PbView pb={row.pb} roe={row.roe3} />
+      {row.fin ? <PbView pb={row.pb} roe={row.roe3} roeWhy={row.why.roe3} />
         : typeof x === 'string' ? <Section title="價格要求公司做到什麼" testid="vc-reverse"><Conclusion>{x}</Conclusion></Section>
           : <Reverse x={x as ReverseInputs} past={row.rev_cagr5} intrinsic={row.intrinsic} />}
       <Section title="市場預期" testid="vc-expect"><CheckRows results={dimensionResults(dimension('expectation'), row)} /></Section>
