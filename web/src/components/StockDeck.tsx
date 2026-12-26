@@ -27,6 +27,23 @@ export type Depth = 'hero' | 'full';
 const OWN = '.chart-wrap:not([data-hold]), .sc2-plot, .ib-plot, .stacked-plot, .ac-svg, .nb-bars, .ui-seg, .segmented, .periods, .chips, .heat, input, textarea, select, [data-noswipe], [role="slider"]';
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
+/** 電腦的左右鍵換一家（個股頁與公司研究共用）。圖表、輸入框、滑桿、對話框自己有左右鍵用途，不搶 */
+export function useDeckKeys(on: boolean, go: (step: 1 | -1) => void): void {
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('.chart-wrap, .chart-box, input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"], [role="group"]')) return;
+      e.preventDefault();
+      go(e.key === 'ArrowRight' ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+}
+
 export function StockDeck({ codes, index, header, renderPane, onCommit: commitNow, apiRef, chartSwipe = true }: {
   codes: string[];
   index: number;

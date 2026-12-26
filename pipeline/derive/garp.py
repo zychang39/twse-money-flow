@@ -340,8 +340,9 @@ def table(rows: list[dict[str, Any]], date: str) -> dict[str, Any]:
     reasons = Reasons()
     rid = reasons.id
 
-    def r4(v: float | None) -> float | None:
-        return round(v, 4) if v is not None and math.isfinite(v) else None
+    # 留 6 位：畫面取到 0.1%，先捨成 4 位再捨一次會跟公司頁差 0.1
+    def r6(v: float | None) -> float | None:
+        return round(v, 6) if v is not None and math.isfinite(v) else None
 
     out, have = [], 0
     for r in rows:
@@ -355,8 +356,8 @@ def table(rows: list[dict[str, Any]], date: str) -> dict[str, Any]:
         yr = res.years or (None, None)
         out.append(
             [
-                r["code"], False, r4(ly.get("asset")), r4(ly.get("moat")), r4(ly.get("growth")), r4(res.lo), r4(res.hi), res.over,
-                r4(x.total), r4(x.organic), x.organic_kind, r4(x.sustain), x.no_capital, yr[0], yr[1], x.nopat_kind,
+                r["code"], False, r6(ly.get("asset")), r6(ly.get("moat")), r6(ly.get("growth")), r6(res.lo), r6(res.hi), res.over,
+                r6(x.total), r6(x.organic), x.organic_kind, r6(x.sustain), x.no_capital, yr[0], yr[1], x.nopat_kind,
                 *res.verdicts, {k: rid(t) for k, t in x.why.items()},
             ]
         )  # fmt: skip

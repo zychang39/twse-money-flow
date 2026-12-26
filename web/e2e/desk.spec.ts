@@ -138,5 +138,40 @@ test.describe('公司研究：名單、選定、交接單', () => {
     await expect(page).toHaveURL(/tab=price/);
     await expect(page).not.toHaveURL(/company\/2412/);
     await expect(cur.getByTestId('company-price')).toBeVisible(); // 停在同一個分頁
+    // 電腦的左右鍵換一家
+    const url = page.url();
+    await page.locator('body').press(at < n ? 'ArrowLeft' : 'ArrowRight');
+    await expect(page).toHaveURL(/company\/2412/);
+    expect(page.url()).not.toBe(url);
+  });
+
+  test('只看過名單、沒動過：下個月也只提建議，原本的不會整份換掉', async ({ page }) => {
+    await page.goto('#/explore/company?seg=list');
+    const rows = page.getByTestId('list-rows').getByRole('link');
+    await expect(rows.nth(3)).toBeVisible();
+    const before = await rows.evaluateAll((xs) => xs.map((x) => x.getAttribute('data-testid')));
+    expect(before.length).toBeGreaterThan(3);
+    await expect.poll(async () => ((await setting(page, 'desk')) as { list?: unknown[] } | null)?.list?.length).toBe(before.length);
+    await page.route('**/data/company/shortlist.json*', async (route) => {
+      const f = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...f, month: '2099-01', tail: [], neutral: f.neutral.slice(-2) } });
+    });
+    await page.reload();
+    await expect(page.getByTestId('list-proposal')).toContainText('移出');
+    expect(await rows.evaluateAll((xs) => xs.map((x) => x.getAttribute('data-testid')))).toEqual(before);
+  });
+
+  test('確認之後改寫推翻條件：自動判斷改看你寫的；系統看不懂的會說明', async ({ page }) => {
+    await page.goto('#/company/2330?tab=mine');
+    await page.getByTestId('mine-add').click();
+    await page.getByTestId('mine-confirm').click();
+    await expect(page.getByTestId('mine-rules')).toContainText('營收年成長');
+    const write = async (t: string) => { await page.getByTestId('mine-wrong').click(); await page.getByTestId('mine-edit').fill(t); await page.getByTestId('mine-save').click(); };
+    await write('2098 年報毛利率低於 45%');
+    await expect(page.getByTestId('mine-rules').locator('.ui-row')).toHaveCount(1);
+    await expect(page.getByTestId('mine-rules')).toContainText('2098 年報（2099/3/31 前公布）毛利率低於 45.0%');
+    await write('2098 年底前沒有拿到 3 個新客戶');
+    await expect(page.getByTestId('mine-rules')).toHaveCount(0);
+    await expect(page.getByTestId('mine-manual')).toContainText('提醒你看一次');
   });
 });

@@ -1,5 +1,5 @@
 /** 公司研究 › 名單：每月依規則挑出的 10 家；熟悉／不碰的類股；下個月的建議按一下才生效；先放一邊的寫原因。 */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Conclusion } from '../../components/kit';
 import { Sheet } from '../../components/Sheet';
 import { StockSearch } from '../../components/StockSearch';
@@ -8,9 +8,9 @@ import { loadCompanyFlags, loadSummary } from '../../data/api';
 import type { Tailwind } from '../../data/types';
 import { updateDesk, useDesk } from '../../db/desk';
 import { useAsync } from '../../hooks';
-import { decodeFlags } from '../../lib/company/flags';
+import { type CompanyFlags, decodeFlags } from '../../lib/company/flags';
 import { whyListed } from '../../lib/desk/draft';
-import { type Cand, type ShortFile, type Tier, acceptProposal, addToList, freezeList, pickList, propose, removeFromList } from '../../lib/desk/list';
+import { type Cand, type ShortFile, type Tier, acceptProposal, addToList, freezeList, listCodes, propose, removeFromList, repick } from '../../lib/desk/list';
 import { type DeskState, STATUS_TEXT, cycleSector, itemOf } from '../../lib/desk/state';
 import { p1 } from '../../lib/research/text';
 import { navigate } from '../../router';
@@ -18,18 +18,28 @@ import { navigate } from '../../router';
 const GATE_TEXT: Record<string, string> = { roic: '近 3 年 ROIC 沒有高於資金成本', cash: '近 5 年現金沒有跟上獲利' };
 const now = () => new Date().toISOString();
 
+/** 警訊的標籤：亮了幾個；沒亮但有幾種看不出來也要寫，不當成沒事 */
+function warnTag(f: CompanyFlags | undefined) {
+  const on = f?.warn.filter((x) => x.on).length ?? 0; const na = f?.warn.filter((x) => x.on === null).length ?? 0;
+  return on ? <Tag tone="risk">警訊 {on}</Tag> : !f ? <Tag>無資料</Tag> : <Tag>{na ? `缺 ${na} 種` : '沒亮'}</Tag>;
+}
+
 export function ListPane({ file, loading, tw }: { file: ShortFile | null; loading: boolean; tw: Tailwind | null }) {
   const desk = useDesk();
   const summary = useAsync(loadSummary, []);
   const flags = useAsync(loadCompanyFlags, []);
   const [sheet, setSheet] = useState<'sector' | 'add' | 'edit' | null>(null);
+  // 第一次看到就存下這一份：下個月只提建議，按一下才換
+  const fresh = !!desk && !loading && !!file && !desk.list.length && desk.month === null;
+  useEffect(() => { if (fresh) void updateDesk((d) => freezeList(file, d, now())); }, [fresh]);
   if (!desk || loading) return null;
   const nameOf = (c: string) => (summary.data?.byCode.get(c)?.name as string | undefined) ?? c;
   const by = new Map<string, { c: Cand; tier: Tier }>((['tail', 'neutral'] as Tier[]).flatMap((tier) => (file?.[tier] ?? []).map((c) => [c.code, { c, tier }] as const)));
   const asideBy = new Map((file?.aside ?? []).map((c) => [c.code, c] as const));
   const fl = decodeFlags(flags.data);
-  const auto = !desk.list.length;
-  const codes = auto ? (file ? pickList(file, desk).map((x) => x.code) : []) : desk.list.map((x) => x.code);
+  const codes = listCodes(file, desk);
+  // 整份都是這個月依規則挑的 → 「12 月的名單」；加過、移過或留著之前月份的 → 「我的名單」
+  const auto = !!file && !(desk.gone?.length) && desk.list.every((x) => x.from === 'month' && x.month === file.month);
   const inFile = codes.flatMap((c) => by.get(c) ?? []);
   const thin = inFile.length > 1 && inFile.every((x) => x.c.vLegs < 2);
   const nTail = inFile.filter((x) => x.tier === 'tail').length;
@@ -38,16 +48,19 @@ export function ListPane({ file, loading, tw }: { file: ShortFile | null; loadin
   const change = (fn: (d: DeskState) => DeskState) => { void updateDesk((d) => fn(freezeList(file, d, now()))); };
   const reason = (code: string) => {
     const hit = by.get(code);
-    if (hit) return whyListed(hit.c, hit.tier, !thin);
+    if (hit) {
+      const miss = [hit.c.roic3 === null ? 'ROIC' : '', hit.c.cash === null ? '現金' : ''].filter(Boolean);
+      return `${whyListed(hit.c, hit.tier, !thin)}${miss.length ? `；${miss.join('、')} 資料不足，底線未檢查` : ''}`;
+    }
     const a = asideBy.get(code);
     if (a) return `先放一邊：${(a.fails ?? []).map((k) => GATE_TEXT[k] ?? k).join('、')}`;
     return desk.list.find((x) => x.code === code)?.from === 'mine' ? '你自己加的；不在這個月的候選裡' : '這個月的候選已經沒有它';
   };
   const row = (code: string, i: number) => {
-    const it = itemOf(desk, code); const w = fl.get(code)?.warn.filter((x) => x.on).length ?? 0;
+    const it = itemOf(desk, code); 
     return (
       <Row key={code} label={<><span class="ui-muted co-rank">{i + 1}</span>{nameOf(code)}<span class="ui-muted"> {code}</span></>} subWide sub={<>{reason(code)}{it ? <span class="co-mark">{STATUS_TEXT[it.status]}</span> : null}</>}
-        tag={w ? <Tag tone="risk">警訊 {w}</Tag> : <Tag>沒亮</Tag>} href={`#/company/${code}?from=list`} testid={`short-${code}`} />
+        tag={warnTag(fl.get(code))} href={`#/company/${code}?from=list`} testid={`short-${code}`} />
     );
   };
   return (
@@ -64,7 +77,7 @@ export function ListPane({ file, loading, tw }: { file: ShortFile | null; loadin
           </List>
           <div class="co-actions">
             <Button variant="fill" onClick={() => { void updateDesk((d) => acceptProposal(file!, d, now())); }} testid="list-accept">照建議更新</Button>
-            <Button onClick={() => { void updateDesk((d) => ({ ...d, month: file!.month })); }} testid="list-skip">這個月不動</Button>
+            <Button onClick={() => { void updateDesk((d) => ({ ...d, month: file!.month, gone: [] })); }} testid="list-skip">這個月不動</Button>
           </div>
         </Section>
       ) : null}
@@ -72,6 +85,7 @@ export function ListPane({ file, loading, tw }: { file: ShortFile | null; loadin
         info={<>
           <p>每月第一個交易日的風向快照之後產生一次，整個月不變。先取風格或類股順風的公司，照 QMV（品質、動能、估值）排序；不夠 10 家用風向中性的補。同一類股最多 3 家、近 60 日平均成交值 3,000 萬以上。</p>
           <p>近 3 年 ROIC 沒有高於資金成本、或近 5 年現金沒有跟上獲利的，放在「先放一邊」並寫原因。金融保險的報表不同，另外列。</p>
+          <p>右邊的標籤是六種警訊：亮了幾個；「缺 3 種」是沒有亮，但有 3 種資料不足、還看不出來。</p>
           <p>分數是在符合資格的公司裡的相對排名，只決定先研究誰，不是策略訊號。</p>
         </>}>
         {inFile.length ? <Conclusion testid="list-concl">{nTail ? `${nTail} 家順風${inFile.length > nTail ? `，${inFile.length - nTail} 家中性補足` : ''}` : '沒有順風又過底線的公司，先列中性的'}</Conclusion> : null}
@@ -101,7 +115,7 @@ export function ListPane({ file, loading, tw }: { file: ShortFile | null; loadin
             const side = desk.know.includes(s.key) ? 'know' : desk.skip.includes(s.key) ? 'skip' : null;
             return (
               <button key={s.key} type="button" class={`chip co-sector ${side ?? ''}`} aria-pressed={!!side} aria-label={`${s.key}：${side === 'know' ? '熟悉' : side === 'skip' ? '不碰' : '沒選'}`}
-                onClick={() => { void updateDesk((d) => cycleSector(d, s.key)); }} data-testid={`sector-${s.key}`}>{s.key}{side ? <span class="chip-sub">{side === 'know' ? '熟悉' : '不碰'}</span> : null}</button>
+                onClick={() => { void updateDesk((d) => repick(file, cycleSector(d, s.key), now())); }} data-testid={`sector-${s.key}`}>{s.key}{side ? <span class="chip-sub">{side === 'know' ? '熟悉' : '不碰'}</span> : null}</button>
             );
           })}
         </div>

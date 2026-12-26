@@ -6,7 +6,7 @@ import { useResearch } from '../../db/research';
 import { useAsync } from '../../hooks';
 import { decodeFlags } from '../../lib/company/flags';
 import { type CompanyModel, companyModel } from '../../lib/company/model';
-import { pickList } from '../../lib/desk/list';
+import { listCodes } from '../../lib/desk/list';
 import { metricRows, poolView } from '../../lib/research/pool';
 import type { PoolView } from '../../lib/research/state';
 import { tagRows } from '../../lib/tailwind';
@@ -58,6 +58,6 @@ export function useSiblings(from: From | null): { label: string; codes: string[]
   return useMemo(() => {
     if (!desk || !from) return { label: '', codes: [] };
     if (from === 'desk') return { label: '研究桌', codes: desk.items.filter((x) => x.status !== 'done').map((x) => x.code) };
-    return { label: '名單', codes: desk.list.length ? desk.list.map((x) => x.code) : short.data ? pickList(short.data, desk).map((x) => x.code) : [] };
+    return { label: '名單', codes: listCodes(short.data, desk) };
   }, [desk, short.data, from]);
 }

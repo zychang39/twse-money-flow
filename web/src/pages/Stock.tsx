@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { TopBar } from '../components/Chrome';
 import { Banner, ErrorState, Loading } from '../components/DataStatus';
 import { HeroChart } from '../components/HeroChart';
-import { type DeckApi, DeckCaption, type Depth, StockDeck } from '../components/StockDeck';
+import { type DeckApi, DeckCaption, type Depth, StockDeck, useDeckKeys } from '../components/StockDeck';
 import { StockChart } from '../components/StockChart';
 import { EventsPanel, FundamentalPanel, mdw } from '../components/StockPanels';
 import { ChipsPane } from '../components/stock/Chips';
@@ -247,20 +247,7 @@ export default function Stock({ code }: { code: string }) {
   // 換股時保留網址上的分段（沒有 ?seg= 時分段由記住的值決定，網址保持乾淨）
   const segQuery = typeof location !== 'undefined' && /[?&]seg=/.test(location.hash) ? `?seg=${seg}` : '';
   const go = (step: 1 | -1) => deckRef.current?.go(step);
-  useEffect(() => {
-    if (!ctx) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest?.('.chart-wrap, .chart-box, input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"], [role="group"]')) return;
-      if (menu) return;
-      e.preventDefault();
-      go(e.key === 'ArrowRight' ? 1 : -1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useDeckKeys(!!ctx && !menu, go);
   return (
     <div class="page stock-page">
       <StockDeck apiRef={deckRef} codes={ctx?.codes ?? [code]} index={ctx?.index ?? 0} chartSwipe={chartSwipeOn()}

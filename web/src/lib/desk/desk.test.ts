@@ -4,8 +4,8 @@ import type { FinYear } from '../research/roic';
 import { EMPTY_RESEARCH, normResearch } from '../research/state';
 import type { ResearchStock } from '../research/types';
 import { METRIC_KEYS, type VRow } from '../vincent/types';
-import { ackItem, checkRules, confirmItem, deskLine, draft, draftQuestions, draftRules, handoff, handoffText, ruleText, shown, whyListed, wrongIssue } from './draft';
-import { type Cand, type ShortFile, acceptProposal, addToList, freezeList, pickList, propose, removeFromList } from './list';
+import { ackItem, activeRules, checkRules, confirmItem, deskLine, draft, draftQuestions, draftRules, handoff, handoffText, parseRules, ruleText, shown, whyListed, wrongIssue } from './draft';
+import { type Cand, type ShortFile, acceptProposal, addToList, freezeList, listCodes, pickList, propose, removeFromList, repick } from './list';
 import { type DeskItem, EMPTY_DESK, addItem, cycleSector, importResearch, normDesk, overCap } from './state';
 
 const NOW = '2026-12-27T01:00:00Z';
@@ -44,6 +44,24 @@ describe('每月名單', () => {
     expect(after.list.some((x) => x.code === '101')).toBe(false);
     expect(after.list.some((x) => x.code === '9999')).toBe(true);
     expect(propose(next, after)).toBeNull();
+  });
+  it('只是看過名單：下個月也只提建議，不會整份自己換掉；把整份移光之後不會自己長回來', () => {
+    const seen = freezeList(file(), EMPTY_DESK, NOW);
+    const next = file({ month: '2027-01', tail: [], neutral: Array.from({ length: 10 }, (_, i) => cand(`5${10 + i}`, `乙${i % 5}`, 6)) });
+    expect(listCodes(next, seen)).toEqual(seen.list.map((x) => x.code));
+    expect([propose(next, seen)!.add.length, propose(next, seen)!.drop.length]).toEqual([10, 10]);
+    const empty = seen.list.reduce((d, x) => removeFromList(d, x.code), seen);
+    expect(listCodes(file(), empty)).toEqual([]);
+    expect(freezeList(file(), empty, NOW)).toBe(empty);
+    expect(propose(next, empty)!.add).toHaveLength(10);
+  });
+  it('改了熟悉／不碰：這個月的名單重挑；自己加的留著、自己移除的不放回來；上個月的名單不動', () => {
+    let d = addToList(removeFromList(freezeList(file(), EMPTY_DESK, NOW), '201'), '9999', NOW);
+    d = repick(file(), { ...d, skip: ['半導體'] }, NOW);
+    const codes = d.list.map((x) => x.code);
+    expect(codes.some((x) => x.startsWith('10'))).toBe(false);
+    expect([codes.includes('9999'), codes.includes('201')]).toEqual([true, false]);
+    expect(repick(file({ month: '2027-01' }), d, NOW)).toBe(d);
   });
   it('每家的入選理由都有數字；估值只有一項時寫出來', () => {
     expect(whyListed(file().tail[0], 'tail')).toBe('半導體順風；綜合 8.9（品質 8.9・動能 8.9・估值 8.9）');
@@ -118,6 +136,42 @@ describe('規則草稿', () => {
     expect(wrongIssue('營收低於 6%')).toContain('期限');
     expect(wrongIssue('2027 年報營收年成長低於 6%')).toBeNull();
   });
+  it('門檻離現在不遠：ROIC 掉兩成或掉到同業中位數以下就算；要求加快的，加快不到一半就算', () => {
+    const roic = (p: number[], own: number) => { const st = stock(); st.peers!.rows.forEach((x, i) => { x.roic = { 2025: i ? p[i - 1] : own }; }); const m = model(st); return { now: m.m!.latest!.roic!, rule: draftRules(m).find((r) => r.metric === 'roic')!.value }; };
+    const far = roic([0.01, 0.01, 0.01, 0.02, 0.02], 0.2); // 同業很低：不能拿同業中位數當門檻
+    expect(far.rule).toBeGreaterThanOrEqual(far.now * 0.8 - 0.005);
+    const near = roic([0.9, 0.9, 0.9, 0.9, 0.9], 0.2); // 同業比自己高：看自己掉兩成
+    expect(near.rule).toBeGreaterThanOrEqual(near.now * 0.8 - 0.005);
+    const rich = model(stock(8, { mcap: 9000 })); // 價格要求的比做到的快
+    const g = draftRules(rich).find((r) => r.metric === 'growth')!;
+    expect(rich.r!.verdicts.paid).toBe('no');
+    if (rich.r!.lo !== null) { expect(g.value).toBeGreaterThan(rich.x!.total!); expect(g.value).toBeLessThan(rich.r!.lo); }
+  });
+  it('金融業、財報還在補抓、虧損的公司：草稿也有數字與期限，不用打字就能確認，年報公布後照樣判斷', () => {
+    const with_ = (over: Partial<VRow>, s: ResearchStock | null) => companyModel({ code: '1111', name: '甲', stock: s, v: { ...vrow, ...over }, flags: undefined, metric: undefined, research: null });
+    for (const [s, over] of [[stock(8, { status: 'fin', years: [] }), { fin: true, pb: 1.36, pe: 11.21 }], [null, { pb: 1.2, pe: 10 }], [null, { pb: 2, pe: null }], [null, {}]] as const) {
+      const m = with_(over, s); const x = draft(m);
+      expect(wrongIssue(x.texts.wrong)).toBeNull();
+      expect(typeof confirmItem(item(), x, m, NOW)).toBe('object');
+      expect(x.texts.mine).not.toMatch(/水準 以上| {2}/);
+    }
+    const fin = draftRules(with_({ fin: true, pb: 1.36, pe: 11.21 }, null));
+    expect(ruleText(fin[0])).toBe('2026 年報（2027/3/31 前公布）ROE 低於 9.5%');
+    expect(checkRules(fin, null, { ...vrow, fy: 2026, pb: 1, pe: 20 })[0].state).toBe('hit');
+    expect(checkRules(fin, null, { ...vrow, fy: 2026, pb: 1.2, pe: 10 })[0].state).toBe('ok');
+    expect(checkRules(fin, null, { ...vrow, fy: 2025, pb: 1, pe: 20 })[0].state).toBe('wait');
+  });
+  it('改寫推翻條件之後照改寫的判斷，不再用舊的規則；看不懂的不猜', () => {
+    expect(parseRules('2027 年報毛利率低於 45%')).toEqual([{ metric: 'gm', op: '<', value: 0.45, fromY: 2027 }]);
+    expect(parseRules(d.texts.wrong)).toEqual(d.rules.map((r) => ({ ...r, value: expect.closeTo(r.value, 6) })));
+    expect(parseRules('2027 年報週轉率不到 0.8 次；或 ROIC 跌破 12%。').map((r) => [r.metric, r.value, r.fromY])).toEqual([['turnover', 0.8, 2027], ['roic', 0.12, 2027]]);
+    for (const t of ['2027 年第 2 季毛利率低於 30%', '兩年內週轉率沒有回到 0.40 次以上', '2027 年報營收與毛利率都低於 5%', '毛利率低於 5%', '2027 年報 EPS 低於 3 元']) expect(parseRules(t), t).toEqual(t.includes('營收與') ? [{ metric: 'gm', op: '<', value: 0.05, fromY: 2027 }] : []);
+    const ok = confirmItem(item(), d, c, NOW) as DeskItem;
+    expect(activeRules(ok)).toEqual(d.rules);
+    const own = { ...ok, texts: { wrong: '2026 年報毛利率低於 5%' } };
+    expect(activeRules(own).map((r) => r.metric)).toEqual(['gm']);
+    expect(ok.confirmed!.rules).toEqual(d.rules); // 確認當時的那份不變
+  });
   it('新的年報進來自動判斷：碰到、沒碰到、還沒公布', () => {
     const rules = draftRules(c);
     expect(checkRules(rules, stock()).map((x) => x.state)).toEqual(['wait', 'wait']);
@@ -130,7 +184,7 @@ describe('規則草稿', () => {
     expect(line.line).toContain('低於你定的');
     // 看過之後不再提醒同一件事
     const seen = ackItem(item({ confirmed: { at: NOW, period: '2026Q3', texts: d.texts, rules, facts: {} } }), got, '2026Q4', NOW);
-    expect(Object.keys(seen.acks)).toEqual(['hit:growth:2026', 'hit:roic:2026', 'check:2026Q4']);
+    expect(Object.keys(seen.acks)).toEqual(['hit:growth:0.08:2026', 'hit:roic:0.19:2026', 'check:2026Q4']);
     expect(deskLine(seen, d, got, '2026Q4').state).toBe('ok');
   });
   it('改寫過的用使用者的；確認後資料再變也不會改', () => {

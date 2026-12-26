@@ -5,8 +5,8 @@ import { getSetting, listTheses, logActivityKey, setSetting } from '../db/db';
 import { updateDesk, useDesk } from '../db/desk';
 import { updateResearch, useResearch } from '../db/research';
 import { useAsync, useDb } from '../hooks';
-import { ackItem } from '../lib/desk/draft';
-import { pickList } from '../lib/desk/list';
+import { ackItem, activeRules } from '../lib/desk/draft';
+import { listCodes } from '../lib/desk/list';
 import { patchItem } from '../lib/desk/state';
 import { todayTpe } from '../lib/dates';
 import { holdingAlerts } from '../lib/holdings';
@@ -65,7 +65,7 @@ export function useToday3(flow: FlowState | null): Today3 | 'failed' | null {
     const nameOf = (c: string) => (byCode.get(c)?.name as string | undefined) ?? c;
     const acts = user.activity;
     const monday = weekOf(batch);
-    const listed = desk.list.length ? desk.list.map((x) => x.code) : short.data ? pickList(short.data, desk).map((x) => x.code) : [];
+    const listed = listCodes(short.data, desk);
     return {
       batch, nameOf, game: flow.gamification,
       done: new Set(acts.filter((a) => a.type === 'today_item').map((a) => String(a.meta?.id ?? ''))),
@@ -73,7 +73,7 @@ export function useToday3(flow: FlowState | null): Today3 | 'failed' | null {
       desk: due.map((x) => ({ code: x.item.code, state: x.line.state, line: x.line.line, period: x.period })),
       thesis: reminders(extra.theses.map(normThesis), byCode, todayTpe(), flow.input.cal),
       codes: [...new Set([...held, ...active, ...watch])], latest: latestRows(latest.data),
-      floors: new Map(desk.items.flatMap((x) => { const r = x.confirmed?.rules.find((k) => k.metric === 'growth'); return r ? [[x.code, r.value] as const] : []; })),
+      floors: new Map(desk.items.flatMap((x) => { const r = activeRules(x).find((k) => k.metric === 'growth' && k.op === '<'); return r ? [[x.code, r.value] as const] : []; })),
       events: cal.data?.events ?? [], wind: windNews(tw.data ?? null, (m) => !!research.acks[`month:${m}`]),
       reviews: user.trades.filter((t) => t.status === 'closed' && t.closedAt && !hasReview(t)).map((t) => ({ id: t.id, name: t.name, closedAt: t.closedAt!.slice(0, 10) })),
       week: weekOf(nextTradingDay(batch, flow.input.cal)) !== monday && !acts.some((a) => a.type === 'weekly_review' && weekOf(a.day) === monday) ? monday : null,

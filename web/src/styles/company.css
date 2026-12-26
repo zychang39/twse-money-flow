@@ -21,6 +21,7 @@
 .co-page details.tech { margin-top: var(--s-3); }
 .co-page .ui-list + .ui-list { margin-top: var(--s-2); }
 @media (min-width: 700px) { .co-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.co-cells + .ui-list { margin-top: var(--s-2); }
 .co-cells + .ds-line { margin-top: var(--s-4); }
 .co-page .ui-list + .ds-line { margin-top: var(--s-3); }
 [data-testid='company-biz-more'] { margin-top: var(--s-6); }

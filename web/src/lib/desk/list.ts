@@ -31,7 +31,7 @@ export function pickList(f: ShortFile, d: Pick<DeskState, 'know' | 'skip'>): Pic
 export interface Proposal { add: Picked[]; drop: ListPick[] }
 /** 這個月的建議：跟目前的名單比，多了誰、少了誰。自己加的（from＝mine）不會被建議移出 */
 export function propose(f: ShortFile, d: DeskState): Proposal | null {
-  if (!d.list.length || d.month === f.month) return null;
+  if ((!d.list.length && d.month === null) || d.month === f.month) return null;
   const now = pickList(f, d);
   const codes = new Set(now.map((x) => x.code));
   const have = new Set(d.list.map((x) => x.code));
@@ -40,14 +40,28 @@ export function propose(f: ShortFile, d: DeskState): Proposal | null {
 }
 export function acceptProposal(f: ShortFile, d: DeskState, now: string): DeskState {
   const p = propose(f, d);
-  if (!p) return { ...d, month: f.month };
+  if (!p) return { ...d, month: f.month, gone: [] };
   const drop = new Set(p.drop.map((x) => x.code));
-  return { ...d, month: f.month, list: [...d.list.filter((x) => !drop.has(x.code)), ...p.add.map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now }))] };
+  return { ...d, month: f.month, gone: [], list: [...d.list.filter((x) => !drop.has(x.code)), ...p.add.map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now }))] };
 }
-/** 還沒有自己的名單：第一次動到名單（加、移除、選公司）時，把現在看到的這份存下來 */
+/**
+ * 第一次看到名單就把這一份存下來：之後換月只提建議，按一下才換（不會整份自己換掉）。
+ * 已經存過（包括自己把整份移光）→ 原樣。
+ */
 export function freezeList(f: ShortFile | null, d: DeskState, now: string): DeskState {
-  if (d.list.length || !f) return d;
-  return { ...d, month: f.month, list: pickList(f, d).map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now })) };
+  if (!f || d.list.length || d.month !== null) return d;
+  const list = pickList(f, d).map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now }));
+  return list.length ? { ...d, month: f.month, list } : d;
 }
-export const addToList = (d: DeskState, code: string, now: string): DeskState => (d.list.some((x) => x.code === code) ? d : { ...d, list: [...d.list, { code, from: 'mine', at: now }] });
-export const removeFromList = (d: DeskState, code: string): DeskState => ({ ...d, list: d.list.filter((x) => x.code !== code) });
+/** 改了熟悉／不碰的類股：這個月的名單跟著重挑；自己加的留著、自己移除的不放回來。還有上個月的建議沒處理時不動，建議會自己跟著變 */
+export function repick(f: ShortFile | null, d: DeskState, now: string): DeskState {
+  if (!f || d.month !== f.month) return d;
+  const mine = d.list.filter((x) => x.from === 'mine');
+  const skip = new Set([...mine.map((x) => x.code), ...(d.gone ?? [])]);
+  const at = new Map(d.list.map((x) => [x.code, x] as const));
+  return { ...d, list: [...pickList(f, d).filter((x) => !skip.has(x.code)).map((x): ListPick => at.get(x.code) ?? { code: x.code, from: 'month', month: f.month, at: now }), ...mine] };
+}
+/** 要顯示的名單：存過就用存的，還沒存過用這個月挑出來的 */
+export const listCodes = (f: ShortFile | null | undefined, d: DeskState): string[] => (d.list.length || d.month !== null ? d.list.map((x) => x.code) : f ? pickList(f, d).map((x) => x.code) : []);
+export const addToList = (d: DeskState, code: string, now: string): DeskState => (d.list.some((x) => x.code === code) ? d : { ...d, gone: (d.gone ?? []).filter((x) => x !== code), list: [...d.list, { code, from: 'mine', at: now }] });
+export const removeFromList = (d: DeskState, code: string): DeskState => ({ ...d, gone: [...new Set([...(d.gone ?? []), code])], list: d.list.filter((x) => x.code !== code) });

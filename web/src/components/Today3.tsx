@@ -54,7 +54,7 @@ function QuizBody({ item, done, onAnswer }: { item: TodayItem; done: boolean; on
               </div>
             ))}
           </dl>
-          <p class="ui-foot ui-muted">12 個月的月報酬相加，合計 {total >= 0 ? '+' : '−'}{Math.abs(total * 100).toFixed(1)}%。猜對猜錯都算完成。</p>
+          <p class="ui-foot ui-muted">12 個月的月報酬相加，合計 {total >= 0 ? '+' : '−'}{Math.abs(total * 100).toFixed(1)}%。猜對猜錯都算完成。這是用過去的連動估出來的拆法，「公司自己」也包含運氣，不能當成能力。</p>
           <a class="t3-link" href={`#/explore/company?seg=stock&code=${code}`}>看完整拆解</a>
         </div>
       )}

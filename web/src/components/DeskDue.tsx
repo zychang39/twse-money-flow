@@ -1,6 +1,6 @@
 /** 研究桌的提醒（2026-12-27，M3）：碰到推翻條件、或新的一季財報公布了該看一次。沒有事就不畫。判定在 lib/desk/draft。 */
 import { useDesk } from '../db/desk';
-import { type DeskLine, type RuleCheck, checkRules, deskLine, draft } from '../lib/desk/draft';
+import { type DeskLine, type RuleCheck, activeRules, checkRules, deskLine, draft } from '../lib/desk/draft';
 import type { DeskItem } from '../lib/desk/state';
 import { useModels } from '../pages/company/data';
 import { Conclusion } from './kit';
@@ -19,7 +19,7 @@ export function useDeskDue(): Due[] | null {
   return items.flatMap((item) => {
     const c = models.get(item.code);
     if (!c) return [];
-    const checks = checkRules(item.confirmed!.rules, c.stock);
+    const checks = checkRules(activeRules(item), c.stock, c.v);
     const period = c.stock?.source.period ?? null;
     const line = deskLine(item, draft(c), checks, period);
     return line.state === 'hit' || line.state === 'check' ? [{ item, name: c.name, line, checks, period }] : [];

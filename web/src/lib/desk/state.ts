@@ -13,7 +13,7 @@ export const STATUS_TEXT: Record<Status, string> = { active: '研究中', watch:
 export const DONE_REASONS = [['proved', '假設得到驗證'], ['broken', '碰到推翻條件'], ['unclear', '查不到答案'], ['swap', '換成別家研究'], ['other', '其他']] as const;
 export type DoneReason = (typeof DONE_REASONS)[number][0];
 
-export type RuleMetric = 'growth' | 'turnover' | 'roic' | 'gm';
+export type RuleMetric = 'growth' | 'turnover' | 'roic' | 'gm' | 'roe';
 /** 推翻條件：數字＋期限；系統可以自動判斷的才有 metric。period：從這一期開始判斷（2027 年報 → 2027） */
 export interface Rule { metric: RuleMetric; op: '<' | '>='; value: number; fromY: number }
 
@@ -45,12 +45,14 @@ export interface DeskState {
   list: ListPick[];
   /** 已經處理過（採用或略過）建議的月份 */
   month: string | null;
+  /** 這個月自己移除的：改了熟悉／不碰、重挑名單時不再放回來；換月後不算 */
+  gone?: string[];
   items: DeskItem[];
   cap: number;
   /** 從優勢池、診斷卡複製過的時間（只做一次） */
   importedAt: string | null;
 }
-export const EMPTY_DESK: DeskState = { v: 1, know: [], skip: [], list: [], month: null, items: [], cap: DESK_CAP, importedAt: null };
+export const EMPTY_DESK: DeskState = { v: 1, know: [], skip: [], list: [], month: null, gone: [], items: [], cap: DESK_CAP, importedAt: null };
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const strs = (v: unknown): string[] => [...new Set(arr<unknown>(v).filter((x): x is string => typeof x === 'string' && x.length > 0))];
@@ -65,7 +67,7 @@ export function normDesk(raw: unknown): DeskState {
   return {
     ...r, v: 1, know, skip: strs(r.skip).filter((x) => !know.includes(x)),
     list: arr<ListPick>(r.list).filter((x) => x && typeof x.code === 'string' && !seen.has(x.code) && !!seen.add(x.code)),
-    month: typeof r.month === 'string' ? r.month : null,
+    month: typeof r.month === 'string' ? r.month : null, gone: strs(r.gone),
     items: arr<DeskItem>(r.items).filter((x) => x && typeof x.code === 'string' && !seen2.has(x.code) && !!seen2.add(x.code))
       .map((x) => ({ ...x, status: x.status in STATUS_TEXT ? x.status : 'watch', addedAt: typeof x.addedAt === 'string' ? x.addedAt : '', texts: texts(x.texts), acks: x.acks && typeof x.acks === 'object' ? x.acks : {} })),
     cap: typeof r.cap === 'number' && r.cap >= 1 && r.cap <= 20 ? Math.round(r.cap) : DESK_CAP,

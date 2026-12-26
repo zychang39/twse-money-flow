@@ -43,7 +43,10 @@ export function companyModel(i: CompanyInput): CompanyModel {
 const rank = (m: DiagModel): string | null => (m.pos.rank !== null && m.pos.n >= 5 ? `同業 ${m.pos.n} 家第 ${Math.round(m.pos.rank)}` : null);
 const actual = (x: GarpInputs): number | null => x.organic ?? x.total;
 
-/** 一句話現況：只有數字與事實 */
+/** 投入資本接近 0：ROIC 與它的變動會被放大到幾百、幾千個百分點，數字照列但要說明，不拿來出題 */
+export const tinyBase = (m: DiagModel): boolean => Math.abs(m.latest?.roic ?? 0) > 2 || Math.abs(m.dir?.dRoic ?? 0) > 2;
+
+/** 一句話現況：只有數字與事實。警訊的名字在下面的格子，這裡只寫有幾個（結論要一個畫面看完） */
 export function sentence(c: CompanyModel): string {
   const warn = warnSummary(c.flags);
   if (c.kind === 'fin') {
@@ -56,7 +59,7 @@ export function sentence(c: CompanyModel): string {
   const parts = [
     ok(roic) ? `ROIC ${p1(roic)}${rank(c.m) ? `，${rank(c.m)}` : ''}` : 'ROIC 資料不足',
     paidText(c.r) ? `${paidPhrase(c.r).replace('價格要求', '價格要求每年成長')}${ok(a) ? `，近三年做到 ${p1(a)}` : ''}` : ok(a) ? `近三年營收每年成長 ${p1(a)}` : null,
-    warn.on.length ? `警訊：${warn.on.map((w) => w.def.name).join('、')}` : null,
+    warn.on.length ? `警訊 ${warn.on.length} 個` : null,
   ].filter(Boolean);
   return `${parts.join('；')}。`;
 }
@@ -82,9 +85,9 @@ export function cells(c: CompanyModel): Cell[] {
   const { m, x, r } = c;
   const std = m.latest?.roic; const a = actual(x); const d = m.dir;
   return [
-    { key: 'roic', label: 'ROIC', value: p1(std), sub: rank(m) ?? (ok(std) ? '同業不足 5 家' : '缺年度科目'), tab: 'biz' },
+    { key: 'roic', label: 'ROIC', value: p1(std), sub: tinyBase(m) && ok(std) ? '投入資本很小，會放大' : rank(m) ?? (ok(std) ? '同業不足 5 家' : '缺年度科目'), tab: 'biz' },
     { key: 'worst', label: '最差的一年', value: m.bad.min ? p1(m.bad.min.roic) : NO_DATA, sub: m.bad.min ? `${m.bad.min.y} 年・近 ${m.span} 年` : '年度不足', tab: 'biz' },
-    { key: 'dir', label: '三年方向', value: d && ok(d.dRoic) ? pp(d.dRoic).replace(' 個百分點', '') : NO_DATA, sub: d && ok(d.dRoic) ? 'ROIC 變動（百分點）' : '沒有三年前的數字', tab: 'biz' },
+    { key: 'dir', label: '三年方向', value: d && ok(d.dRoic) ? pp(d.dRoic).replace(' 個百分點', '') : NO_DATA, sub: d && ok(d.dRoic) ? (tinyBase(m) ? '百分點・投入資本很小' : 'ROIC 變動（百分點）') : '沒有三年前的數字', tab: 'biz' },
     { key: 'growth', label: '價格要求的成長', value: paidText(r) ?? NO_DATA, sub: paidText(r) ? (ok(a) ? `近三年做到 ${p1(a)}` : '近三年成長資料不足') : x.why.all ?? x.why.ev ?? x.why.paid ?? NO_DATA, tab: 'price' },
     cash, warnCell,
   ];

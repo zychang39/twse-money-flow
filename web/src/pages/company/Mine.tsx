@@ -8,7 +8,7 @@ import { loadShortlist } from '../../data/api';
 import { updateDesk } from '../../db/desk';
 import { useAsync } from '../../hooks';
 import type { CompanyModel } from '../../lib/company/model';
-import { type Draft, ackItem, checkRules, confirmItem, deskLine, draft, handoff, handoffText, ruleNow, ruleText, shown, wrongIssue } from '../../lib/desk/draft';
+import { type Draft, ackItem, activeRules, checkRules, confirmItem, deskLine, draft, handoff, handoffText, ruleNow, ruleText, shown, wrongIssue } from '../../lib/desk/draft';
 import { DONE_REASONS, type DeskItem, type DeskState, type DoneReason, STATUS_TEXT, type Status, type TextKey, itemOf, patchItem } from '../../lib/desk/state';
 import { todayTpe } from '../../lib/dates';
 import { md } from '../../lib/format';
@@ -85,13 +85,13 @@ function Hypothesis({ c, d, item, onAdd }: { c: CompanyModel; d: Draft; item: De
     if (typeof next === 'string') { setErr(next); return; }
     setErr(''); void save((x) => ({ ...x, confirmed: next.confirmed }));
   };
-  const checks = checkRules(item?.confirmed?.rules ?? [], c.stock);
+  const checks = checkRules(activeRules(item), c.stock, c.v);
   const line = item ? deskLine(item, d, checks, period) : null;
   return (
     <Section title="假設與推翻條件" testid="company-hyp" aside={item?.confirmed ? `${md(todayTpe(new Date(item.confirmed.at)))} 確認` : undefined}
       info={<>
         <p>每一句都由畫面上的數字依固定規則組成，標「規則草稿」；不是 AI 寫的，也不是建議。可以直接確認，也可以改寫；改寫後以你的為準，資料更新不會蓋掉。</p>
-        <p>確認時會存下當時的文字與數字。推翻條件用草稿的，新的年報進來會自動判斷；自己改寫的，每一季提醒你看一次。</p>
+        <p>確認時會存下當時的文字與數字。新的年報進來會自動判斷推翻條件。自己改寫也一樣：寫成「2027 年報毛利率低於 45%」這種有年份、有數字的句子，系統就照你寫的判斷（看得懂營收年成長、毛利率、ROIC、ROE、週轉率）；其他寫法每一季提醒你看一次。</p>
       </>}>
       {item ? <Seg options={STATUSES.map((s) => [s, STATUS_TEXT[s]] as const)} value={item.status} onChange={(s) => { if (s === 'done') setEnding(true); else void save((x) => ({ ...x, status: s })); }} label="研究狀態" small testid="mine-status" /> : null}
       {line && (line.state === 'hit' || line.state === 'check') ? (
@@ -107,7 +107,8 @@ function Hypothesis({ c, d, item, onAdd }: { c: CompanyModel; d: Draft; item: De
           return <Row key={k} label={label} tag={t.draft ? <Tag>規則草稿</Tag> : <Tag tone="strong">你寫的</Tag>} subWide sub={<span class="co-text">{t.text}</span>} onClick={item ? () => setEdit(k) : undefined} testid={`mine-${k}`} />;
         })}
       </List>
-      {checks.length ? <List testid="mine-rules">{checks.map((x) => <Row key={x.rule.metric} label={ruleText(x.rule)} subWide sub={ruleNow(x)} tag={x.state === 'hit' ? <Tag tone="risk">碰到</Tag> : x.state === 'ok' ? <Tag tone="strong">沒碰到</Tag> : <Tag>還沒到</Tag>} />)}</List> : null}
+      {checks.length ? <List testid="mine-rules">{checks.map((x) => <Row key={ruleText(x.rule)} label={ruleText(x.rule)} subWide sub={ruleNow(x)} tag={x.state === 'hit' ? <Tag tone="risk">碰到</Tag> : x.state === 'ok' ? <Tag tone="strong">沒碰到</Tag> : <Tag>還沒到</Tag>} />)}</List> : null}
+      {item?.confirmed && item.texts.wrong?.trim() && !checks.length ? <p class="ds-line" data-testid="mine-manual">這句推翻條件系統不會自動判斷，每一季財報公布後提醒你看一次。</p> : null}
       {err ? <p class="ds-line risk" role="alert" data-testid="mine-err">{err}</p> : null}
       {!item ? <Button variant="fill" block onClick={onAdd} testid="mine-add">加入研究桌</Button>
         : item.status === 'done' ? <p class="ds-line" data-testid="mine-done">已結束：{DONE_REASONS.find(([k]) => k === item.done?.reason)?.[1] ?? '沒有寫原因'}{item.done?.note ? `。${item.done.note}` : ''}</p>

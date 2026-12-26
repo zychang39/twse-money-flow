@@ -3,7 +3,7 @@ import { Conclusion } from '../../components/kit';
 import { List, Row, Section, Seg, Tag } from '../../components/ui';
 import { useDesk } from '../../db/desk';
 import { useSegParam } from '../../hooks';
-import { checkRules, deskLine, draft, lineOrder } from '../../lib/desk/draft';
+import { activeRules, checkRules, deskLine, draft, lineOrder } from '../../lib/desk/draft';
 import { DONE_REASONS, STATUS_TEXT, type Status, countOf, overCap } from '../../lib/desk/state';
 import { useModels } from './data';
 
@@ -19,7 +19,7 @@ export function DeskPane() {
     const c = models.get(x.code);
     if (!c) return [];
     const d = draft(c);
-    return [{ x, c, line: deskLine(x, d, checkRules(x.confirmed?.rules ?? [], c.stock), c.stock?.source.period ?? null) }];
+    return [{ x, c, line: deskLine(x, d, checkRules(activeRules(x), c.stock, c.v), c.stock?.source.period ?? null) }];
   }).sort((a, b) => lineOrder(a.line) - lineOrder(b.line) || a.line.next.localeCompare(b.line.next) || a.x.addedAt.localeCompare(b.x.addedAt));
   const hit = rows.filter((r) => r.line.state === 'hit').length; const wait = rows.filter((r) => r.line.state === 'confirm').length;
   return (
@@ -29,7 +29,7 @@ export function DeskPane() {
       <Section title={STATUS_TEXT[tab]} testid="desk-main"
         info={<>
           <p>研究中：每季財報公布後檢查一次。觀察：只在碰到推翻條件時提醒。已結束：選一個原因，內容保留、隨時可以回頭看。</p>
-          <p>推翻條件用規則草稿的，新的年報進來會自動判斷；自己改寫的，系統每季提醒你看一次。</p>
+          <p>推翻條件裡寫得出年份與數字的，新的年報進來會自動判斷；其他寫法，系統每季提醒你看一次。</p>
         </>}>
         <Conclusion testid="desk-concl">{!items.length ? (tab === 'active' ? '還沒有選定公司' : '沒有公司') : loading ? '讀取中' : tab === 'done' ? `${items.length} 家` : [hit ? `${hit} 家該重看` : '', wait ? `${wait} 家待確認` : ''].filter(Boolean).join('、') || '都正常'}</Conclusion>
         {rows.map(({ x, c, line }) => (

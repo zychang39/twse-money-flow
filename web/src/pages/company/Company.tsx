@@ -6,7 +6,7 @@
 import { memo } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { TopBar } from '../../components/Chrome';
-import { type DeckApi, DeckCaption, StockDeck } from '../../components/StockDeck';
+import { type DeckApi, DeckCaption, StockDeck, useDeckKeys } from '../../components/StockDeck';
 import { EmptyState, Loading } from '../../components/DataStatus';
 import { Button, PageTitle, Seg } from '../../components/ui';
 import { loadCompanyFlags, loadResearchMetrics, loadResearchStock, loadVincentStock } from '../../data/api';
@@ -94,7 +94,12 @@ export default function Company({ code }: { code: string }) {
   const i = sib.codes.indexOf(code);
   const many = i >= 0 && sib.codes.length > 1;
   const go = (step: 1 | -1) => deck.current?.go(step);
-  useEffect(() => { try { localStorage.setItem('company-last', code); } catch { /* 私密模式 */ } }, [code]);
+  useDeckKeys(many, go);
+  // 「公司」步驟下次直接打開這一家；沒有資料的（ETF、興櫃…）不記，否則每次都會打開空頁
+  const known = useAsync(() => loadResearchStock(code).catch(() => null), [code]);
+  const screen = useScreen();
+  const has = !!known.data || !!screen.data?.byCode.has(code);
+  useEffect(() => { if (has) try { localStorage.setItem('company-last', code); } catch { /* 私密模式 */ } }, [code, has]);
   return (
     <div class="page co-page" data-testid="company-page">
       <StockDeck apiRef={deck} codes={many ? sib.codes : [code]} index={many ? i : 0}
