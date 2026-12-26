@@ -11,7 +11,7 @@ import { BarRow } from '../../components/BarRows';
 import { Conclusion, MiniLine, Term } from '../../components/kit';
 import { BarSeries, MONO, SeriesChart } from '../../components/SeriesChart';
 import { Sheet } from '../../components/Sheet';
-import { StockSearch } from '../../components/StockSearch';
+import { Picks } from '../../components/research/Picks';
 import { Button, List, Row, Section, Seg, Tag } from '../../components/ui';
 import { loadResearchStock, loadSummary } from '../../data/api';
 import { updateResearch, useResearch } from '../../db/research';
@@ -41,7 +41,6 @@ const tagOf = (v: Verdict) => <Tag tone={v === 'yes' ? 'strong' : 'neutral'}>{VE
 export function DiagPane({ d, code }: { d: PoolData; code: string | null }) {
   const route = useRoute();
   const summary = useAsync(loadSummary, []);
-  const [picking, setPicking] = useState(false);
   const nameOf = (c: string) => (summary.data?.byCode.get(c)?.name as string | undefined) ?? c;
   const picks = d.research.picks.codes;
   const cur = code ?? picks[0] ?? null;
@@ -49,28 +48,11 @@ export function DiagPane({ d, code }: { d: PoolData; code: string | null }) {
     const qs = new URLSearchParams(route.query);
     qs.set('seg', 'diag'); qs.set('code', c);
     navigate(`${route.path}?${qs.toString()}`, true, 'none');
-    setPicking(false);
   };
   return (
     <div class="seg-pane" data-testid="diag-pane">
-      {picks.length ? (
-        <div class="chips wrap diag-picks" role="group" aria-label="圈出的公司" data-testid="diag-picks">
-          {picks.map((c) => (
-            <button key={c} type="button" class="chip" aria-pressed={cur === c} onClick={() => go(c)} data-testid={`diag-pick-${c}`}>
-              {nameOf(c)}<span class="chip-sub">{cardDone(d.research.cards[c]) ? '已確認' : '未完成'}</span>
-            </button>
-          ))}
-          <button type="button" class="chip" onClick={() => setPicking(true)} data-testid="diag-other">其他股票</button>
-        </div>
-      ) : (
-        <List chev>
-          <Row label="還沒有圈出要診斷的公司" subWide sub="到 ③ 排名圈 2–3 家；也可以直接開任何一檔的診斷卡" href="#/explore/attribution?seg=rank" testid="diag-empty" />
-          <Row label="開其他股票的診斷卡" onClick={() => setPicking(true)} testid="diag-other" />
-        </List>
-      )}
-      <Sheet open={picking} onClose={() => setPicking(false)} title="選一檔股票">
-        <StockSearch rows={summary.data?.rows ?? []} onPick={(r) => go(r.code)} autoFocus />
-      </Sheet>
+      <Picks id="diag" codes={picks} cur={cur} nameOf={nameOf} rows={summary.data?.rows ?? []} onPick={go} emptySub="到 ③ 排名圈 2–3 家；也可以直接開任何一檔的診斷卡"
+        status={(c) => (cardDone(d.research.cards[c]) ? '已確認' : '未完成')} />
       {cur ? <DiagCard key={cur} code={cur} research={d.research} name={nameOf(cur)} inPool={d.research.pool.some((x) => x.code === cur)} /> : null}
     </div>
   );

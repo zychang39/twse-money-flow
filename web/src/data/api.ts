@@ -161,6 +161,8 @@ export const loadAttrTags = () => getJson<import('./types').AttrTags>('attributi
 /** 研究流程第一階段（2026-12）：全市場的 QMV 原始數字；舊版部署沒有這個檔 → null */
 export const loadResearchMetrics = () => getJson<import('../lib/research/types').ResearchMetrics>('research/metrics.json').catch(() => null);
 /** 研究流程第一階段：診斷卡用的年度科目與同業；這一檔沒有檔案 → null */
+/** 第 6 則：成長對不對得起價格（全市場一份）；還沒有這個檔 → null */
+export const loadGarp = () => getJson<import('../lib/research/garp').GarpFile>('research/garp.json').catch(() => null);
 export const loadResearchStock = (code: string) => getJson<import('../lib/research/types').ResearchStock>(`research/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
   if (isNotFound(e)) return null;
   throw e;

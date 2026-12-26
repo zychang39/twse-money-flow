@@ -1,0 +1,15 @@
+{
+  "_note": "成長對不對得起價格的驗收數字：pytest（tests/pipeline/test_garp.py）與 vitest（web/src/lib/research/garp.test.ts）共用。數字來自課程第 6 則的兩個虛構範例，只放數字；改動前先確認公式。",
+  "assume": { "k": 0.09, "years": 10, "g2": 0.03, "r2": 0.15, "alt_r1": 0.15 },
+  "a": {
+    "ev": 2069, "ic": 830, "nopat": 125.6, "r1": 0.236, "total": 0.122, "organic": 0.09, "sustain": 0.144, "flag": false,
+    "layers_pct": [40, 27, 33], "implied_pct": [5.6, 7.3, 7.7], "range_pct": [5.6, 7.7],
+    "value_at": { "g": 0.09, "years": [0, 3, 5, 7, 10], "ev": [1725, 1958, 2113, 2269, 2502] },
+    "hold_years": [4, 8], "verdicts": ["yes", "yes", "yes"],
+    "rd": { "ic": 1069, "nopat": 150.6, "layers_pct": [52, 29, 19] }
+  },
+  "b": {
+    "ev": 30, "ic": 4.7619, "nopat": 1, "r1": 0.21, "total": 0.17, "organic": 0.12, "incremental": 0.21, "reinvest": 0.45, "flag": false,
+    "growth_pct": 63, "implied_base_pct": 16.6, "sustain_pct": 9.5, "verdicts": ["no", "no", "yes"]
+  }
+}

@@ -104,7 +104,7 @@ test.describe('研究流程・第一階段', () => {
     await expect(page.getByTestId('wind-style-state')).toContainText('差距在誤差內');
   });
 
-  test('① 風向：五步的外框與進度、月快照、兩把溫度計、穩健性檢查、權值股帶動不計入順風數、順風類股的分組；375 寬不需要左右滑動', async ({ page }) => {
+  test('① 風向：六步的外框與進度、月快照、兩把溫度計、穩健性檢查、權值股帶動不計入順風數、順風類股的分組；375 寬不需要左右滑動', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 375, height: 812 });
@@ -113,8 +113,8 @@ test.describe('研究流程・第一階段', () => {
     await expect(page.getByTestId('ex-attribution')).toContainText('① 本月風向未看'); // 副標＝目前的進度（下一步）
     await page.getByTestId('ex-attribution').click();
     await expect(page.locator('h1.ui-large')).toContainText('研究流程');
-    await expect(page.getByTestId('attr-seg').getByRole('button')).toHaveText(['風向', '優勢池', '排名', '診斷', '拆解']);
-    await expect(page.getByTestId('rs-steps').locator('li')).toHaveCount(5);
+    await expect(page.getByTestId('attr-seg').getByRole('button')).toHaveText(['風向', '優勢池', '排名', '診斷', '拆解', '成長']);
+    await expect(page.getByTestId('rs-steps').locator('li')).toHaveCount(6);
     await expect(page.getByTestId('rs-gives')).toContainText('本月的風格與類股狀態');
     await expect(page.getByTestId('attr-wind')).toBeVisible();
     await expect(page.getByTestId('wind-stats').locator('.ui-stat')).toHaveCount(3);
@@ -355,6 +355,55 @@ test.describe('研究流程・第一階段：排名與診斷', () => {
     // 不在優勢池的股票也能開：註明 QMV 不適用
     await page.goto('#/stock/6488/roic');
     await expect(page.getByTestId('diag-head')).toContainText('未在優勢池內');
+    await expect(page.locator('body')).not.toContainText(/買進|賣出|推薦買|目標價/);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('⑥ 成長：打開就有三層、三個成長率與三項判定；自己的假設與判定要寫理由，兩個結果都留著；金融保險不適用', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seed(page, { settings: [{ key: 'research', value: research({ picks: { codes: ['2330', '2454'], why: '' } }) }] });
+    await page.goto('#/explore/attribution?seg=growth');
+    await expect(page.getByTestId('growth-picks').locator('.chip')).toHaveCount(3);
+    // 不用先填任何東西
+    await expect(page.getByTestId('garp-layers-concl')).toContainText('付給成長');
+    await expect(page.getByTestId('garp-layer-rows').locator('.ui-row')).toHaveCount(4);
+    await expect(page.getByTestId('garp-rate-rows').locator('.g3-row')).toHaveCount(3);
+    for (const k of ['paid', 'done', 'afford']) await expect(page.getByTestId(`garp-rate-${k}`)).toContainText(/%|資料|不需|撐不起/);
+    await expect(page.getByTestId('garp-verdict-concl')).toHaveText(/^(過|邊界|不過|資料不足)(・(過|邊界|不過|資料不足)){2}$/);
+    // 名單並排：優勢池每一家都有一列，沒有數字的寫原因
+    await expect(page.getByTestId('growth-list-rows').locator('.ui-row')).toHaveCount(8);
+    await expect(page.getByTestId('growth-list-rows')).toContainText('金融保險業不適用');
+    // 我的判定：要寫依據
+    await page.getByTestId('garp-verdict-paid').click();
+    await page.getByTestId('growth-mine-no').click();
+    await page.getByTestId('growth-mine-save').click();
+    await expect(page.getByTestId('growth-mine-form')).toContainText('寫一句依據');
+    await page.getByTestId('growth-mine-why').fill('新廠的報酬還沒出來');
+    await page.getByTestId('growth-mine-save').click();
+    await expect(page.getByTestId('garp-verdict-paid')).toContainText('我的判定：不過——新廠的報酬還沒出來');
+    await expect(page.getByTestId('rs-step-growth')).toHaveClass(/done/);
+    // 我的假設：填錯擋下、要寫理由；存了之後預設與我的並排
+    await page.getByTestId('growth-assume-edit').click();
+    await page.getByTestId('growth-a-g2').fill('12');
+    await page.getByTestId('growth-a-save').click();
+    await expect(page.getByTestId('growth-a-err')).toContainText('低於資本成本');
+    await page.getByTestId('growth-a-g2').fill('2');
+    await page.getByTestId('growth-a-save').click();
+    await expect(page.getByTestId('growth-a-err')).toContainText('理由');
+    await page.getByTestId('growth-a-why').fill('主要市場的長期成長比較慢');
+    await page.getByTestId('growth-a-save').click();
+    await expect(page.getByTestId('growth-assume-concl')).toContainText('用你的假設');
+    await expect(page.getByTestId('growth-assume-rows')).toContainText('主要市場的長期成長比較慢');
+    await expect(page.getByTestId('growth-assume-rows').locator('.ui-row')).toHaveCount(3);
+    await page.reload();
+    await expect(page.getByTestId('growth-assume-rows')).toContainText('主要市場的長期成長比較慢');
+    // 金融保險：直接寫原因
+    await page.goto('#/explore/attribution?seg=growth&code=2882');
+    await expect(page.getByTestId('growth-fin')).toContainText('不適用');
     await expect(page.locator('body')).not.toContainText(/買進|賣出|推薦買|目標價/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

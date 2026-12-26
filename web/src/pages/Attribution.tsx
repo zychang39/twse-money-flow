@@ -1,12 +1,13 @@
 /**
- * 探索 › 研究流程・第一階段（2026-10-27 報酬拆解；2026-11-19 順風選股；2026-12-10 改成五步的漏斗，DECISIONS #476；#/explore/attribution?seg=&code=）。
- * 方法來源：Freddy《法人級選股實戰》第 1–5 則（只取方法，說明自己寫）。先量後質：每一步的產出是「下一步要看誰」，不是結論。
+ * 探索 › 研究流程・第一階段（2026-10-27 報酬拆解；2026-11-19 順風選股；2026-12-10 改成分步的漏斗，DECISIONS #476；#/explore/attribution?seg=&code=）。
+ * 方法來源：Freddy《法人級選股實戰》第 1–6 則（只取方法，說明自己寫）。先量後質：每一步的產出是「下一步要看誰」，不是結論。
  *   ① 風向（第 2、3 則）→ 本月的風格與類股狀態（月快照）
  *   ② 優勢池（第 2、3 則＋作業 1）→ 5–12 家、每家四欄寫完的名單
  *   ③ 排名（第 4 則＋作業 2）→ QMV 排名表，圈出 2–3 家（季快照）
  *   ④ 診斷（第 5 則）→ 每家一張 ROIC 診斷卡
  *   ⑤ 拆解（第 1 則）→ 這一檔的報酬有多少來自市場、多少來自它那一類、多少才跟這家公司有關
- * 上一步沒完成，下一步照樣可以進去，頂部多一行「還缺：…」。預留第 ⑥ 段「成長」（第 6 則 GARP）：路由 seg=growth 與資料結構已留，先不顯示。
+ *   ⑥ 成長（第 6 則）→ 價格的三層、三個成長率、三項判定（2026-12-27）
+ * 上一步沒完成，下一步照樣可以進去，頂部多一行「還缺：…」。
  * 只呈現計算與證據；分數、狀態、判定都是依規則產生，只排研究順序，不是策略訊號。
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -28,11 +29,12 @@ import {
 } from '../lib/attribution';
 import { fmtNum } from '../lib/format';
 import { metricRows, poolLack, poolViews } from '../lib/research/pool';
-import { RESERVED_STEPS, STEPS, type StepKey, monthOf, poolCheck2, progressOf, quarterOf } from '../lib/research/state';
+import { STEPS, type StepKey, monthOf, poolCheck2, progressOf, quarterOf } from '../lib/research/state';
 import { barScale, tagRows } from '../lib/tailwind';
 import { navigate, useRoute } from '../router';
 import { StockWindSection, WindPane } from './AttributionWind';
 import { DiagPane } from './research/Diag';
+import { GrowthPane } from './research/Growth';
 import { type PoolData, PoolPane } from './research/Pool';
 import { RankPane } from './research/Rank';
 import { RulesRow } from './research/Rules';
@@ -41,8 +43,6 @@ import '../styles/explore.css';
 import '../styles/research.css';
 
 const SEGS = STEPS.map((s) => [s.key, s.name] as const);
-/** 預留：第 ⑥ 段「成長」（第 6 則 GARP）。路由已保留，還沒有內容時導回風向。 */
-const RESERVED: string[] = RESERVED_STEPS.map((s) => s.key);
 const pct = (v: number | null | undefined, d = 1) => <Signed v={v === null || v === undefined ? null : v * 100} digits={d} unit="%" />;
 const DISCLAIMER = '只呈現計算與證據：分數、狀態、判定都是依規則產生，只排研究順序。ETF 與指數只是觀察與比較的溫度計；歷史統計不代表未來報酬。';
 
@@ -58,7 +58,7 @@ export default function Attribution() {
     qs.set('seg', 'pool'); qs.set('view', 'find');
     navigate(`${route.path}?${qs.toString()}`, true, 'none');
   }, [q]);
-  const seg: StepKey = q === 'factor' || (q && RESERVED.includes(q)) ? 'wind' : q === 'pick' ? 'pool' : seg0;
+  const seg: StepKey = q === 'factor' ? 'wind' : q === 'pick' ? 'pool' : seg0;
   const factors = useAsync(loadAttrFactors, []);
   const wind = useAsync(loadAttrTailwind, []);
   const tags = useAsync(loadAttrTags, []);
@@ -81,7 +81,7 @@ export default function Attribution() {
   return (
     <div class="page" data-testid="attr-page">
       <TopBar back="/explore" />
-      <PageTitle title="研究流程" sub="第一階段・先量後質：從風向到診斷" />
+      <PageTitle title="研究流程" sub="第一階段・先量後質：從風向到成長" />
       <ol class="rs-steps" aria-label="第一階段的進度" data-testid="rs-steps">
         {STEPS.map((s) => (
           <li key={s.key} class={`${prog?.done[s.key] ? 'done' : ''} ${prog?.next === s.key ? 'next' : ''}`} aria-current={seg === s.key ? 'step' : undefined}
@@ -90,7 +90,7 @@ export default function Attribution() {
           </li>
         ))}
       </ol>
-      <Seg options={SEGS} value={seg} onChange={setSeg} label="第一階段的五步" sticky testid="attr-seg" />
+      <Seg options={SEGS} value={seg} onChange={setSeg} label="第一階段的六步" sticky testid="attr-seg" />
       <p class="ds-line rs-gives" data-testid="rs-gives">{step.n} 這一步交出：{step.gives}</p>
       {lack ? <p class="ds-line" data-testid="rs-lack">還缺：{lack}（照樣可以先往下看）</p> : null}
       {seg === 'stock' ? (
@@ -100,7 +100,8 @@ export default function Attribution() {
       ) : !pool ? waiting
         : seg === 'pool' ? <PoolPane d={pool} />
           : seg === 'rank' ? <RankPane d={pool} file={mfile.data ?? null} quarter={quarter} />
-            : <DiagPane d={pool} code={route.query.get('code')} />}
+            : seg === 'growth' ? <GrowthPane d={pool} code={route.query.get('code')} />
+              : <DiagPane d={pool} code={route.query.get('code')} />}
       {research && seg !== 'stock' ? <div class="ui-sec"><RulesRow research={research} /></div> : null}
       <p class="ds-line">{DISCLAIMER}</p>
     </div>

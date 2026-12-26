@@ -976,6 +976,24 @@ def sector_relative(
     return out, by_basket
 
 
+def garp_input(
+    code: str, info: dict[str, Any], mcap: pd.Series, layers: Any, peer_rows: dict[str, dict[str, Any]], min_n: int
+) -> dict[str, Any]:
+    """garp.table 的一列輸入：年度科目、最新一季的資產負債、市值（百萬元）、同業（不含自己）的三年資本成長。"""
+    f = info["fund"]
+    good = f["status"] == "ok" and not info["fin"]
+    cap = mcap.get(code)
+    peers = peers_for(code, layers, peer_rows, f["fy"], min_n) if good else None
+    return {
+        "code": code,
+        "fin": info["fin"],
+        "years": f["years"] if good else [],
+        "bs": f["ttm"] if good else None,
+        "mcap": float(cap) / 1e6 if cap is not None and np.isfinite(cap) else None,
+        "peers": [r["ic3g"] for r in (peers or {}).get("rows", []) if r["code"] != code and r["ic3g"] is not None],
+    }
+
+
 def build(
     *,
     p: Any,
@@ -1166,6 +1184,13 @@ def build(
         for old in base.glob("*.json"):
             old.unlink()
     write_json(base / "metrics.json", metrics)
+    # ---- 第 6 則：成長對不對得起價格（全市場一份；單檔頁由前端用同一套公式即時算）
+    from pipeline.derive import garp
+
+    n_peers = int(c["peers_min"])
+    gt = garp.table([garp_input(x, per_code[x], mcap, layers, peer_rows, n_peers) for x in commons], dates[-1])
+    write_json(base / "garp.json", gt)
+    report["garp"] = gt["coverage"]
     # ---- 個股檔
     wk = (
         pd.Series(range(len(idx)), index=idx).groupby(idx.to_period("W-FRI")).max().to_numpy()[-int(c["price_weeks"]) :]

@@ -1,0 +1,29 @@
+# 成長對不對得起價格（2026-12-27；DECISIONS #487、METHODOLOGY §4.12.8）。
+# 方法來源：Freddy《法人級選股實戰》第 6 則（只取方法，說明自己寫）。pipeline（derive/garp.py）與前端（lib/research/garp.ts）共用這一份。
+# 只排研究順序、不是策略訊號；不給總評、不產生目標價。
+version: 1
+
+# 兩段式：前 years 年成長 g1、新資本報酬 r1；之後成長 g2、新資本報酬 r2；資本成本 k。g1 是要反推的答案。
+assume:
+  k: 0.09        # 資本成本（示意）
+  years: 10      # 高成長維持的年數
+  g2: 0.03       # 十年後的成長率
+  r2: 0.15       # 十年後新資本的報酬
+  alt_r1: 0.15   # 對照：前十年新資本的報酬只有這麼多（預設是最新年度不含商譽的 ROIC）
+  # 另一個對照：十年後新資本的報酬等於資本成本 k（優勢消失）
+
+verdict:
+  near: 0.01         # 差距在 1 個百分點以內，或區間跨過 → 邊界
+  organic_share: 0.7 # 有機成長占總成長七成以上
+
+growth_years: 3      # 做到多少：近 3 個會計年度的營收年複合成長
+max_hold_years: 30   # 「要維持幾年」最多找到幾年
+# 期間內的併購支出合計 ÷ 最新營收達這個比例 → 標「含併購」，不當成有機成長
+acq_rev: 0.01
+# 景氣循環型：營業利益率高低差達 margin_range，而且期間內升過、也跌過至少 cycle_swing 倍的高低差（一路變好或一路變差不算循環）
+# → 獲利能力改用近 cycle_years 年平均 NOPAT 率 × 最新營收
+cycle_years: 10
+margin_range: 0.15
+cycle_swing: 0.5
+cycle_min_years: 5
+expansion_share: 0.3  # 低效擴張：資本成長在同業最快的這個比例
