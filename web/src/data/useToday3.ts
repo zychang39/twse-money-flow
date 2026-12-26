@@ -41,8 +41,8 @@ export interface Today3 {
   finish: (item: TodayItem) => void;
 }
 
-/** null＝還在讀 */
-export function useToday3(flow: FlowState | null): Today3 | null {
+/** null＝還在讀；failed＝全市場清單讀不到，挑不出來 */
+export function useToday3(flow: FlowState | null): Today3 | 'failed' | null {
   const summary = useScoredSummary();
   const latest = useAsync(loadLatest, []);
   const cal = useAsync(() => loadJson<{ events?: TodayInput['events'] }>('calendar.json').catch(() => null), []);
@@ -87,6 +87,7 @@ export function useToday3(flow: FlowState | null): Today3 | null {
   // 平倉檢討、週檢討：在那一頁做完就算完成，不用再回來按
   const auto = input && cur ? cur.items.filter((x) => !input.done.has(x.id) && ((x.kind === 'review' && !input.reviews.some((r) => x.id === `review:${r.id}`)) || (x.kind === 'weekly' && input.week === null))) : [];
   useEffect(() => { for (const x of auto) void logActivityKey('today_item', todayTpe(), x.id, { id: x.id, batch: cur!.batch, kind: x.kind }, false); }, [auto.map((x) => x.id).join()]);
+  if (summary.error && !summary.data) return 'failed';
   if (!input || !next?.today) return null;
   const t = next.today;
   const items = t.items.map((x) => ({ ...x, done: input.done.has(x.id) }));

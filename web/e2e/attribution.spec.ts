@@ -109,10 +109,10 @@ test.describe('研究流程・第一階段', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('#/explore');
-    await expect(page.getByTestId('ex-attribution')).toContainText('研究流程');
+    await expect(page.getByTestId('ex-attribution')).toContainText('Freddy 選股');
     await expect(page.getByTestId('ex-attribution')).toContainText('① 本月風向未看'); // 副標＝目前的進度（下一步）
     await page.getByTestId('ex-attribution').click();
-    await expect(page.locator('h1.ui-large')).toContainText('研究流程');
+    await expect(page.locator('h1.ui-large')).toContainText('Freddy 選股');
     await expect(page.getByTestId('attr-seg').getByRole('button')).toHaveText(['風向', '優勢池', '排名', '診斷', '拆解', '成長']);
     await expect(page.getByTestId('rs-steps').locator('li')).toHaveCount(6);
     await expect(page.getByTestId('rs-gives')).toContainText('本月的風格與類股狀態');

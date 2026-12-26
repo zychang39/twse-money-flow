@@ -90,12 +90,15 @@ function Item({ x, open, onToggle, finish }: { x: Today3['items'][number]; open:
 
 /** brief＝簡報頁：全部做完就收成一列 */
 export function Today3Card({ flow, brief = false }: { flow: FlowState | null; brief?: boolean }) {
-  const t = useToday3(flow);
+  const got = useToday3(flow);
+  const failed = got === 'failed';
+  const t = failed ? null : got;
   const [open, setOpen] = useState<string | null>(null);
   const n = t?.items.length ?? 0; const all = n > 0 && t?.done === n;
   // 記住上次是攤開還是收成一列：讀取中先佔好一樣的高度，下面的內容不會被推開
   const shape = !t ? null : brief && (all || !n) ? 'row' : 'list';
   useEffect(() => { if (brief && shape) writePref(SHAPE_KEY, shape); }, [brief, shape]);
+  if (failed) return brief ? null : <Section title="今天 3 件事" testid="today3"><p class="ds-line">股票清單暫時讀不到，挑不出今天要看的事。</p></Section>;
   if (!t || !flow) {
     if (brief && readPref(SHAPE_KEY, ['row', 'list'] as const, 'list') === 'row') return <div class="ui-sec" aria-hidden="true"><List chev><Row label="今天 3 件事" sub="讀取中" href="#/discipline" /></List></div>;
     return <Section title="今天 3 件事"><ul class="ui-list t3-list" aria-busy="true">{[0, 1, 2].map((i) => <li key={i} class="t3-item"><div class="t3-head"><span class="t3-ck" /><span class="t3-title ui-muted">{i ? '\u00a0' : '讀取中'}</span></div></li>)}</ul></Section>;

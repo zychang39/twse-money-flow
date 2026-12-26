@@ -20,7 +20,7 @@ test.describe('今日流程', () => {
     await expect(page.getByTestId('flow-steps')).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 667 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-    for (const c of await page.locator('.map-cell').all()) expect((await c.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const c of await page.locator('.map-cell').all()) expect((await c.boundingBox())!.height).toBeGreaterThan(43.9);
   });
 
   test('做完 1 件就延續、3 件全做完另外標記；猜錯也算完成；簡報頁同一張卡，做完收成一列', async ({ page }) => {

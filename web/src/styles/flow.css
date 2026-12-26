@@ -84,7 +84,7 @@
 .t3-bars i.down { background: var(--down); }
 .t3-bars .on i { opacity: 1; }
 .t3-bars .on dt { font-weight: var(--fw-semibold); }
-.map-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); gap: 1px; }
 .map-cell { min-width: 0; height: var(--tap); padding: 0; border: 0; border-radius: var(--r-xs); background: var(--surface-1); color: var(--text-2); font: inherit; font-size: var(--fs-foot); cursor: pointer; }
 .map-cell.on { background: var(--d-1); color: var(--on-data); font-weight: var(--fw-semibold); }
 .flow-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }

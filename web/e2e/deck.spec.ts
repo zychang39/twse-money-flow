@@ -85,8 +85,10 @@ test.describe('整頁左右滑換股', () => {
 
   test('連續快滑：每次都換到下一檔，沒有空白；最後一檔彈回', async ({ page }) => {
     await open(page, '2330');
+    // 從名稱那一列開始滑：機器很忙時，圖上的第一下可能停超過 0.2 秒而變成查價
+    const y = (await page.locator(`${CUR} .ui-head`).boundingBox())!.y + 20;
     for (const code of ['2317', '2454', '1101']) {
-      await swipe(page, { x: 330, y: 420 }, { x: 130, y: 424 }, { steps: 5, ms: 8 });
+      await swipe(page, { x: 330, y }, { x: 130, y: y + 4 }, { steps: 5, ms: 8 });
       await expect(page).toHaveURL(new RegExp(`#/stock/${code}$`));
       await expect(page.locator(`${CUR} .stock-lower`)).toBeVisible();
       expect(((await page.locator(CUR).innerText()) ?? '').length).toBeGreaterThan(200);

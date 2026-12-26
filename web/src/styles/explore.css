@@ -8,6 +8,8 @@
 .ex-index-v { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ex-index-c { font-size: var(--fs-foot); line-height: var(--lh-foot); white-space: nowrap; }
 .ex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-4); }
+/* 格數是奇數時，第一格佔滿整排，不會有落單的一格 */
+.ex-grid > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .ex-tile {
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--s-2); align-items: center;
   min-height: 4.25rem; padding: var(--s-3) var(--s-4); border-radius: var(--r-card); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--card-edge);
@@ -92,3 +94,5 @@
 .wind-after { margin-top: var(--s-3); }
 /* 面板裡的膠囊：面板底色與膠囊相同，未選取的改用次層底色才看得出是可點的 */
 .sheet-body .chips.wrap .chip:not([aria-pressed='true']) { background: var(--surface-2); }
+
+.pair-tabs { min-width: 9rem; }

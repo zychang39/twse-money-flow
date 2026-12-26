@@ -559,7 +559,7 @@ export default function Mine() {
       {seg === 'watch' && user && !showChips && poolCodes.length ? (
         <div class="list" style={{ marginTop: 'var(--s-4)' }}>
           <a class="list-item brand" href="#/explore/attribution?seg=pool" data-testid="mine-pool-link">
-            <span class="grow" style={{ textAlign: 'left' }}><span class="body">優勢池 {poolCodes.length} 家</span><span class="caption muted" style={{ display: 'block' }}>在研究流程裡查看與編輯；加入自選後，這裡的清單標籤列會多一個「優勢池」</span></span>
+            <span class="grow" style={{ textAlign: 'left' }}><span class="body">優勢池 {poolCodes.length} 家</span><span class="caption muted" style={{ display: 'block' }}>在 Freddy 選股裡查看與編輯；加入自選後，這裡的清單標籤列會多一個「優勢池」</span></span>
             <span class="chev"><IconChevron /></span>
           </a>
         </div>
@@ -582,7 +582,7 @@ export default function Mine() {
       {seg === 'watch' && group === POOL ? (
         <div class="list">
           <a class="list-item brand" href="#/explore/attribution?seg=pool" data-testid="mine-pool-head">
-            <span class="grow" style={{ textAlign: 'left' }}><span class="body">優勢池 {poolCodes.length} 家</span><span class="caption muted" style={{ display: 'block' }}>依規則產生，只排研究順序・到研究流程編輯</span></span>
+            <span class="grow" style={{ textAlign: 'left' }}><span class="body">優勢池 {poolCodes.length} 家</span><span class="caption muted" style={{ display: 'block' }}>依規則產生，只排研究順序・到 Freddy 選股編輯</span></span>
             <span class="chev"><IconChevron /></span>
           </a>
         </div>

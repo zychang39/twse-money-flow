@@ -144,3 +144,16 @@
 | 公司解碼：總覽／經濟／持續／治理／估值／論點 | Vincent 公司頁 | `#/explore/vincent/:code?seg=overview｜economics｜duration｜governance｜value｜thesis` |
 | 主張、驗證事件、認錯條件 | 和研究筆記同一份資料 | `#/discipline/thesis/:code` |
 | 關鍵變數到臨界值的提醒 | 併入既有的研究筆記提醒（簡報） | — |
+
+## 2026-12-27 公司研究、今日流程、探索整併（DECISIONS #488–#492）
+
+| 舊位置 | 新位置 | 網址 |
+|---|---|---|
+| — | 探索 › 公司研究（第 1 格）：風向｜名單｜公司｜選定｜拆解 | `#/explore/company?seg=wind｜list｜desk｜stock` |
+| — | 公司研究 › 一家公司：結論｜生意｜價格｜警訊｜我的 | `#/company/2330?tab=end｜biz｜price｜warn｜mine[&from=list｜desk]` |
+| 探索 › 研究流程 | 探索 › Freddy 選股（只改名稱；加上 ⑥ 成長） | `#/explore/attribution`（不變；`?seg=growth`） |
+| 探索 › 策略庫（單獨一格） | 探索 › 選股 › 策略庫（分頁） | `#/explore/strategies`（不變） |
+| 探索 › 融資增減、處置與注意（兩格） | 探索 › 融資與處置（一格，兩個分頁） | `#/explore/margin`、`#/explore/disposition`（不變） |
+| 流程頁：進度、新手導覽、六步、每週、研究節奏、工具 | 流程頁 › 更多 | `#/discipline?more=1` |
+| 簡報總覽 › 今日流程那一列 | 簡報最上面的「今天 3 件事」（遊戲化關閉時照舊） | `#/` |
+| 個股頁：名稱列、下方內容各自的滑動 | 整頁左右滑（含走勢圖） | 不變 |

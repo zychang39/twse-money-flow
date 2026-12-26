@@ -81,7 +81,7 @@ export default function Attribution() {
   return (
     <div class="page" data-testid="attr-page">
       <TopBar back="/explore" />
-      <PageTitle title="研究流程" sub="第一階段・先量後質：從風向到成長" />
+      <PageTitle title="Freddy 選股" sub="第一階段・先量後質：從風向到成長" />
       <ol class="rs-steps" aria-label="第一階段的進度" data-testid="rs-steps">
         {STEPS.map((s) => (
           <li key={s.key} class={`${prog?.done[s.key] ? 'done' : ''} ${prog?.next === s.key ? 'next' : ''}`} aria-current={seg === s.key ? 'step' : undefined}

@@ -4,9 +4,10 @@
  */
 import { TopBar } from '../components/Chrome';
 import { ErrorState, Loading } from '../components/DataStatus';
-import { Card, EmptyRow, List, Num, PageTitle, Row, Section, Table } from '../components/ui';
+import { Card, EmptyRow, List, Num, Row, Section, Table } from '../components/ui';
 import { useAsync } from '../hooks';
 import { loadJson } from '../data/api';
+import { PairHead } from '../components/PairTabs';
 import { navigate } from '../router';
 import { PageStale } from '../components/DataStatus';
 
@@ -63,8 +64,7 @@ export default function Disposition() {
   return (
     <div class="page">
       <TopBar back="/explore" />
-      <PageTitle
-        title="處置與注意"
+      <PairHead pair="risk" path="/explore/disposition"
         sub={data ? `資料至 ${md(data.date)}・處置中 ${data.disposition.length} 檔・近 10 日注意 ${noticed10} 檔` : '交易所公告'}
       />
       <PageStale />

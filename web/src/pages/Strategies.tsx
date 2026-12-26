@@ -9,6 +9,7 @@
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { TopBar } from '../components/Chrome';
+import { PairHead } from '../components/PairTabs';
 import { DataState, Interp, MiniLine, Term } from '../components/kit';
 import { EmptyRow, List, NavRow, Num, PageTitle, Row, Section, Seg, Tag, Warn } from '../components/ui';
 import { Sheet } from '../components/Sheet';
@@ -84,7 +85,7 @@ function StrategyList({ data }: { data: StrategiesFile }) {
   const counts = (['valid', 'sig_only', 'watch'] as const).map((g) => [g, listed.filter((s) => gradeOf(s) === g).length] as const).filter(([, n]) => n > 0);
   return (
     <>
-      <PageTitle title="策略庫" sub={`資料至 ${md(data.date)}・依規則產生，非推薦`} />
+      <PairHead pair="screen" path="/explore/strategies" sub={`資料至 ${md(data.date)}・依規則產生，非推薦`} />
       <PageStale />
       <Section title="上架" aside={`${listed.length} 套`} info={<JudgeInfo meta={data.judge_meta} multi={data.multi_test} />} testid="st-sec-listed">
         <Interp><Term id="strategy_grade">分級</Term> {counts.map(([g, n]) => `${GRADE_SHORT[g]} ${n}`).join('・')}；折線＝近 3 年<Term id="portfolio5">5 檔組合</Term><Term id="excess_vs">相對 0050</Term></Interp>
