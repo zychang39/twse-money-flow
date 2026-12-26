@@ -42,11 +42,13 @@ gamification:
   loss_tolerance: 1.2          # 虧損出場時，實際虧損 ≤ 計畫風險 × 1.2 才算依計畫
   deadline_hour: 9             # 交易日 D 的流程期限：下一交易日 09:00（台北）前
   grace_days_per_month: 2      # 每個日曆月的寬限日（不累積到下月）
+  today_items: 3               # 今天 3 件事：做完 1 件當日就算完成，做完一整批另外標記
   history_days: 20             # 逐日小點與流程完成率的交易日數
   min_group_sample: 20         # 個人統計「合規 vs 不合規」每組至少筆數
   recent_trades: 20            # 違規標籤次數統計的近 N 筆交易
   stop_respected_tolerance_pct: 2   # 舊交易（沒有出場原因）判斷「依計畫停損」：出場價在停損價 ±2% 內
   xp:
+    today: 5            # 今天 3 件事，每件（答對答錯都算）
     brief: 10           # 每日步驟 1–3（看大盤、看持倉、看自選異動）適用者全部完成（每交易日；舊資料＝簡報環完成）
     screener: 5         # 每日步驟 4 看新觸發（選做；每交易日一次）
     term: 2             # 首次讀完一個名詞（每個名詞一次）
@@ -60,6 +62,7 @@ gamification:
     thesis: 15          # 研究筆記寫完第一版（判斷、市場可能看錯什麼、驗證事件、推翻條件、證據都有內容；每檔一次）
     thesis_review: 10   # 提醒出現後（碰到推翻條件、驗證事件到了）回頭看筆記並按「已回頭看過」（每檔每天一次）
   caps:                 # 每日上限（筆數）
+    flow_per_day: 15    # 今天 3 件事＋步驟 1–3＋看新觸發，合計每日最多的經驗值
     entry_per_day: 2
     review_per_day: 3
     plan_exit_per_day: 3

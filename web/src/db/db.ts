@@ -169,6 +169,8 @@ export type ActivityType = 'brief_read' | 'checklist_done' | 'review_done' | 'ri
   | 'thesis_done' | 'thesis_review'
   // M6 每日步驟與新手導覽（2026-10）：看大盤、看持倉、看自選異動（meta.codes＝當時的異動代號，逗號分隔）、開個股（meta.code）、
   // 看選股、讀名詞（meta.id；每個名詞只記一次）、新手任務（meta.task；每項只記一次）
+  // M8 今天 3 件事（2026-12-27）：meta.id＝哪一件（只記一次）、meta.batch＝哪一批（資料日）；舊版不認得這個類型，讀到時會略過
+  | 'today_item'
   | 'market_viewed' | 'holdings_viewed' | 'movers_viewed' | 'stock_viewed' | 'screener_viewed' | 'term_read' | 'onboard';
 export interface Activity {
   id: string;

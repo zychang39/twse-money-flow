@@ -20,17 +20,20 @@ export function useRingAnimation(key: string | null): boolean {
   return animate;
 }
 
-/** 近 20 個交易日逐日小點：完成實心、寬限空心、未完成淡、期限未到外框、開始使用前最淡；休市日不畫。 */
+/** 近 20 個交易日逐日小點：完成實心（3 件全做完多一圈）、寬限空心、未完成淡、期限未到外框、開始使用前最淡；休市日不畫。 */
 export function FlowDots({ days }: { days: DayDot[] }) {
   const n = days.length;
   const W = 20 * n, R = 5;
   const word: Record<DayDot['state'], string> = { done: '完成', grace: '寬限', missed: '未完成', open: '進行中', na: '不適用' };
-  const summary = days.map((d) => `${mdw(d.day)} ${word[d.state]}`).join('、');
+  const summary = days.map((d) => `${mdw(d.day)} ${word[d.state]}${d.full ? '（3 件都做完）' : ''}`).join('、');
   return (
     <div class="flow-dots" role="img" aria-label={`近 ${n} 個交易日：${summary}`}>
       <svg viewBox={`0 0 ${W} 16`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         {days.map((d, i) => (
-          <circle key={d.day} class={`d-${d.state}`} cx={10 + i * 20} cy={8} r={d.state === 'grace' || d.state === 'open' ? R - 0.75 : R} />
+          <g key={d.day}>
+            {d.full ? <circle class="d-full" cx={10 + i * 20} cy={8} r={R + 2.25} /> : null}
+            <circle class={`d-${d.state}`} cx={10 + i * 20} cy={8} r={d.state === 'grace' || d.state === 'open' ? R - 0.75 : d.full ? R - 1 : R} />
+          </g>
         ))}
       </svg>
       {n ? (

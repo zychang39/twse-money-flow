@@ -174,7 +174,7 @@ describe('經驗值（§8.5）與等級（§8.6）', () => {
     expect(xpLedger(input({ trades: [other] })).some((e) => e.kind === 'plan_exit')).toBe(false);
     expect(xpLedger(input({ trades: [blown] })).some((e) => e.kind === 'plan_exit')).toBe(false);
     expect(xpLedger(input({ trades: [late] })).some((e) => e.kind === 'review')).toBe(false);
-    expect(xpTable().map((r) => r.xp)).toEqual([10, 5, 20, 30, 20, 30, 10, 10, 2, 10, 15, 10]);
+    expect(xpTable().map((r) => r.xp)).toEqual([5, 10, 5, 20, 30, 20, 30, 10, 10, 2, 10, 15, 10]);
   });
 
   it('研究筆記（2026-11）：寫完第一版每檔一次、每日 1 份；回頭看每檔每日一次、每日 2 份', () => {

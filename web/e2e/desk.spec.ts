@@ -30,21 +30,22 @@ test.describe('公司研究：名單、選定、交接單', () => {
     await page.getByTestId('sector-半導體').click(); kinds.add('點類股');
     await expect(page.getByTestId('sector-半導體')).toHaveAccessibleName('半導體：熟悉');
     await page.getByTestId('sector-done').click();
+    const cur = page.locator('.pager-pane:not([inert])');
     // 二、從名單選一家
     const first = page.getByTestId('list-rows').getByRole('link').first();
     await expect(first).toContainText(/綜合 \d/);
     await first.click(); kinds.add('選公司');
-    await expect(page.getByTestId('company-say')).toHaveText(/\S+。$/);
-    await page.getByTestId('company-add').click();
-    await expect(page.getByTestId('mine-status')).toBeVisible();
+    await expect(cur.getByTestId('company-say')).toHaveText(/\S+。$/);
+    await cur.getByTestId('company-add').click();
+    await expect(cur.getByTestId('mine-status')).toBeVisible();
     // 每一格都有草稿、標示清楚
-    const rows = page.getByTestId('mine-fields').locator('.ui-row');
+    const rows = cur.getByTestId('mine-fields').locator('.ui-row');
     await expect(rows).toHaveCount(7);
     for (const t of await rows.allTextContents()) { expect(t).toContain('規則草稿'); expect(t.length).toBeGreaterThan(18); expect(t).not.toMatch(/NaN|undefined|買|賣|推薦|目標價/); }
     // 三、確認假設
-    await page.getByTestId('mine-confirm').click(); kinds.add('確認');
-    await expect(page.getByTestId('mine-confirm')).toHaveText('用現在的內容重新確認');
-    await page.getByTestId('handoff-open').click();
+    await cur.getByTestId('mine-confirm').click(); kinds.add('確認');
+    await expect(cur.getByTestId('mine-confirm')).toHaveText('用現在的內容重新確認');
+    await cur.getByTestId('handoff-open').click();
     const cells = page.getByTestId('handoff-rows').locator('.ui-row');
     await expect(cells).toHaveCount(14);
     for (const t of await cells.allTextContents()) expect(t).not.toMatch(/NaN|undefined|null|—/);
@@ -129,10 +130,13 @@ test.describe('公司研究：名單、選定、交接單', () => {
     const n = await page.getByTestId('list-rows').getByRole('link').count();
     expect(n).toBeGreaterThan(2);
     await page.getByTestId('short-2412').click();
-    await page.getByTestId('company-tab').getByRole('button', { name: '價格' }).click();
-    await expect(page.getByTestId('company-sib')).toContainText(`/${n}`);
-    await page.getByTestId('company-next').click();
+    const cur = page.locator('.pager-pane:not([inert])');
+    await cur.getByTestId('company-tab').getByRole('button', { name: '價格' }).click();
+    await expect(page.getByTestId('list-position')).toHaveText(new RegExp(`^名單 \\d+/${n}$`));
+    const at = Number((await page.getByTestId('list-position').textContent())!.match(/(\d+)\//)![1]);
+    await page.getByRole('button', { name: at < n ? '下一家' : '上一家' }).click();
     await expect(page).toHaveURL(/tab=price/);
     await expect(page).not.toHaveURL(/company\/2412/);
+    await expect(cur.getByTestId('company-price')).toBeVisible(); // 停在同一個分頁
   });
 });

@@ -8,6 +8,9 @@ import { RANGE_BASIS_KEY } from './rangeReturn';
 /** 個股主圖：預設折線、K 線為選項並記住（D2） */
 export const CHART_KEY = 'tmf-stock-chart-v2';
 export { RANGE_BASIS_KEY };
+/** 走勢圖上快速左右滑也換股（M7；預設開）。關掉後圖上只有查價與區間，其他地方照樣可以滑 */
+export const CHART_SWIPE_KEY = 'tmf-chart-swipe';
+export const chartSwipeOn = (): boolean => readPref(CHART_SWIPE_KEY, ['on', 'off'] as const, 'on') === 'on';
 /** 自選異動的漲跌門檻（%）；預設 config/ui.yml significance.price_pct */
 export const MOVER_KEY = 'tmf-mover-pct';
 export const MOVER_OPTIONS = [2, 3, 5] as const;

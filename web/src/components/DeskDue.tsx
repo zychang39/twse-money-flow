@@ -1,12 +1,12 @@
 /** 研究桌的提醒（2026-12-27，M3）：碰到推翻條件、或新的一季財報公布了該看一次。沒有事就不畫。判定在 lib/desk/draft。 */
 import { useDesk } from '../db/desk';
-import { type DeskLine, checkRules, deskLine, draft } from '../lib/desk/draft';
+import { type DeskLine, type RuleCheck, checkRules, deskLine, draft } from '../lib/desk/draft';
 import type { DeskItem } from '../lib/desk/state';
 import { useModels } from '../pages/company/data';
 import { Conclusion } from './kit';
 import { List, Row, Section, Tag } from './ui';
 
-export interface Due { item: DeskItem; name: string; line: DeskLine }
+export interface Due { item: DeskItem; name: string; line: DeskLine; checks: RuleCheck[]; period: string | null }
 
 /** 需要看一次的公司（研究中、觀察且確認過）；載入中為 null */
 export function useDeskDue(): Due[] | null {
@@ -19,8 +19,10 @@ export function useDeskDue(): Due[] | null {
   return items.flatMap((item) => {
     const c = models.get(item.code);
     if (!c) return [];
-    const line = deskLine(item, draft(c), checkRules(item.confirmed!.rules, c.stock), c.stock?.source.period ?? null);
-    return line.state === 'hit' || line.state === 'check' ? [{ item, name: c.name, line }] : [];
+    const checks = checkRules(item.confirmed!.rules, c.stock);
+    const period = c.stock?.source.period ?? null;
+    const line = deskLine(item, draft(c), checks, period);
+    return line.state === 'hit' || line.state === 'check' ? [{ item, name: c.name, line, checks, period }] : [];
   }).sort((a, b) => (a.line.state === b.line.state ? 0 : a.line.state === 'hit' ? -1 : 1));
 }
 

@@ -162,7 +162,7 @@ export function StockChart({ series, candle, period, onPeriod, periods, adjLabel
           </>
         )}
       </div>}
-      <div ref={wrapRef} class="sc-wrap chart-wrap" style={{ height: `${svgH / 16}rem` }} tabIndex={n ? 0 : -1} role="img"
+      <div ref={wrapRef} class="sc-wrap chart-wrap" data-hold="" style={{ height: `${svgH / 16}rem` }} tabIndex={n ? 0 : -1} role="img"
         aria-label={`${summary}。長按或用左右鍵查看每根的開高低收。`} data-points={n} data-from={series?.bars[0]?.t}
         {...handlers} onKeyDown={onKey} onBlur={() => setScrub(null)}>
         {series && geo && n ? (

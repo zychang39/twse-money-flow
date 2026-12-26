@@ -5,7 +5,7 @@ import { Card, List, NavRow, PageTitle, Row, Section, Seg } from '../components/
 import { Interp, Term } from '../components/kit';
 import { useUser } from '../data/useUser';
 import { TERMS } from '../lib/glossary';
-import { CHART_KEY, MOVER_KEY, MOVER_OPTIONS, RANGE_BASIS_KEY, moverTh, readPref, writePref } from '../lib/prefs';
+import { CHART_KEY, CHART_SWIPE_KEY, MOVER_KEY, MOVER_OPTIONS, RANGE_BASIS_KEY, chartSwipeOn, moverTh, readPref, writePref } from '../lib/prefs';
 import { useDb, useInvestStyle } from '../hooks';
 import { STYLE_DESC, STYLE_NAME, setStyle } from '../lib/style';
 import { getSetting, setSetting } from '../db/db';
@@ -37,6 +37,7 @@ export default function Settings() {
   const user = useUser();
   const read = new Set((user?.activity ?? []).filter((a) => a.type === 'term_read').map((a) => String(a.meta?.id ?? ''))).size;
   const [chart, setChart] = useState(() => readPref(CHART_KEY, ['candle', 'line'] as const, 'line'));
+  const [chartSwipe, setChartSwipe] = useState(chartSwipeOn);
   const [basis, setBasis] = useState(() => readPref(RANGE_BASIS_KEY, ['adj', 'raw'] as const, 'adj'));
   const [mover, setMover] = useState(() => readPref(MOVER_KEY, MOVER_OPTIONS.map(String), String(moverTh().price_pct)));
   useEffect(() => { if (stored) setWeights(stored.weights); }, [stored?.weights]);
@@ -57,6 +58,10 @@ export default function Settings() {
           <Seg options={[['line', '折線'], ['candle', 'K 線']] as const} value={chart} onChange={(v) => { writePref(CHART_KEY, v); setChart(v); }} label="預設圖表類型" testid="chart-default" />
           <p class="ui-foot ui-muted set-l">價格基準（<Term id="adjusted_price">還原價</Term>）</p>
           <Seg options={[['adj', '還原價'], ['raw', '原始價']] as const} value={basis} onChange={(v) => { writePref(RANGE_BASIS_KEY, v); setBasis(v); }} label="價格基準" testid="basis-default" />
+          <div class="switch-row st-notes">
+            <span class="ui-body">圖上滑動換股<span class="ui-foot ui-muted set-hint">關掉後，圖上只有按住查價與兩指區間</span></span>
+            <label class="switch"><input type="checkbox" role="switch" aria-label="圖上滑動換股" checked={chartSwipe} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; writePref(CHART_SWIPE_KEY, on ? 'on' : 'off'); setChartSwipe(on); }} data-testid="chart-swipe" /><span /></label>
+          </div>
           <div class="switch-row st-notes">
             <span class="ui-body">分頁列顯示文字</span>
             <label class="switch"><input type="checkbox" role="switch" aria-label="分頁列顯示文字" checked={stored.tabLabels} onChange={async (e) => { await setSetting('tabLabels', (e.target as HTMLInputElement).checked); applyAppearance(); }} /><span /></label>

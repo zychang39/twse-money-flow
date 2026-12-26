@@ -665,6 +665,18 @@ def output_modules(
             codes=[x for x in commons if is_common_stock(x)],
         )
 
+    def latest(out: Path) -> dict[str, Any]:
+        from pipeline.derive import fundamentals
+        from pipeline.derive import latest as latestmod
+
+        return latestmod.build(
+            revenue=ds.revenue,
+            quarterly=fundamentals.quarterly(c.fin) if not c.fin.empty else c.fin,
+            codes=[x for x in commons if is_common_stock(x)],
+            date=p.dates[-1],
+            out=out,
+        )
+
     def shortlist(out: Path) -> dict[str, Any]:
         from pipeline.derive import shortlist as shortmod
 
@@ -742,6 +754,7 @@ def output_modules(
         Module("disposition", "處置與注意", disposition, ("disposition.json",)),
         Module("index", "大盤走勢", quiet(lambda o: extras.index_file(ds, p, o)), ("index.json",)),
         Module("intraday", "大盤分鐘走勢", quiet(lambda o: extras.intraday_file(ds, p, o)), ("intraday.json",)),
+        Module("latest", "最新營收與季報", latest, ("company/latest.json",)),
         Module("calendar", "行事曆", lambda o: {"calendar_events": extras.calendar_file(ds, p, o)}, ("calendar.json",)),
     ]
     return batches, other

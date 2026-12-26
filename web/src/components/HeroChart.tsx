@@ -16,7 +16,7 @@
  *   觸控另可「按住約 0.45 秒不動、再拖曳」選出區間（單指）。
  * 價格基準（M5）：由頁面決定 win 是還原價或原始價，主角數字、走勢線、今日／期間漲跌、區間報酬全部用同一組數字；
  *   onBasis 存在時顯示「還原價／原始價」切換，主角數字旁標示目前的基準（basis）。
- * 手勢歸屬（M5）：圖表區域的觸控全部交給圖表（touch-action: pan-y＋pointer capture），外層換股只在頁首區域觸發。
+ * 手勢（M7）：判斷在 lib/chartGesture；holdToScrub 的頁面快速左右滑交給外層換股，按住才是查價。
  */
 import { textWidth } from '../lib/chartLabels';
 import { DATE_GUTTER, axisLabel, dateLabel, heroGeo, heroLabels, labelAnchor, multiDay, rangeCaption, rangeEndLabel, rangeLabelXs } from '../lib/heroGeometry';
@@ -366,7 +366,7 @@ export function HeroChart({
           )}
         </div>
       ) : null}
-      <div ref={wrapRef} class="chart-wrap bleed" style={{ height: `${svgH / 16}rem` }} data-points={win?.values.length ?? 0} data-from={win?.dates[0]}
+      <div ref={wrapRef} class="chart-wrap bleed" style={{ height: `${svgH / 16}rem` }} data-hold={holdToScrub ? '' : undefined} data-points={win?.values.length ?? 0} data-from={win?.dates[0]}
         tabIndex={win ? 0 : -1} role="img" aria-label={`${summary}。可用左右鍵查看每日數值。`}
         {...handlers} onKeyDown={onKey} onBlur={() => setScrub(null)}>
         {geo ? (

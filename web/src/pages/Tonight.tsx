@@ -9,6 +9,7 @@ import { List, Num, PageTitle, Row, Section, Seg, Signed, Tag } from '../compone
 import { Conclusion, DataState, Term } from '../components/kit';
 import { IconChevronDown } from '../components/Icons';
 import { ThesisReminders } from '../components/ThesisReminders';
+import { Today3Card } from '../components/Today3';
 import { useAsync, useHistories, useRestoredState, useSegParam } from '../hooks';
 import { useScoredSummary } from '../data/useSummary';
 import { useUser } from '../data/useUser';
@@ -113,9 +114,11 @@ export default function Tonight() {
 
   const overviewRows = (
     <>
-      <Row label="今日流程" testid="flow-brief-row" href="#/discipline"
-        value={flow ? <Num v={flow.steps.score} /> : undefined}
-        sub={flow ? (flow.steps.complete ? '今日已完成' : nextStep ? `下一步：${nextStep.n} ${nextStep.title}` : undefined) : undefined} />
+      {/* 最上面已經有「今天 3 件事」；遊戲化關閉時才列這一列 */}
+      {flow && !flow.gamification ? (
+        <Row label="今日流程" testid="flow-brief-row" href="#/discipline"
+          value={<Num v={flow.steps.score} />} sub={flow.steps.complete ? '今日已完成' : nextStep ? `下一步：${nextStep.n} ${nextStep.title}` : undefined} />
+      ) : null}
       <Row label="新觸發" testid="new-triggers" href="#/explore/screener?view=new"
         value={trig ? <Num v={trig.stocks} unit="檔" /> : '—'} sub={trig?.date ? `${md(trig.date)}・${trig.strategies} 個策略` : undefined} />
       <Row label="自選異動" testid="watch-changes-row" onClick={() => setSeg('mine')}
@@ -155,6 +158,8 @@ export default function Tonight() {
       <TopBar />
       <PageTitle title="盤後簡報" sub={<BriefStatus meta={meta.data ?? null} />} />
       <BriefWarn meta={meta.data ?? null} />
+      {/* 今天 3 件事：跟流程頁同一張卡，做完收成一列；遊戲化關閉時只在流程頁顯示 */}
+      {!user || user.gamification ? <Today3Card flow={flow} brief /> : null}
       <DataState phase={index.loading ? 'loading' : index.error ? 'error' : 'ok'} reason="加權指數資料暫時無法取得" onRetry={() => location.reload()}>
         <IndexHero index={index.data ?? null} intraday={intraday.data?.d ?? null} intradayFailed={!!intraday.data?.failed}
           period={period} onPeriod={setPeriod} seen={seen ?? null} isTradingToday={isTradingToday} />

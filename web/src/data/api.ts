@@ -165,6 +165,8 @@ export const loadResearchMetrics = () => getJson<import('../lib/research/types')
 /** 公司研究的警訊（全市場一份） */
 /** 公司研究的每月名單（候選；挑選在 lib/desk/list） */
 export const loadShortlist = () => getJson<import('../lib/desk/list').ShortFile>('company/shortlist.json').catch(() => null);
+/** 每檔最新的月營收與季報（今天 3 件事用） */
+export const loadLatest = () => getJson<import('../lib/today3').LatestFile>('company/latest.json').catch(() => null);
 export const loadCompanyFlags = () => getJson<import('../lib/company/flags').FlagsFile>('company/flags.json').catch(() => null);
 export const loadGarp = () => getJson<import('../lib/research/garp').GarpFile>('research/garp.json').catch(() => null);
 export const loadResearchStock = (code: string) => getJson<import('../lib/research/types').ResearchStock>(`research/${encodeURIComponent(code)}.json`).catch((e: unknown) => {

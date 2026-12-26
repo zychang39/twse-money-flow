@@ -135,7 +135,9 @@ test.describe('M5-2 手勢：手機', () => {
     await cdp.detach();
   }
 
-  test('單指快速滑過圖表不換股；長按再拖曳是十字線讀值；兩指是區間報酬；都不換股', async ({ page }) => {
+  // 2026-12-27（M7、第 7 題）：圖上快滑預設會換股（見 deck.spec.ts）；設定關掉「圖上滑動換股」時維持這裡原本的行為
+  test('設定關掉圖上滑動換股：單指快速滑過圖表不換股；長按再拖曳是十字線讀值；兩指是區間報酬；都不換股', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tmf-chart-swipe', 'off'));
     await openInList(page, '2317');
     const b = (await page.locator('.pager-pane:not([inert]) .chart-wrap').boundingBox())!;
     const y = b.y + b.height / 3;

@@ -36,6 +36,4 @@
 .co-desk-h { display: flex; align-items: center; justify-content: space-between; gap: var(--row-gap); }
 .co-desk-l { font-size: var(--fs-sub); line-height: 1.5; text-wrap: pretty; }
 .co-text { white-space: pre-line; color: var(--text-1); }
-.co-sib { display: flex; align-items: center; justify-content: center; gap: var(--s-2); }
-.co-sib a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); color: var(--brand); font-size: var(--fs-concl); text-decoration: none; }
 .co-page .ds-line + .ui-list { margin-top: var(--s-3); }

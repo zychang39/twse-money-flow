@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seed } from './helpers';
 
 // 新互動：主角數字拖曳／hover、鍵盤查看、期間切換、個股左右切換、底部面板、長按預覽、左滑動作、三環、減少動態效果。
 
@@ -120,6 +121,7 @@ test('流程：看完簡報的市場分段即完成第 1 步（總覽的今日�
   // 步驟依交易日計算：把時間固定在資料日 20:00（台北），第 1 步對應的就是這份資料
   const { date } = await (await request.get('data/summary.json')).json() as { date: string };
   await page.clock.setFixedTime(new Date(`${date}T20:00:00+08:00`));
+  await seed(page, { settings: [{ key: 'gamification', value: false }] }); // 2026-12-27（M8）：開著遊戲化時這一列換成最上面的「今天 3 件事」
   await page.goto('#/');
   const row = page.getByTestId('flow-brief-row');
   await expect(row).toContainText(/0\/\d/);
@@ -131,6 +133,7 @@ test('流程：看完簡報的市場分段即完成第 1 步（總覽的今日�
   await expect(row).not.toContainText('看大盤', { timeout: 5000 });
   await row.click();
   await expect(page).toHaveURL(/#\/discipline$/);
+  await page.getByTestId('flow-more').click();
   await expect(page.getByTestId('step-market')).toContainText('已完成');
 });
 

@@ -432,7 +432,7 @@ test.describe('研究流程・第一階段：排名與診斷', () => {
     await expect(page.getByTestId('pool-row')).toContainText(/優勢池第 \d+ 名・Q/);
     await expect(page.getByTestId('pool-row')).toHaveAttribute('href', '#/explore/attribution?seg=rank');
     // 今日流程：研究節奏（每月、每季、診斷卡、年度）；只描述該看什麼
-    await page.goto('#/discipline');
+    await page.goto('#/discipline?more=1');
     const flow = page.getByTestId('flow-research');
     await expect(flow.getByTestId('research-month')).toContainText('順風檢查');
     await expect(flow.getByTestId('research-qmv')).toContainText('QMV');
