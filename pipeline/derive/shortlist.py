@@ -87,7 +87,11 @@ def build(
     """寫出 company/shortlist.json。tailwind、tags：attribution.build 帶回的風向與每檔的風格、類股；keep：research／vincent 的指標。"""
     c = cfg()
     if not tailwind or not tags:
-        return {"error": "沒有風向或風格資料，名單沿用上個月"}
+        # 風向算不出來（那一塊自己會回報失敗），或歷史太短還沒有風向：沿用上一份；連上一份都沒有就先不產生
+        old = _previous(previous)
+        if old and out is not None:
+            write_json(out / FILE, old)
+        return {"skipped": "沒有風向或風格資料", "reused": bool(old)}
     month = str(tailwind.get("snapshot_date") or tailwind["date"])[:7]
     rid = rules_id(c)
     old = _previous(previous)

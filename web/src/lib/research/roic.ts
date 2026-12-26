@@ -10,31 +10,10 @@
  * 只呈現計算與證據；缺資料時回傳 null（畫面寫「資料不足」），絕不補估計值。
  */
 import { type N, ok } from './score';
+import type { FinYear, Peer } from '../../data/schema.gen';
 
-/** 一個會計年度的科目（pipeline research/{code}.json 的 years；金額單位相同即可，預設百萬元） */
-export interface FinYear {
-  y: number;
-  rev: N; gp: N; oi: N; pretax: N; tax: N;
-  /** 折舊＋攤銷 */
-  da: N;
-  rd: N; sell: N;
-  cash: N; fin_cur: N;
-  /** 有息負債：短期借款＋應付短期票券＋一年內到期長期負債＋應付公司債＋長期借款（不含租賃負債） */
-  debt: N;
-  /** 租賃負債（流動＋非流動） */
-  lease: N;
-  /** 商譽（含併購取得的無形資產；報表主表沒有單獨列商譽時為 null） */
-  goodwill: N;
-  intang: N;
-  /** 不動產、廠房及設備：淨額、毛額、累計折舊、未完工程及待驗設備（後三項在附註，抓不到為 null） */
-  ppe: N; ppe_gross: N; acc_dep: N; cip: N;
-  /** 股東權益（含非控制權益） */
-  equity: N;
-  ocf: N; capex: N;
-  /** Vincent 選股另外用（解析版本 2 以後的財報才有部分欄位）：歸屬母公司淨利與權益、每股盈餘、應收、存貨、關係人其他應收款、
-   *  普通股股本、發放現金股利、買回庫藏股、現金增資、併購支出 */
-  ni?: N; eqp?: N; eps?: N; rec?: N; inv?: N; rel_recv?: N; capital?: N; div_paid?: N; buyback?: N; issue?: N; acq?: N;
-}
+// 檔案格式由 schema/data.json 產生（data/schema.gen.ts）
+export type { FinYear, Peer } from '../../data/schema.gen';
 
 export interface RoicRule {
   /** 營運所需現金＝營收的這個比例（其餘算超額現金） */
@@ -301,9 +280,6 @@ export function badYear(series: RoicPoint[], years: FinYear[], span: number): Ba
   }
   return { n: pts.length, mean: avg(pts.map((p) => p.roic as number)), min: min ? { y: min.y, roic: min.roic as number } : null, hasTrough: trough };
 }
-
-/** 同業的一列（pipeline 以同一口徑算好）：roic＝年度 → 標準化 ROIC；ic3g＝三年投入資本成長率；age＝累計折舊 ÷ 毛額 */
-export interface Peer { code: string; name: string; roic: Record<string, number | null>; ic3g: number | null; age: number | null; /** 最新會計年度的 NOPAT 率與資本週轉率（ROIC 樹用；舊資料沒有） */ margin?: number | null; turnover?: number | null }
 
 /** 在一組數字裡的名次（由高到低，第一名＝1）；同值取平均名次 */
 export function rankIn(value: number, all: number[]): number {

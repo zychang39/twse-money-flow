@@ -133,7 +133,20 @@ def _run_stage(ctx: Any, args: argparse.Namespace) -> Outcome:
 
 
 def _run_catchup(ctx: Any, args: argparse.Namespace) -> Outcome:
-    extra = run_catchup_task(ctx, args)
+    from pipeline import jobs
+
+    if jobs.enabled():
+        extra = jobs.run(
+            ctx,
+            args,
+            daily=run_catchup_task,
+            resume=cmd_resume,
+            quiet=in_quiet_window,
+            after=chain_fin_detail,
+            stalled=holders_stalled,
+        )
+    else:
+        extra = run_catchup_task(ctx, args)
     deploy = bool(extra.get("progressed"))
     # 2026-10-20：這一次只補到融資 → 快速部署（只重算融資增減，約數分鐘上線）
     return Outcome(extra, deploy=deploy, quick=deploy and bool(extra.get("quick")))
@@ -238,8 +251,16 @@ TASKS: dict[str, Callable[[Any, argparse.Namespace], Outcome]] = {
 
 
 def resolve_task(args: argparse.Namespace) -> str:
-    """手動指定的任務優先；排程觸發的依 SCHEDULE_TASKS。"""
-    return str(args.task or SCHEDULE_TASKS.get((args.schedule or "").strip(), "daily"))
+    """手動指定的任務優先；排程觸發的依 SCHEDULE_TASKS。
+
+    單一工作清單開著時（config/schedule.yml runner: jobs），週期、接續回補的排程也跑同一份清單：叫醒的時間不同，做的事一樣。
+    """
+    from pipeline import jobs
+
+    if args.task:
+        return str(args.task)
+    task = SCHEDULE_TASKS.get((args.schedule or "").strip(), "daily")
+    return "catchup" if task in jobs.LISTED and jobs.enabled() else task
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -570,6 +591,14 @@ def cmd_archive(args: argparse.Namespace) -> int:
     return 1 if report["failed"] else 0
 
 
+def cmd_check_schema(args: argparse.Namespace) -> int:
+    from pipeline import schema
+
+    found = schema.check(Path(args.out))
+    print("\n".join(found) or "輸出格式與 schema/data.json 相符")
+    return 1 if found else 0
+
+
 def cmd_build_margin(args: argparse.Namespace) -> int:
     """快速部署（2026-10-20）：融資約 20:45 公布後只重算 margin/*.json，並更新 meta.json 的 generated_at、margin_date
     （前端依 generated_at 判斷有新部署、清掉快取重讀；api.checkDataUpdate）。其餘衍生資料沿用上一次完整部署的輸出。"""
@@ -840,6 +869,10 @@ def build_parser() -> argparse.ArgumentParser:
     gd.add_argument("--out", default="web/public/data")
     gd.add_argument("--previous", default="", help="前一版的目錄（deploy.yml 從線上下載）；沒有時只做欄位檢查")
     gd.set_defaults(func=cmd_guard)
+
+    sch = sub.add_parser("check-schema", help="輸出格式檢查：最常用的 16 種檔對照 schema/data.json（不符就失敗；CI 用）")
+    sch.add_argument("--out", default="web/public/data")
+    sch.set_defaults(func=cmd_check_schema)
 
     evd = sub.add_parser("evidence", help="指標效度評估（事件研究、分組檢定、walk-forward、判定）")
     evd.add_argument("--data-dir", default="data")

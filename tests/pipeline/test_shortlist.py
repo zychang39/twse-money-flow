@@ -108,8 +108,14 @@ def test_rule_change_rebuilds(tmp_path, monkeypatch):
     assert not run(rows, b, previous=a)["reused"]
 
 
-def test_no_wind_reports_the_reason():
-    assert "名單沿用" in S.build(tailwind=None, tags=[], keep={}, out=None)["error"]
+def test_no_wind_keeps_last_list(tmp_path):
+    """風向算不出來：沿用上一份；第一次（連上一份都沒有）就先不產生，不算失敗。"""
+    a, b = tmp_path / "a", tmp_path / "b"
+    run({"1": ("甲", [], {}), "2": ("甲", [], {"rel12": 0.3})}, a)
+    got = S.build(tailwind=None, tags=[], keep={}, out=b, previous=a)
+    assert got == {"skipped": "沒有風向或風格資料", "reused": True} and load(b) == load(a)
+    assert S.build(tailwind=None, tags=[], keep={}, out=tmp_path / "c")["reused"] is False
+    assert not (tmp_path / "c").exists()
 
 
 def test_scores_average_the_ranked_metrics():

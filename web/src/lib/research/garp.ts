@@ -9,6 +9,10 @@ import { cagr, incremental, investedCapital, nopatOf } from './roic';
 import { type N, ok } from './score';
 import { p0, p1 } from './text';
 import type { ResearchStock } from './types';
+import type { GarpFile } from '../../data/schema.gen';
+
+// 檔案格式由 schema/data.json 產生（data/schema.gen.ts）
+export type { GarpFile } from '../../data/schema.gen';
 
 export interface Assume { k: number; years: number; g2: number; r2: number; altR1: number }
 interface GarpCfg {
@@ -257,10 +261,6 @@ export function garpMine(x: GarpInputs, g: GrowthMine): GarpResult | null {
   const a = { ...DEFAULT_ASSUME, ...rest };
   return assumeIssue({ ...a, r1: r1 ?? x.r1 }) ? null : garp({ ...x, r1: r1 ?? x.r1 }, a);
 }
-
-// ---------------------------------------------------------------- 全市場一份（research/garp.json）
-
-export interface GarpFile { date: string; columns: string[]; rows: unknown[][]; reasons: string[]; assume: Record<string, number>; coverage: { implied: number; total: number } }
 export interface GarpRow {
   code: string; fin: boolean; asset: number | null; moat: number | null; growth: number | null; lo: number | null; hi: number | null; over: boolean | null;
   total: number | null; organic: number | null; organicKind: GarpInputs['organicKind']; sustain: number | null; noCapital: boolean | null;

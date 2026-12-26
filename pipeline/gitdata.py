@@ -55,6 +55,12 @@ def refresh(data_dir: Path) -> str:
     return "refreshed"
 
 
+def _job_rank(st: dict[str, Any]) -> tuple[str, int, int]:
+    """工作清單的一個工作：（做完或正在做的期別, 做完了沒, 做了幾個來源）。"""
+    done, trying = str(st.get("period") or ""), str(st.get("trying") or "")
+    return max(done, trying), int(done >= trying), len(st.get("ok") or [])
+
+
 def merge_manifests(ours: dict[str, Any], theirs: dict[str, Any]) -> dict[str, Any]:
     """E-05：每日任務與回補同時寫入 data 分支時，合併兩邊的 manifest（不是整份覆蓋）。
 
@@ -118,6 +124,18 @@ def merge_manifests(ours: dict[str, Any], theirs: dict[str, Any]) -> dict[str, A
         if lanes:
             best["lane_state"] = dict(sorted(lanes.items()))
         out["holders_backfill"] = best
+    # M6：工作清單做到哪一期。每個工作取期別較新的；同一期取做過比較多的。沒有這一段的話，
+    # 同時在跑的回補會用自己手上較舊的 manifest 把「這一期做過了」蓋掉，下一次又重抓
+    work: dict[str, Any] = {}
+    for side in (theirs.get("jobs") or {}, ours.get("jobs") or {}):
+        for key, st in side.items():
+            prev = work.get(key)
+            if key == "resume" and prev:
+                work[key] = {**prev, "sent": {**(prev.get("sent") or {}), **(st.get("sent") or {})}}
+            elif prev is None or _job_rank(st) >= _job_rank(prev):
+                work[key] = st
+    if work:
+        out["jobs"] = work
     # v3：待續槽（backfill_pending、holders_backfill_pending）兩邊都有時取 deferred_at 較新者。
     # 兩個回補同時延後、先後推送時，後推的一方手上是舊的另一個槽，不能用整份 manifest 的新舊蓋掉（2026-09-30 實際發生）
     for key in {k for k in (*ours, *theirs) if k.endswith("_pending")}:

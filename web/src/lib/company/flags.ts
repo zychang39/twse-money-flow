@@ -4,16 +4,15 @@
  */
 import cfg from '../../../../config/company.yml';
 import { fmtNum } from '../format';
+import type { FlagsFile } from '../../data/schema.gen';
+
+// 檔案格式由 schema/data.json 產生（data/schema.gen.ts）
+export type { FlagsFile } from '../../data/schema.gen';
 
 type SigKind = 'pct' | 'x' | 'pp' | 'yi' | 'yi_m' | 'flag';
 export interface SignalDef { id: string; name: string; op: '<' | '<=' | '>' | '>=' | 'abs>=' | 'is'; value: number; kind: SigKind; weight: number }
 export interface CaseDef { id: string; name: string; ask: string; signals: SignalDef[] }
 export const COMPANY = cfg as unknown as { warn: CaseDef[]; lean: CaseDef[]; unknown: string[] };
-
-export interface FlagsFile {
-  date: string; columns: string[]; signals: string[]; rows: unknown[][]; reasons: string[]; asof: string[];
-  count: { warn: Record<string, number>; lean: Record<string, number> }; total: number;
-}
 export interface Signal { def: SignalDef; value: number | null; hit: boolean; why: string | null; asof: string | null }
 export interface Case { def: CaseDef; /** true 亮、false 沒亮、null 資料不足 */ on: boolean | null; signals: Signal[] }
 export interface CompanyFlags { code: string; warn: Case[]; lean: Case[] }

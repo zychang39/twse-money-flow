@@ -3,15 +3,10 @@
  * 順風優先；同一陣風裡熟悉的類股先取，再照 QMV；不夠 10 家用中性的補；同一類股最多 3 家；不碰的類股不列。
  */
 import type { DeskState, ListPick } from './state';
+import type { Cand, ShortFile } from '../../data/schema.gen';
 
-export interface Cand {
-  code: string; sector: string | null; styles: string[]; tails: string[]; q: number | null; m: number | null; v: number | null; total: number | null; vLegs: number;
-  roic3: number | null; rel12: number | null; fcfYield: number | null; cash: number | null; fails?: string[];
-}
-export interface ShortFile {
-  month: string; date: string; size: number; per_sector: number; eligible: number; states: Record<string, string>;
-  tail: Cand[]; neutral: Cand[]; aside: Cand[]; fin: { code: string; sector: string | null; roe3: number | null; pb: number | null }[];
-}
+// 檔案格式由 schema/data.json 產生（data/schema.gen.ts）
+export type { Cand, ShortFile } from '../../data/schema.gen';
 export type Tier = 'tail' | 'neutral';
 export interface Picked extends Cand { tier: Tier; know: boolean }
 

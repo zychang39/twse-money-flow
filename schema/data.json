@@ -1,0 +1,5097 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "pipeline 輸出的 JSON 格式（單一來源）",
+ "$comment": "改這個檔，不要改 web/src/data/schema.gen.ts：cd web && npm run gen:types。pipeline 的輸出由 pipeline/schema.py 照這份檢查。",
+ "files": {
+  "meta.json": "Meta",
+  "summary.json": "Summary",
+  "market.json": "MarketData",
+  "index.json": "IndexData",
+  "sectors.json": "SectorsIndex",
+  "stocks/*.json": "StockHistory",
+  "attribution/tailwind.json": "Tailwind",
+  "margin/index.json": "MarginIndex",
+  "research/metrics.json": "ResearchMetrics",
+  "research/garp.json": "GarpFile",
+  "vincent/screen.json": "VScreenFile",
+  "company/flags.json": "FlagsFile",
+  "company/shortlist.json": "ShortFile",
+  "company/latest.json": "LatestFile",
+  "research/[0-9]*.json": "ResearchStock",
+  "vincent/[0-9]*.json": "VStock"
+ },
+ "$defs": {
+  "Meta": {
+   "description": "meta.json：產生時間、資料日、各來源狀態、交易日曆",
+   "type": "object",
+   "properties": {
+    "generated_at": {
+     "type": "string"
+    },
+    "stages": {
+     "description": "M3.4 分段更新：目標交易日與各段狀態（done／late）、完成時間",
+     "anyOf": [
+      {
+       "allOf": [
+        {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "date"
+         ]
+        },
+        {
+         "type": "object",
+         "properties": {
+          "close": {
+           "type": "object",
+           "properties": {
+            "status": {
+             "type": "string"
+            },
+            "at": {
+             "type": "string"
+            },
+            "waited": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "status",
+            "at",
+            "waited"
+           ]
+          },
+          "insti": {
+           "type": "object",
+           "properties": {
+            "status": {
+             "type": "string"
+            },
+            "at": {
+             "type": "string"
+            },
+            "waited": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "status",
+            "at",
+            "waited"
+           ]
+          },
+          "credit": {
+           "type": "object",
+           "properties": {
+            "status": {
+             "type": "string"
+            },
+            "at": {
+             "type": "string"
+            },
+            "waited": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "status",
+            "at",
+            "waited"
+           ]
+          }
+         },
+         "required": [],
+         "additionalProperties": true
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "schedule": {
+     "type": "object",
+     "properties": {
+      "close": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "time": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "time"
+       ]
+      },
+      "insti": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "time": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "time"
+       ]
+      },
+      "credit": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "time": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "time"
+       ]
+      }
+     },
+     "required": [
+      "close",
+      "insti",
+      "credit"
+     ],
+     "additionalProperties": true
+    },
+    "weekly": {
+     "description": "週資料（集保大戶）：資料基準日（每週最後營業日）、公布日（次一日）、涉及的欄位",
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "data_date": {
+       "type": "string"
+      },
+      "published": {
+       "type": "string"
+      },
+      "fields": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "data_date",
+      "published",
+      "fields"
+     ]
+    },
+    "market_date": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "demo": {
+     "type": "boolean"
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "no_data"
+     ]
+    },
+    "sources_failed": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "sources_affected": {
+     "description": "影響最新資料的異常來源（回補歷史失敗不算）",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "stocks": {
+     "type": "number"
+    },
+    "long_history": {
+     "description": "v3：長歷史股價檔（stocks/{code}.hist.json）的檔數與最早日期；沒有時前端不嘗試載入",
+     "type": "object",
+     "properties": {
+      "files": {
+       "type": "number"
+      },
+      "first_date": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "files"
+     ]
+    },
+    "esb": {
+     "description": "興櫃股票（esb.json 與個股檔；2026-11-14）：檔數、資料日、有資料的交易日數",
+     "type": "object",
+     "properties": {
+      "stocks": {
+       "type": "number"
+      },
+      "date": {
+       "type": "string"
+      },
+      "days": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "stocks"
+     ]
+    },
+    "ai_summary": {
+     "description": "有 ANTHROPIC_API_KEY 時產生 ai_summary.json",
+     "type": "boolean"
+    },
+    "adjust_events": {
+     "description": "還原價事件總數（官方＋推估）",
+     "type": "number"
+    },
+    "adjust_inferred": {
+     "description": "以價格跳空推估的還原事件（沒有任何官方事件可以解釋的跳空）",
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/InferredEvent"
+     }
+    },
+    "calendar": {
+     "description": "E-02：pipeline 的交易日曆（證交所休市日曆＋臨時休市日）；前端依此判斷休市、落後交易日",
+     "type": "object",
+     "properties": {
+      "closed": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "years": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      }
+     },
+     "required": [
+      "closed"
+     ]
+    },
+    "asof": {
+     "description": "2026-10-02 健檢：各資料集最新資料日（鍵名見 lib/asof.ts）",
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "x-partial": true
+    },
+    "modules": {
+     "description": "M5：這次算不出來、沿用前一版的部分（正常時沒有這個欄位）。asof＝內容是哪一天的；missing＝連前一版都沒有",
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/StaleModule"
+     }
+    }
+   },
+   "required": [
+    "generated_at",
+    "market_date",
+    "demo",
+    "status",
+    "sources_failed"
+   ]
+  },
+  "StaleModule": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "stale",
+      "missing"
+     ]
+    },
+    "asof": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "error": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "label",
+    "status",
+    "asof",
+    "error"
+   ]
+  },
+  "InferredEvent": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "factor": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "date",
+    "code",
+    "name",
+    "factor"
+   ]
+  },
+  "Factor": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "raw": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "score": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "detail": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "raw",
+    "score"
+   ]
+  },
+  "ScoreDetail": {
+   "type": "object",
+   "properties": {
+    "composite": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "categories": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "score": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "factors": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/Factor"
+        }
+       }
+      },
+      "required": [
+       "score",
+       "factors"
+      ]
+     }
+    }
+   },
+   "required": [
+    "composite",
+    "categories"
+   ]
+  },
+  "Flag": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "level": {
+     "enum": [
+      "warn",
+      "danger"
+     ]
+    },
+    "detail": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "label",
+    "level"
+   ]
+  },
+  "StockRow": {
+   "description": "summary.json 的一列（轉為物件後）。欄位名稱同 pipeline 的 SUMMARY_COLUMNS。",
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "market": {
+     "description": "esb＝興櫃（2026-11-14；另外輸出的 esb.json，只有均價、最高、最低、成交量；不在 loadSummary 的 rows 裡）",
+     "enum": [
+      "twse",
+      "tpex",
+      "esb"
+     ]
+    },
+    "industry": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "close": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "change": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "change_pct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "volume_lots": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "value_million": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "foreign_net_lots": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "trust_net_lots": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "dealer_net_lots": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "foreign_streak": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "trust_streak": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "foreign_net_5d": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "trust_net_5d": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "margin_balance": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "margin_change": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "short_balance": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pe": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pb": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "dividend_yield": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "flags": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Flag"
+     }
+    },
+    "last_trade_date": {
+     "description": "U-02：最新交易日沒有成交時為最後成交日；有成交為 null",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "trade_status": {
+     "description": "U-02：no_trade＝有掛牌但今日無成交；halted＝今日不在行情表（暫停交易、停牌）；正常為 null",
+     "enum": [
+      "no_trade",
+      "halted",
+      null
+     ]
+    },
+    "composite": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "chip": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "momentum": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "fundamental": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "valuation": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "vol_ratio": {
+     "description": "stock 2026-10-03：量比（當日成交量 ÷ 前 20 個交易日平均量，分母不含當日）與 20 日均量（張）",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "vol20_lots": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "market",
+    "industry",
+    "close",
+    "change",
+    "change_pct",
+    "volume_lots",
+    "value_million",
+    "foreign_net_lots",
+    "trust_net_lots",
+    "dealer_net_lots",
+    "foreign_streak",
+    "trust_streak",
+    "foreign_net_5d",
+    "trust_net_5d",
+    "margin_balance",
+    "margin_change",
+    "short_balance",
+    "pe",
+    "pb",
+    "dividend_yield",
+    "flags"
+   ],
+   "additionalProperties": {}
+  },
+  "Summary": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {}
+     }
+    }
+   },
+   "required": [
+    "date",
+    "columns",
+    "rows"
+   ]
+  },
+  "StockAttnPeriod": {
+   "description": "注意／處置（2026-10；只呈現交易所公告的事實與次數）",
+   "type": "object",
+   "properties": {
+    "start": {
+     "type": "string"
+    },
+    "end": {
+     "type": "string"
+    },
+    "interval": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "start",
+    "end",
+    "interval"
+   ]
+  },
+  "StockAttn": {
+   "type": "object",
+   "properties": {
+    "count10": {
+     "type": "number"
+    },
+    "count30": {
+     "type": "number"
+    },
+    "days": {
+     "description": "近 30 個營業日每次注意（新→舊）",
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "date": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "date",
+       "reason"
+      ]
+     }
+    },
+    "disposition": {
+     "description": "近一年處置（新→舊）；interval 例「5 分鐘」",
+     "type": "array",
+     "items": {
+      "allOf": [
+       {
+        "$ref": "#/$defs/StockAttnPeriod"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "measure": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "reason"
+        ]
+       }
+      ]
+     }
+    },
+    "active": {
+     "description": "處置期間涵蓋最新資料日",
+     "anyOf": [
+      {
+       "$ref": "#/$defs/StockAttnPeriod"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "upcoming": {
+     "description": "已公告、尚未開始",
+     "anyOf": [
+      {
+       "$ref": "#/$defs/StockAttnPeriod"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "count10",
+    "count30",
+    "days",
+    "disposition",
+    "active"
+   ]
+  },
+  "StockHistory": {
+   "type": "object",
+   "properties": {
+    "attn": {
+     "$ref": "#/$defs/StockAttn"
+    },
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "market": {
+     "type": "string"
+    },
+    "industry": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "shares": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "d": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "o": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "h": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "l": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "c": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "v": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "val": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "af": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "fn": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "tn": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "dn": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "mb": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "sb": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "pe": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "pb": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "dy": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "metrics": {
+     "type": "object",
+     "additionalProperties": {}
+    },
+    "scores": {
+     "$ref": "#/$defs/ScoreDetail"
+    },
+    "sectors": {
+     "description": "M1.2：官方產業 › 細產業 › 題材",
+     "anyOf": [
+      {
+       "$ref": "#/$defs/StockSectors"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "similar": {
+     "description": "M1.2：走勢相近（近 60 日日報酬相關係數最高的 10 檔）[代號, 名稱, 相關係數]",
+     "type": "array",
+     "items": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+     }
+    },
+    "trend": {
+     "description": "M1.3：均線斜率、間距、排列、ATR、52 週、對 0050／細產業",
+     "anyOf": [
+      {
+       "$ref": "#/$defs/StockTrend"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "market",
+    "industry",
+    "shares",
+    "d",
+    "o",
+    "h",
+    "l",
+    "c",
+    "v",
+    "val",
+    "af",
+    "fn",
+    "tn",
+    "dn",
+    "mb",
+    "sb",
+    "pe",
+    "pb",
+    "dy",
+    "metrics"
+   ],
+   "additionalProperties": {}
+  },
+  "LightStateT": {
+   "description": "---------- market.json ----------",
+   "enum": [
+    "green",
+    "yellow",
+    "red",
+    "gray"
+   ]
+  },
+  "MarketLight": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "state": {
+     "$ref": "#/$defs/LightStateT"
+    },
+    "value": {
+     "type": "string"
+    },
+    "basis": {
+     "type": "string"
+    },
+    "pct250": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "short": {
+     "type": "string"
+    },
+    "detail": {
+     "type": "string"
+    },
+    "date": {
+     "description": "2026-10-06（檢查表說明頁）：最新資料日（日資料 YYYY-MM-DD；M1B／M2 為 YYYY-MM）；舊版資料沒有",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "series": {
+     "description": "2026-10-06：近期序列（日資料近 20 個交易日、月資料近 12 個月）。v＝判定用的數值；x、y＝原始數值（匯率、殖利率、指數；M1B、M2 年增率）",
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/LightPoint"
+     }
+    }
+   },
+   "required": [
+    "id",
+    "label",
+    "state",
+    "value",
+    "basis"
+   ]
+  },
+  "LightPoint": {
+   "type": "object",
+   "properties": {
+    "d": {
+     "type": "string"
+    },
+    "v": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "x": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "y": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "d",
+    "v"
+   ]
+  },
+  "Sector": {
+   "type": "object",
+   "properties": {
+    "industry": {
+     "type": "string"
+    },
+    "count": {
+     "type": "number"
+    },
+    "up": {
+     "type": "number"
+    },
+    "down": {
+     "type": "number"
+    },
+    "foreign_1": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "trust_1": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "industry",
+    "count",
+    "up",
+    "down",
+    "foreign_1",
+    "trust_1"
+   ],
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "EtfKind": {
+   "description": "主動式 ETF 持股日變動分類（M2 2026-10-03）：new 新增（前次沒有）、add 加碼、reduce 減碼、exit 剔除（本次 0 股）",
+   "enum": [
+    "new",
+    "add",
+    "reduce",
+    "exit"
+   ]
+  },
+  "EtfMove": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "etfs": {
+     "type": "number"
+    },
+    "net_shares": {
+     "type": "number"
+    },
+    "net_value": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "detail": {
+     "type": "string"
+    },
+    "cross": {
+     "type": "boolean"
+    },
+    "kind": {
+     "$ref": "#/$defs/EtfKind"
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "etfs",
+    "net_shares",
+    "net_value",
+    "detail"
+   ]
+  },
+  "EtfSortMetric": {
+   "description": "§7（etf 2026-10-03）：主動式 ETF 跨檔排行的新契約",
+   "enum": [
+    "value",
+    "pct_avg20",
+    "pct_mcap"
+   ]
+  },
+  "EtfCoverage": {
+   "type": "object",
+   "properties": {
+    "covered": {
+     "type": "number"
+    },
+    "total": {
+     "type": "number"
+    },
+    "holdings_date": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "issuers": {
+     "type": "number"
+    },
+    "issuer_names": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "etf_codes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "implemented_issuers": {
+     "type": "number"
+    },
+    "implemented_etfs": {
+     "type": "number"
+    },
+    "lagging": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "date"
+      ]
+     }
+    },
+    "units_missing": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "skipped_issuers": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "covered",
+    "total",
+    "holdings_date",
+    "issuers"
+   ]
+  },
+  "EtfItemEtf": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "d_shares": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "d_shares_raw": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "d_weight": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "kind": {
+     "$ref": "#/$defs/EtfKind"
+    },
+    "date": {
+     "type": "string"
+    },
+    "value_yi": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "d_shares",
+    "d_weight"
+   ]
+  },
+  "EtfItem": {
+   "description": "value_yi／pct_avg20／pct_mcap 帶正負號（減碼為負）；已過濾 |value_yi| < 0.3",
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "dir": {
+     "enum": [
+      "add",
+      "reduce"
+     ]
+    },
+    "kind": {
+     "$ref": "#/$defs/EtfKind"
+    },
+    "value_yi": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pct_avg20": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pct_mcap": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "etfs_same_dir": {
+     "type": "number"
+    },
+    "etfs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/EtfItemEtf"
+     }
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "dir",
+    "kind",
+    "value_yi",
+    "pct_avg20",
+    "pct_mcap",
+    "etfs_same_dir",
+    "etfs"
+   ]
+  },
+  "EtfValidationRow": {
+   "type": "object",
+   "properties": {
+    "metric": {
+     "$ref": "#/$defs/EtfSortMetric"
+    },
+    "h": {
+     "type": "number"
+    },
+    "vs": {
+     "enum": [
+      "0050",
+      "ew"
+     ]
+    },
+    "excess": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "t": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "n": {
+     "type": "number"
+    },
+    "days": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "metric",
+    "h",
+    "vs",
+    "excess",
+    "t",
+    "n"
+   ]
+  },
+  "EtfValidation": {
+   "type": "object",
+   "properties": {
+    "verified": {
+     "type": "boolean"
+    },
+    "metric": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/EtfSortMetric"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "n": {
+     "type": "number"
+    },
+    "period": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     ],
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/EtfValidationRow"
+     }
+    },
+    "reason": {
+     "type": "string"
+    },
+    "rule": {
+     "type": "string"
+    },
+    "holdings_days": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "verified",
+    "metric",
+    "n",
+    "period",
+    "rows"
+   ]
+  },
+  "TurnoverCell": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ma20_ratio": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "ma20_ratio"
+   ]
+  },
+  "TurnoverDay": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "total": {
+     "$ref": "#/$defs/TurnoverCell"
+    },
+    "twse": {
+     "$ref": "#/$defs/TurnoverCell"
+    },
+    "tpex": {
+     "$ref": "#/$defs/TurnoverCell"
+    }
+   },
+   "required": [
+    "date",
+    "total",
+    "twse",
+    "tpex"
+   ]
+  },
+  "MarketData": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "taiex": {
+     "type": "object",
+     "properties": {
+      "close": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "change": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ma240": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "close",
+      "change",
+      "ma240"
+     ]
+    },
+    "breadth": {
+     "description": "市場寬度（M2，2026-10-03）：漲跌家數（官方漲跌）；站上 20／60／240 日線比例（普通股、還原價，分母 n_maN）；創 60 日新高／新低家數",
+     "type": "object",
+     "properties": {
+      "up": {
+       "type": "number"
+      },
+      "down": {
+       "type": "number"
+      },
+      "flat": {
+       "type": "number"
+      },
+      "n": {
+       "type": "number"
+      },
+      "high52": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "low52": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "net52": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "n52": {
+       "type": "number"
+      },
+      "above_ma20_pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "above_ma60_pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "above_ma240_pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "n_ma20": {
+       "type": "number"
+      },
+      "n_ma60": {
+       "type": "number"
+      },
+      "n_ma240": {
+       "type": "number"
+      },
+      "high60": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "low60": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "up",
+      "down",
+      "flat"
+     ]
+    },
+    "breadth_hist": {
+     "description": "M2：最近 120 個交易日的站上 60 日線比例（%）與 52 週新高 − 新低家數",
+     "type": "object",
+     "properties": {
+      "dates": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "above_ma60": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "net52": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     },
+     "required": [
+      "dates",
+      "above_ma60",
+      "net52"
+     ]
+    },
+    "flows": {
+     "description": "三大法人買賣超金額（上市＋上櫃）；est＝當日取不到官方金額、以張數×收盤估算",
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "date": {
+        "type": "string"
+       },
+       "foreign": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "trust": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "dealer": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "est": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "date",
+       "foreign",
+       "trust",
+       "dealer"
+      ]
+     }
+    },
+    "flows_source": {
+     "type": "string"
+    },
+    "turnover": {
+     "description": "M2（2026-10-03）：上市＋上櫃每日成交金額（億元）與 ÷ 前 20 日平均倍數（分母不含當日；不足 20 日為 null）",
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/TurnoverDay"
+     }
+    },
+    "sectors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Sector"
+     }
+    },
+    "env": {
+     "description": "futures_series（M2 2026-10-03）：外資台指期淨未平倉（大台約當口數），近 60 個交易日",
+     "type": "object",
+     "properties": {
+      "summary": {
+       "type": "string"
+      },
+      "lights": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/MarketLight"
+       }
+      },
+      "futures_series": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "date": {
+          "type": "string"
+         },
+         "net": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "date",
+         "net"
+        ]
+       }
+      },
+      "validation": {
+       "anyOf": [
+        {
+         "x-ts": "import('../lib/envState').EnvValidation"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "summary",
+      "lights"
+     ]
+    },
+    "temperature": {
+     "description": "retail：小台（mtx）與微台（tmf）散戶多空比 %；pc_series（M2 2026-10-03）：臺指選擇權 P/C 比 %（pc＝未平倉量比、vol＝成交量比），只呈現不判定",
+     "type": "object",
+     "properties": {
+      "lights": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/MarketLight"
+       }
+      },
+      "retail": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "date": {
+          "type": "string"
+         },
+         "mtx": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "tmf": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "date",
+         "mtx",
+         "tmf"
+        ]
+       }
+      },
+      "pc_series": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "date": {
+          "type": "string"
+         },
+         "pc": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "vol": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "date",
+         "pc",
+         "vol"
+        ]
+       }
+      }
+     },
+     "required": [
+      "lights"
+     ]
+    },
+    "etf_ranking": {
+     "type": "object",
+     "properties": {
+      "date": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "add": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/EtfMove"
+       }
+      },
+      "reduce": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/EtfMove"
+       }
+      },
+      "status": {
+       "type": "string"
+      },
+      "coverage": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "$ref": "#/$defs/EtfCoverage"
+        }
+       ]
+      },
+      "coverage_text": {
+       "type": "string"
+      },
+      "covered": {
+       "type": "number"
+      },
+      "total": {
+       "type": "number"
+      },
+      "kinds": {
+       "type": "object",
+       "properties": {
+        "new": {
+         "type": "number"
+        },
+        "add": {
+         "type": "number"
+        },
+        "reduce": {
+         "type": "number"
+        },
+        "exit": {
+         "type": "number"
+        }
+       },
+       "required": [],
+       "additionalProperties": true
+      },
+      "kinds_raw": {
+       "type": "object",
+       "properties": {
+        "new": {
+         "type": "number"
+        },
+        "add": {
+         "type": "number"
+        },
+        "reduce": {
+         "type": "number"
+        },
+        "exit": {
+         "type": "number"
+        }
+       },
+       "required": [],
+       "additionalProperties": true
+      },
+      "items": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/EtfItem"
+       }
+      },
+      "sort_default": {
+       "$ref": "#/$defs/EtfSortMetric"
+      },
+      "validation": {
+       "$ref": "#/$defs/EtfValidation"
+      },
+      "unverified_label": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "method": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "date",
+      "add",
+      "reduce"
+     ]
+    },
+    "active_etfs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ActiveEtf"
+     }
+    }
+   },
+   "required": [
+    "date",
+    "taiex",
+    "breadth",
+    "flows",
+    "sectors"
+   ]
+  },
+  "ActiveEtf": {
+   "description": "主動式 ETF 清單列（market.json active_etfs；2026-10-09 加市值、各期間報酬、持股摘要）。",
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "close": {
+     "type": "number"
+    },
+    "value_million_20d": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "has_holdings": {
+     "type": "boolean"
+    },
+    "change_pct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "mcap_yi": {
+     "description": "市值（億元）＝受益權單位數 × 收盤價；沒有單位數時＝投信揭露的基金淨資產",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "mcap_basis": {
+     "enum": [
+      "units",
+      "aum",
+      null
+     ]
+    },
+    "ret": {
+     "description": "各期間報酬（%，還原價）：1d 5d 20d 60d 120d ytd 1y；上市天數不足＝null",
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "x-partial": true
+    },
+    "listed": {
+     "type": "string"
+    },
+    "days": {
+     "type": "number"
+    },
+    "issuer": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "holdings_date": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "holdings_n": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "holdings_foreign": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "holdings_note": {
+     "description": "沒有持股資料的原因（投信擋自動抓取、資料累積中）",
+     "type": "string"
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "close",
+    "value_million_20d"
+   ]
+  },
+  "IndexData": {
+   "description": "---------- index.json ----------",
+   "type": "object",
+   "properties": {
+    "dates": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "series": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
+    }
+   },
+   "required": [
+    "dates",
+    "series"
+   ]
+  },
+  "SectorLayer": {
+   "description": "---------------------------------------------------------------- M1.2 族群三層",
+   "enum": [
+    "official",
+    "fine",
+    "theme",
+    "chain"
+   ]
+  },
+  "SectorStats": {
+   "type": "object",
+   "properties": {
+    "members": {
+     "type": "number"
+    },
+    "live": {
+     "type": "number"
+    },
+    "med": {
+     "type": "object",
+     "properties": {
+      "1M": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "3M": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "6M": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "12M": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "1M",
+      "3M",
+      "6M",
+      "12M"
+     ],
+     "additionalProperties": true
+    },
+    "rank": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "of": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "rank_prev": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "merged": {
+     "description": "成員不足 5 檔：名次以這個上層計算",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "above60": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "high60": {
+     "type": "number"
+    },
+    "insti5": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "insti20": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "new": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "members",
+    "live",
+    "med",
+    "rank",
+    "of",
+    "rank_prev",
+    "merged",
+    "above60",
+    "high60",
+    "insti5",
+    "insti20",
+    "new"
+   ]
+  },
+  "SectorRow": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/SectorStats"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "layer": {
+       "$ref": "#/$defs/SectorLayer"
+      },
+      "name": {
+       "type": "string"
+      },
+      "path": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "parent": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "streams": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "id",
+      "layer",
+      "name",
+      "path",
+      "parent",
+      "streams"
+     ]
+    }
+   ]
+  },
+  "SectorsIndex": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "min_ranked": {
+     "type": "number"
+    },
+    "rank_window": {
+     "type": "string"
+    },
+    "unassigned": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "aliases": {
+     "description": "2026-10-06 族群整理後的舊 id → 新 id（舊網址、自訂族群編輯沿用）",
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "groups": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/SectorRow"
+     }
+    },
+    "stock_cols": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "stocks": {
+     "description": "代號 → [細產業 id[], 官方產業 id, 題材 id[], r1m, r3m, r6m, rs, above60, high60, inst20（法人 20 日買超 ÷ 成交金額 %，M4 起）]",
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      ],
+      "minItems": 9,
+      "maxItems": 10
+     }
+    }
+   },
+   "required": [
+    "date",
+    "min_ranked",
+    "rank_window",
+    "unassigned",
+    "groups",
+    "stock_cols",
+    "stocks"
+   ]
+  },
+  "StockSectorItem": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "layer": {
+     "$ref": "#/$defs/SectorLayer"
+    },
+    "stream": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "rank": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "of": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "rank_prev": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "merged": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "merged_name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "med3m": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "members": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pos": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pos_of": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "path",
+    "layer",
+    "stream",
+    "rank",
+    "of",
+    "rank_prev",
+    "merged",
+    "merged_name",
+    "med3m",
+    "members",
+    "pos",
+    "pos_of"
+   ]
+  },
+  "StockSectors": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "official": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/StockSectorItem"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fine": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/StockSectorItem"
+     }
+    },
+    "themes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/StockSectorItem"
+     }
+    }
+   },
+   "required": [
+    "date",
+    "official",
+    "fine",
+    "themes"
+   ]
+  },
+  "TrendMa": {
+   "description": "---------------------------------------------------------------- M1.3 個股衍生指標",
+   "type": "object",
+   "properties": {
+    "v": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "bias": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "slope": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "slope_prev": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "v",
+    "bias",
+    "slope",
+    "slope_prev"
+   ]
+  },
+  "StockTrend": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "close": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ma": {
+     "type": "object",
+     "properties": {
+      "20": {
+       "$ref": "#/$defs/TrendMa"
+      },
+      "60": {
+       "$ref": "#/$defs/TrendMa"
+      },
+      "240": {
+       "$ref": "#/$defs/TrendMa"
+      }
+     },
+     "required": [
+      "20",
+      "60",
+      "240"
+     ],
+     "additionalProperties": true
+    },
+    "gap": {
+     "type": "object",
+     "properties": {
+      "now": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "prev": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "now",
+      "prev"
+     ]
+    },
+    "align": {
+     "type": "object",
+     "properties": {
+      "state": {
+       "enum": [
+        "bull",
+        "bear",
+        "mixed",
+        null
+       ]
+      },
+      "days": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "state",
+      "days"
+     ]
+    },
+    "atr": {
+     "type": "object",
+     "properties": {
+      "v": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "rank": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "v",
+      "pct",
+      "rank"
+     ]
+    },
+    "bias_atr": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "y52": {
+     "type": "object",
+     "properties": {
+      "hi": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "hi_date": {
+       "type": "string"
+      },
+      "lo": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "lo_date": {
+       "type": "string"
+      },
+      "from_hi": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "from_lo": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "at_high": {
+       "type": "boolean"
+      },
+      "days": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "hi",
+      "hi_date",
+      "lo",
+      "lo_date",
+      "from_hi",
+      "from_lo",
+      "at_high",
+      "days"
+     ]
+    },
+    "d60": {
+     "type": "object",
+     "properties": {
+      "hi": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "lo": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "hi",
+      "lo"
+     ]
+    },
+    "new_high60_20d": {
+     "type": "number"
+    },
+    "vs": {
+     "type": "object",
+     "properties": {
+      "1M": {
+       "type": "object",
+       "properties": {
+        "ret": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "ret",
+        "bench",
+        "fine",
+        "vs_bench",
+        "vs_fine"
+       ]
+      },
+      "3M": {
+       "type": "object",
+       "properties": {
+        "ret": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "ret",
+        "bench",
+        "fine",
+        "vs_bench",
+        "vs_fine"
+       ]
+      },
+      "6M": {
+       "type": "object",
+       "properties": {
+        "ret": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "ret",
+        "bench",
+        "fine",
+        "vs_bench",
+        "vs_fine"
+       ]
+      },
+      "12M": {
+       "type": "object",
+       "properties": {
+        "ret": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_bench": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "vs_fine": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "ret",
+        "bench",
+        "fine",
+        "vs_bench",
+        "vs_fine"
+       ]
+      }
+     },
+     "required": [
+      "1M",
+      "3M",
+      "6M",
+      "12M"
+     ],
+     "additionalProperties": true
+    },
+    "series": {
+     "type": "object",
+     "properties": {
+      "dates": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "close": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "ma20": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "ma60": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "ma240": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "gap": {
+       "type": "array",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     },
+     "required": [
+      "dates",
+      "close",
+      "ma20",
+      "ma60",
+      "ma240",
+      "gap"
+     ]
+    }
+   },
+   "required": [
+    "date",
+    "close",
+    "ma",
+    "gap",
+    "align",
+    "atr",
+    "bias_atr",
+    "new_high60_20d",
+    "series"
+   ]
+  },
+  "MarginTotal": {
+   "description": "融資增減（2026-10-20；pipeline/derive/margin.py）：可回看的日期與每日上市／上櫃融資金額（億元）。",
+   "type": "object",
+   "properties": {
+    "amt": {
+     "type": "number"
+    },
+    "chg": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "amt",
+    "chg"
+   ]
+  },
+  "MarginIndexDay": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "down": {
+     "type": "number"
+    },
+    "up": {
+     "type": "number"
+    },
+    "flat": {
+     "type": "number"
+    },
+    "twse": {
+     "$ref": "#/$defs/MarginTotal"
+    },
+    "tpex": {
+     "$ref": "#/$defs/MarginTotal"
+    }
+   },
+   "required": [
+    "date",
+    "down",
+    "up",
+    "flat"
+   ]
+  },
+  "MarginIndex": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "dates": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "days": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/MarginIndexDay"
+     }
+    },
+    "periods": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "top": {
+     "type": "number"
+    },
+    "min_base_lots": {
+     "type": "number"
+    },
+    "min_base_lots_pct": {
+     "type": "number"
+    },
+    "source": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "date",
+    "dates",
+    "days",
+    "periods",
+    "top",
+    "min_base_lots",
+    "min_base_lots_pct",
+    "source"
+   ]
+  },
+  "StyleKey": {
+   "description": "順風檢查的五種風格（單元 2）：價值、品質、動能、規模、低波動",
+   "enum": [
+    "value",
+    "quality",
+    "momentum",
+    "size",
+    "lowvol"
+   ]
+  },
+  "WindState": {
+   "description": "順風＝自己賺錢且贏大盤；中性＝自己賺錢但輸大盤；逆風＝自己賠錢",
+   "enum": [
+    "tail",
+    "neutral",
+    "head"
+   ]
+  },
+  "PeriodR": {
+   "type": "object",
+   "additionalProperties": {
+    "type": [
+     "number",
+     "null"
+    ]
+   }
+  },
+  "WindThermo": {
+   "type": "object",
+   "properties": {
+    "r": {
+     "$ref": "#/$defs/PeriodR"
+    },
+    "state": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/WindState"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "prev": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/WindState"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "m": {
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "x": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "beta": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "raw_state": {
+     "description": "2026-12（研究流程第一階段 R1）：舊資料沒有這幾欄\n只用規則初判（還沒做穩健性檢查）的狀態",
+     "anyOf": [
+      {
+       "$ref": "#/$defs/WindState"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "checks": {
+     "description": "穩健性檢查的三次重算：a＝終點改成前一個月底、b＝換另一個溫度計、c＝形成期改成 6 個月",
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "key": {
+        "enum": [
+         "a",
+         "b",
+         "c"
+        ]
+       },
+       "r": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "m": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "state": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/WindState"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "key",
+       "r",
+       "m",
+       "state"
+      ]
+     }
+    },
+    "why": {
+     "description": "最後的狀態為什麼跟初判不同：margin＝差距在誤差內、disagree＝兩把溫度計不一致",
+     "enum": [
+      "margin",
+      "disagree",
+      null
+     ]
+    },
+    "rel_strong": {
+     "description": "相對強勢但絕對為負（r ≤ 0 但贏過大盤）：只是註記",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "r",
+    "state",
+    "prev",
+    "m",
+    "x",
+    "beta"
+   ]
+  },
+  "WindStyle": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/WindThermo"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "key": {
+       "$ref": "#/$defs/StyleKey"
+      },
+      "label": {
+       "type": "string"
+      },
+      "etf": {
+       "type": "string"
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "index": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "mix": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "char": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "note": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "source": {
+       "description": "etf＝全程 ETF 還原價；spliced＝掛牌前以追蹤指數補；index＝行情裡沒有這檔 ETF（示範資料）；null＝沒有資料",
+       "enum": [
+        "etf",
+        "spliced",
+        "index",
+        null
+       ]
+      },
+      "listed": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "start": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "since": {
+       "description": "未滿 12 個月：有資料以來的同一段期間（暫定）",
+       "type": "object",
+       "properties": {
+        "start": {
+         "type": "string"
+        },
+        "r": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "rm": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "state": {
+         "anyOf": [
+          {
+           "$ref": "#/$defs/WindState"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "months": {
+         "type": "number"
+        },
+        "full": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "start",
+        "r",
+        "rm",
+        "state"
+       ]
+      },
+      "alt": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "r": {
+         "$ref": "#/$defs/PeriodR"
+        }
+       },
+       "required": [
+        "code",
+        "name",
+        "r"
+       ]
+      },
+      "weights": {
+       "description": "類股權重（投信公布的持股）：w＝ETF、wm＝大盤、d＝超配（百分點）；alloc＝類股配置效果（小數）",
+       "type": "object",
+       "properties": {
+        "date": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "rows": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "s": {
+            "type": "string"
+           },
+           "w": {
+            "type": "number"
+           },
+           "wm": {
+            "type": "number"
+           },
+           "d": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "s",
+           "w",
+           "wm",
+           "d"
+          ]
+         }
+        },
+        "alloc": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "date",
+        "rows",
+        "alloc"
+       ]
+      },
+      "etf_info": {
+       "description": "2026-12：ETF 的說明（追蹤指數、選股條件一句話、掛牌日、混了哪些條件）",
+       "type": "object",
+       "properties": {
+        "index": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "rule": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "listed": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "mix": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "index",
+        "rule",
+        "listed",
+        "mix"
+       ]
+      },
+      "basket": {
+       "description": "2026-12：第二個溫度計——特徵籃子（延伸做法）；n＝成分檔數",
+       "type": [
+        "object",
+        "null"
+       ],
+       "properties": {
+        "r": {
+         "$ref": "#/$defs/PeriodR"
+        },
+        "state": {
+         "anyOf": [
+          {
+           "$ref": "#/$defs/WindState"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "n": {
+         "type": "number"
+        },
+        "rule": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       },
+       "required": [
+        "r",
+        "state",
+        "n",
+        "rule"
+       ]
+      },
+      "lead": {
+       "description": "2026-12：風格領先大盤的幅度（r − m）、配置貢獻占領先幅度的比例（領先 ≤ 0 時為 null）",
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "alloc_share": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "key",
+      "label",
+      "etf",
+      "name",
+      "index",
+      "mix",
+      "char",
+      "note",
+      "source",
+      "listed",
+      "start"
+     ]
+    }
+   ]
+  },
+  "WindSector": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/WindThermo"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "key": {
+       "type": "string"
+      },
+      "index": {
+       "type": "string"
+      },
+      "w": {
+       "description": "占大盤（上市）的權重 %",
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "n": {
+       "type": "number"
+      },
+      "top": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "w": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "code",
+        "name",
+        "w"
+       ]
+      },
+      "ex_top": {
+       "description": "排除最大權值股的等權籃子（至少 5 家）；state＝這個籃子自己的狀態（2026-12）",
+       "type": "object",
+       "properties": {
+        "r12": {
+         "type": [
+          "number",
+          "null"
+         ]
+        },
+        "n": {
+         "type": "number"
+        },
+        "state": {
+         "anyOf": [
+          {
+           "$ref": "#/$defs/WindState"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       },
+       "required": [
+        "r12",
+        "n"
+       ]
+      },
+      "led": {
+       "description": "2026-12：兩個數字的狀態不同＝權值股帶動（不計入順風數）",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "key",
+      "index",
+      "w",
+      "n"
+     ]
+    }
+   ]
+  },
+  "Tailwind": {
+   "description": "順風檢查（2026-11-13；pipeline/derive/tailwind.py；attribution/tailwind.json）",
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "prev_date": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "months": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "near_pp": {
+     "type": "number"
+    },
+    "style_pct": {
+     "type": "number"
+    },
+    "top_weight_warn": {
+     "type": "number"
+    },
+    "same_wind_corr": {
+     "type": "number"
+    },
+    "market": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "r": {
+       "$ref": "#/$defs/PeriodR"
+      },
+      "etf": {
+       "type": [
+        "object",
+        "null"
+       ],
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "r": {
+         "$ref": "#/$defs/PeriodR"
+        }
+       },
+       "required": [
+        "code",
+        "name",
+        "r"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "r",
+      "etf"
+     ]
+    },
+    "styles": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/WindStyle"
+     }
+    },
+    "sectors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/WindSector"
+     }
+    },
+    "snapshot_date": {
+     "description": "2026-12（研究流程第一階段 R1）：舊資料沒有這幾欄\n本月快照日（每月第一個交易日）：主要數字與狀態以這一天為準；live_date＝最新交易日",
+     "type": "string"
+    },
+    "live_date": {
+     "type": "string"
+    },
+    "snapshots": {
+     "description": "近 13 個月的月快照",
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/WindSnapshot"
+     }
+    },
+    "sector_groups": {
+     "description": "順風類股之間：近 12 個月月報酬相關 ≥ 門檻的分組（連通分量）、各組合的相關係數、用了哪一段月份",
+     "type": "object",
+     "properties": {
+      "groups": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "pairs": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "a": {
+          "type": "string"
+         },
+         "b": {
+          "type": "string"
+         },
+         "corr": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "a",
+         "b",
+         "corr"
+        ]
+       }
+      },
+      "months": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "groups",
+      "pairs"
+     ]
+    },
+    "sector_tail_count": {
+     "type": "number"
+    },
+    "robust": {
+     "description": "穩健性檢查的設定；close_pp＝差距幾個百分點以內才重算（舊資料沒有＝一律重算）",
+     "type": "object",
+     "properties": {
+      "a_month_ends_back": {
+       "type": "number"
+      },
+      "c_months": {
+       "type": "number"
+      },
+      "close_pp": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "a_month_ends_back",
+      "c_months"
+     ]
+    },
+    "sector_led_count": {
+     "type": "number"
+    },
+    "overlap_weak_share": {
+     "description": "配置貢獻占風格領先幅度達這個比例 → 風格這一軸偏弱",
+     "type": "number"
+    }
+   },
+   "required": [
+    "date",
+    "prev_date",
+    "months",
+    "near_pp",
+    "style_pct",
+    "top_weight_warn",
+    "same_wind_corr",
+    "market",
+    "styles",
+    "sectors"
+   ]
+  },
+  "ResearchMetrics": {
+   "description": "research/metrics.json：全市場每檔的 QMV 原始數字（八個原始數字＋備註用的幾個）與特徵籃子歸屬",
+   "type": "object",
+   "properties": {
+    "date": {
+     "description": "價格類數字的資料日",
+     "type": "string"
+    },
+    "columns": {
+     "description": "各欄位名稱（rows 的順序）；前端用 columns 找位置，不寫死",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "description": "每列：code、sector（類股，與 attribution/tags.json 相同）、fin（金融保險：不進 QMV）、period（財報期別，例 \"2026Q3\"）、\nfy（最新會計年度）、QmvRaw 的各欄（roic3、roicLast、gmSd、ndEbitda、rel12、abs12、rel6、pe、peMed5、fcfYield、capexRev、capexRevMed5、sectorRel12）、\nbaskets（落在哪幾個特徵籃子：StyleKey[]）、basket_pct（各特徵在樣本內的百分位 0–100，越高越屬於；不在樣本內為 null）",
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {}
+     }
+    },
+    "coverage": {
+     "description": "每個指標有數字的檔數（覆蓋率；資料健康頁與 PR 用）",
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     }
+    },
+    "total": {
+     "description": "普通股總檔數（覆蓋率的分母）",
+     "type": "number"
+    },
+    "sources": {
+     "description": "各指標的資料來源與期別說明（畫面可以追到來源）",
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "date",
+    "columns",
+    "rows",
+    "coverage",
+    "total",
+    "sources"
+   ]
+  },
+  "GarpFile": {
+   "description": "---------------------------------------------------------------- 全市場一份（research/garp.json）",
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {}
+     }
+    },
+    "reasons": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "assume": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     }
+    },
+    "coverage": {
+     "type": "object",
+     "properties": {
+      "implied": {
+       "type": "number"
+      },
+      "total": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "implied",
+      "total"
+     ]
+    }
+   },
+   "required": [
+    "date",
+    "columns",
+    "rows",
+    "reasons",
+    "assume",
+    "coverage"
+   ]
+  },
+  "VScreenFile": {
+   "description": "Vincent 選股（2026-12；DECISIONS #477）的資料格式（pipeline/derive/vincent.py）。比率一律是小數。",
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {}
+     }
+    },
+    "reasons": {
+     "description": "「沒有數字」的原因字串表；列裡的 why 是 指標 → 索引",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "coverage": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     }
+    },
+    "total": {
+     "type": "number"
+    },
+    "params": {
+     "type": "object",
+     "properties": {
+      "r": {
+       "type": "number"
+      },
+      "ronic": {
+       "type": "number"
+      },
+      "margin_years": {
+       "type": "number"
+      },
+      "transfer_window_days": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "r",
+      "ronic",
+      "margin_years",
+      "transfer_window_days"
+     ]
+    },
+    "transfers_since": {
+     "description": "內部人申報轉讓紀錄從哪一天開始累積",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "date",
+    "columns",
+    "rows",
+    "reasons",
+    "coverage",
+    "total",
+    "params",
+    "transfers_since"
+   ]
+  },
+  "FlagsFile": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "signals": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {}
+     }
+    },
+    "reasons": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "asof": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "count": {
+     "type": "object",
+     "properties": {
+      "warn": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "number"
+       }
+      },
+      "lean": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "number"
+       }
+      }
+     },
+     "required": [
+      "warn",
+      "lean"
+     ]
+    },
+    "total": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "date",
+    "columns",
+    "signals",
+    "rows",
+    "reasons",
+    "asof",
+    "count",
+    "total"
+   ]
+  },
+  "ShortFile": {
+   "type": "object",
+   "properties": {
+    "month": {
+     "type": "string"
+    },
+    "date": {
+     "type": "string"
+    },
+    "size": {
+     "type": "number"
+    },
+    "per_sector": {
+     "type": "number"
+    },
+    "eligible": {
+     "type": "number"
+    },
+    "states": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "tail": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Cand"
+     }
+    },
+    "neutral": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Cand"
+     }
+    },
+    "aside": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Cand"
+     }
+    },
+    "fin": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "sector": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "roe3": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "pb": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "code",
+       "sector",
+       "roe3",
+       "pb"
+      ]
+     }
+    }
+   },
+   "required": [
+    "month",
+    "date",
+    "size",
+    "per_sector",
+    "eligible",
+    "states",
+    "tail",
+    "neutral",
+    "aside",
+    "fin"
+   ]
+  },
+  "LatestFile": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "required": [
+    "date",
+    "columns",
+    "rows"
+   ]
+  },
+  "ResearchStock": {
+   "description": "research/{code}.json：診斷卡用的年度科目、近四季、價格與同業（同業以同一口徑算好）",
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "status": {
+     "description": "ok＝有年度科目；fin＝金融保險（不適用，畫面直接寫原因）；none＝沒有完整財報資料",
+     "enum": [
+      "ok",
+      "fin",
+      "none"
+     ]
+    },
+    "unit": {
+     "type": "string"
+    },
+    "years": {
+     "description": "年度科目，由舊到新，最多 11 年（最早一年只當年初投入資本）",
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/FinYear"
+     }
+    },
+    "ttm": {
+     "description": "近四季（TTM）與最新一季的資產負債表",
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "period": {
+       "type": "string"
+      },
+      "rev": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "oi": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ebitda": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "ocf": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "capex": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "eps": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "cash": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "fin_cur": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "debt": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "lease": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "equity": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "period",
+      "rev",
+      "oi",
+      "ebitda",
+      "ocf",
+      "capex",
+      "eps",
+      "cash",
+      "fin_cur",
+      "debt",
+      "lease",
+      "equity"
+     ]
+    },
+    "mcap": {
+     "description": "市值（百萬元）與資料日",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "price_date": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "price_1y": {
+     "description": "近一年每週收盤（還原價；小圖用）",
+     "type": "array",
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "peers": {
+     "description": "同業籃子：level＝fine（細族群）或 official（細族群不足 5 家，往上一層補）；rows 含自己",
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "gid": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "name": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "level": {
+       "enum": [
+        "fine",
+        "official",
+        "none"
+       ]
+      },
+      "note": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "rows": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/Peer"
+       }
+      }
+     },
+     "required": [
+      "gid",
+      "name",
+      "level",
+      "note",
+      "rows"
+     ]
+    },
+    "missing": {
+     "description": "哪些科目在這一檔抓不到（附註類：ppe_gross、acc_dep、cip；主表沒有單獨列的 goodwill…）",
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "source": {
+     "description": "資料來源與最新期別",
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "period": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "fetched": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "name",
+      "period",
+      "fetched"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "status",
+    "unit",
+    "years",
+    "ttm",
+    "mcap",
+    "price_date",
+    "price_1y",
+    "peers",
+    "missing",
+    "source"
+   ]
+  },
+  "VStock": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "annual": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/VAnnual"
+     }
+    },
+    "transfers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/VTransfer"
+     }
+    }
+   },
+   "required": [
+    "code",
+    "annual",
+    "transfers"
+   ]
+  },
+  "WindSnapshot": {
+   "description": "月快照（每月第一個交易日）：大盤的 12 個月報酬、每一類的兩個數字與狀態",
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "market": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "styles": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "r": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "state": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/WindState"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "basket": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "required": [
+       "r",
+       "state",
+       "basket"
+      ]
+     }
+    },
+    "sectors": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "r": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "ex": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "state": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/WindState"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "led": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "r",
+       "ex",
+       "state",
+       "led"
+      ]
+     }
+    }
+   },
+   "required": [
+    "date",
+    "market",
+    "styles",
+    "sectors"
+   ]
+  },
+  "Cand": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "sector": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "styles": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "tails": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "q": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "m": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "v": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "total": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "vLegs": {
+     "type": "number"
+    },
+    "roic3": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "rel12": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "fcfYield": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "cash": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "fails": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "code",
+    "sector",
+    "styles",
+    "tails",
+    "q",
+    "m",
+    "v",
+    "total",
+    "vLegs",
+    "roic3",
+    "rel12",
+    "fcfYield",
+    "cash"
+   ]
+  },
+  "FinYear": {
+   "description": "一個會計年度的科目（pipeline research/{code}.json 的 years；金額單位相同即可，預設百萬元）",
+   "type": "object",
+   "properties": {
+    "y": {
+     "type": "number"
+    },
+    "rev": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "gp": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "oi": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "pretax": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "tax": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "da": {
+     "description": "折舊＋攤銷",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "rd": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "sell": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "cash": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "fin_cur": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "debt": {
+     "description": "有息負債：短期借款＋應付短期票券＋一年內到期長期負債＋應付公司債＋長期借款（不含租賃負債）",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "lease": {
+     "description": "租賃負債（流動＋非流動）",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "goodwill": {
+     "description": "商譽（含併購取得的無形資產；報表主表沒有單獨列商譽時為 null）",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "intang": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ppe": {
+     "description": "不動產、廠房及設備：淨額、毛額、累計折舊、未完工程及待驗設備（後三項在附註，抓不到為 null）",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ppe_gross": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "acc_dep": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "cip": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "equity": {
+     "description": "股東權益（含非控制權益）",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ocf": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "capex": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ni": {
+     "description": "Vincent 選股另外用（解析版本 2 以後的財報才有部分欄位）：歸屬母公司淨利與權益、每股盈餘、應收、存貨、關係人其他應收款、\n 普通股股本、發放現金股利、買回庫藏股、現金增資、併購支出",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "eqp": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "eps": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "rec": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "inv": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "rel_recv": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "capital": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "div_paid": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "buyback": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "issue": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "acq": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "y",
+    "rev",
+    "gp",
+    "oi",
+    "pretax",
+    "tax",
+    "da",
+    "rd",
+    "sell",
+    "cash",
+    "fin_cur",
+    "debt",
+    "lease",
+    "goodwill",
+    "intang",
+    "ppe",
+    "ppe_gross",
+    "acc_dep",
+    "cip",
+    "equity",
+    "ocf",
+    "capex"
+   ]
+  },
+  "Peer": {
+   "description": "同業的一列（pipeline 以同一口徑算好）：roic＝年度 → 標準化 ROIC；ic3g＝三年投入資本成長率；age＝累計折舊 ÷ 毛額",
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "roic": {
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "ic3g": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "age": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "margin": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "turnover": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "code",
+    "name",
+    "roic",
+    "ic3g",
+    "age"
+   ]
+  },
+  "VAnnual": {
+   "type": "object",
+   "properties": {
+    "y": {
+     "type": "number"
+    },
+    "rev": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "ni": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "eps": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "roe": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "dps": {
+     "description": "該年度盈餘隔年除息的每股現金股利；配息年還沒過完是 null",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "payout": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "y",
+    "rev",
+    "ni",
+    "eps",
+    "roe",
+    "dps",
+    "payout"
+   ]
+  },
+  "VTransfer": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "method": {
+     "type": "string"
+    },
+    "shares": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "date",
+    "role",
+    "method",
+    "shares"
+   ]
+  }
+ }
+}

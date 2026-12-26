@@ -7,6 +7,10 @@
 import type { StyleKey, Tailwind, WindState } from '../data/types';
 import type { AttrFactors, AttrStock } from '../data/types';
 import { STYLE_LABEL, decompose, periodRange } from './attribution';
+import type { LatestFile } from '../data/schema.gen';
+
+// 檔案格式由 schema/data.json 產生（data/schema.gen.ts）
+export type { LatestFile } from '../data/schema.gen';
 
 export type ItemKind = 'hold' | 'desk' | 'thesis' | 'revenue' | 'report' | 'event' | 'wind' | 'review' | 'weekly' | 'movers' | 'quiz';
 export interface TodayItem {
@@ -31,7 +35,6 @@ export const ITEM_COUNT = 3;
 const SAME_KIND_MAX = 2;
 
 export interface Latest { ym: string | null; yoy: number | null; yoyPrev: number | null; period: string | null; eps: number | null; epsLy: number | null }
-export interface LatestFile { date: string; columns: string[]; rows: (string | number | null)[][] }
 export function latestRows(f: LatestFile | null | undefined): Map<string, Latest> {
   const at = Object.fromEntries((f?.columns ?? []).map((c, i) => [c, i]));
   return new Map((f?.rows ?? []).map((r) => [String(r[at.code]), {

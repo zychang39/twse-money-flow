@@ -19,6 +19,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from pipeline import schema
+
 REQUIRED_SUMMARY = [
     "code",
     "name",
@@ -61,6 +63,8 @@ def check(out: Path, previous: Path | None) -> dict[str, Any]:
     p_evidence = _load(prev_dir / "evidence.json") if prev_dir else None
     compared = any(x is not None for x in (p_meta, p_summary, p_strategies, p_evidence))
 
+    # 0. 格式對照 schema/data.json：只提醒、不擋部署（pipeline/schema.py 說明原因）
+    warnings += [f"格式不符：{x}" for x in schema.check(out, limit=8)]
     # 1. meta
     if not isinstance(meta, dict):
         errors.append("meta.json 缺少或無法解析")
