@@ -203,7 +203,9 @@ def note_facts(f: Facts, rows: list[dict[str, Any]], acc: R.Accounts | None) -> 
     prev = next((r for r in reversed(annual[:-1]) if isinstance(r.get("auditor"), str)), None)
     name = a.get("auditor") if a else None
     same = None if prev is None or not isinstance(name, str) else float(prev["auditor"] != name)
-    f.put("auditor", same, WHY_ONE_YEAR if isinstance(name, str) else "年報附註補抓中", f"{a['year']} 年報" if a else None)
+    f.put(
+        "auditor", same, WHY_ONE_YEAR if isinstance(name, str) else "年報附註補抓中", f"{a['year']} 年報" if a else None
+    )
 
 
 def relative_return(adj: pd.DataFrame, market: pd.Series | None, days: int) -> pd.Series:
