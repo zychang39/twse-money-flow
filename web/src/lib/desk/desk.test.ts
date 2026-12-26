@@ -61,7 +61,11 @@ describe('每月名單', () => {
     const codes = d.list.map((x) => x.code);
     expect(codes.some((x) => x.startsWith('10'))).toBe(false);
     expect([codes.includes('9999'), codes.includes('201')]).toEqual([true, false]);
-    expect(repick(file({ month: '2027-01' }), d, NOW)).toBe(d);
+    const next = file({ month: '2027-01', tail: [], neutral: [cand('777', '乙', 6)] });
+    expect(repick(next, d, NOW)).toBe(d);
+    const kept = { ...d, month: '2027-01', gone: [] }; // 按了「這個月不動」
+    expect(repick(next, { ...kept, know: ['乙'] }, NOW).list).toEqual(d.list);
+    expect(repick(next, acceptProposal(next, d, NOW), NOW).list.map((x) => x.code)).toEqual(['777', '9999']);
   });
   it('每家的入選理由都有數字；估值只有一項時寫出來', () => {
     expect(whyListed(file().tail[0], 'tail')).toBe('半導體順風；綜合 8.9（品質 8.9・動能 8.9・估值 8.9）');
@@ -165,7 +169,8 @@ describe('規則草稿', () => {
     expect(parseRules('2027 年報毛利率低於 45%')).toEqual([{ metric: 'gm', op: '<', value: 0.45, fromY: 2027 }]);
     expect(parseRules(d.texts.wrong)).toEqual(d.rules.map((r) => ({ ...r, value: expect.closeTo(r.value, 6) })));
     expect(parseRules('2027 年報週轉率不到 0.8 次；或 ROIC 跌破 12%。').map((r) => [r.metric, r.value, r.fromY])).toEqual([['turnover', 0.8, 2027], ['roic', 0.12, 2027]]);
-    for (const t of ['2027 年第 2 季毛利率低於 30%', '兩年內週轉率沒有回到 0.40 次以上', '2027 年報營收與毛利率都低於 5%', '毛利率低於 5%', '2027 年報 EPS 低於 3 元']) expect(parseRules(t), t).toEqual(t.includes('營收與') ? [{ metric: 'gm', op: '<', value: 0.05, fromY: 2027 }] : []);
+    for (const t of ['2027 年第 2 季毛利率低於 30%', '兩年內週轉率沒有回到 0.40 次以上', '2027 年報營收與毛利率都低於 5%', '毛利率低於 5%', '2027 年報 EPS 低於 3 元', '2027 年報毛利率沒有達到 45%', '2027 年報毛利率未達到 45%', '2027 年報 ROIC 無法超過 10%', '2027 年報毛利率不低於 45%', '2027 年報週轉率沒有回到 0.40 次以上']) expect(parseRules(t), t).toEqual(t.includes('營收與') ? [{ metric: 'gm', op: '<', value: 0.05, fromY: 2027 }] : []);
+    expect(parseRules('2027 年報 ROIC 不到 10%')).toHaveLength(1);
     const ok = confirmItem(item(), d, c, NOW) as DeskItem;
     expect(activeRules(ok)).toEqual(d.rules);
     const own = { ...ok, texts: { wrong: '2026 年報毛利率低於 5%' } };

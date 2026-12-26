@@ -74,7 +74,7 @@
 .t3-body { padding: 0 0 var(--s-3) calc(var(--s-5) + var(--s-3)); }
 .t3-p { margin: 0 0 var(--s-1); font-size: var(--fs-sub); line-height: 1.5; }
 .t3-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin-top: var(--s-2); }
-.t3-btn { min-height: var(--tap); padding: 0 var(--s-4); border: 0; border-radius: var(--r-pill); background: var(--surface-3); color: var(--brand); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-semibold); cursor: pointer; }
+.t3-btn { min-height: var(--tap); padding: 0 var(--s-4); border: 0; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-1); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-semibold); cursor: pointer; }
 .t3-link { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--brand); font-size: var(--fs-sub); }
 .t3-bars { margin: var(--s-2) 0; }
 .t3-bars > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 5rem; align-items: center; column-gap: var(--s-2); min-height: 1.75rem; }

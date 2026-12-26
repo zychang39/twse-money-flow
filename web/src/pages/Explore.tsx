@@ -116,7 +116,7 @@ export default function Explore() {
         <Tile icon={<IconAttribution />} title="Freddy 選股" href="#/explore/attribution" testid="ex-attribution" value={researchTile(research, attr.data ?? null, attr.loading)} />
         <Tile icon={<IconDecode />} title="Vincent 選股" href="#/explore/vincent" testid="ex-vincent" value={followed ? `追蹤 ${followed} 家` : '生意・持續性・治理'} />
         <Tile icon={<IconFilter />} title="選股" href="#/explore/screener" testid="ex-screener" value={lab ? `今日新觸發 ${lab.today} 檔` : pending(st)} />
-        <Tile icon={<IconMomentum />} title="動能流程" href="#/explore/momentum" testid="ex-momentum" value={mf.loading ? pending(mf) : mf.data ?? '大盤・候選・紀錄'} />
+        <Tile icon={<IconMomentum />} title="動能流程" href="#/explore/momentum" testid="ex-momentum" value={mf.loading ? pending(mf) : mf.data ?? '—'} />
         <Tile icon={<IconThermo />} title="市場溫度" href="#/explore/market" testid="ex-market" value={market.data ? envCounts(env) : pending(market)} />
         <Tile icon={<IconLayers />} title="族群輪動" href="#/explore/sectors" testid="ex-sectors" value={lead ? `第 1 名 ${lead.name}` : pending(sectors)} />
         <Tile icon={<IconBriefcase />} title="主動式 ETF" href="#/explore/etf" testid="ex-etf" value={rk?.total !== undefined ? `${rk.covered ?? 0}/${rk.total} 檔有持股` : market.data?.active_etfs ? `${market.data.active_etfs.length} 檔` : pending(market)} />

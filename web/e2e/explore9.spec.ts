@@ -33,6 +33,21 @@ test.describe('探索整併', () => {
     }
   });
 
+  test('轉場還沒跑完就點底部分頁：停在最後點的那一頁，不會被前一頁蓋回去', async ({ page }) => {
+    // 把轉場的執行往後延，固定重現「較晚執行的舊轉場」
+    await page.addInitScript(() => {
+      const d = document as unknown as { startViewTransition: (cb: () => void) => unknown };
+      d.startViewTransition = (cb) => { setTimeout(cb, 400); return {}; };
+    });
+    await page.goto('#/explore');
+    await expect(page.getByTestId('ex-company')).toBeVisible();
+    await page.evaluate(() => { location.hash = '#/explore/leverage'; });
+    await page.waitForTimeout(100);
+    await page.evaluate(() => { location.hash = '#/discipline'; });
+    await page.waitForTimeout(900);
+    await expect(h1(page)).toHaveText('今日流程');
+  });
+
   test('舊網址全部到得了對應的內容', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

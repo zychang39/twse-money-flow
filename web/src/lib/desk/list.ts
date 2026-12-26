@@ -40,9 +40,9 @@ export function propose(f: ShortFile, d: DeskState): Proposal | null {
 }
 export function acceptProposal(f: ShortFile, d: DeskState, now: string): DeskState {
   const p = propose(f, d);
-  if (!p) return { ...d, month: f.month, gone: [] };
+  if (!p) return { ...d, month: f.month, picked: f.month, gone: [] };
   const drop = new Set(p.drop.map((x) => x.code));
-  return { ...d, month: f.month, gone: [], list: [...d.list.filter((x) => !drop.has(x.code)), ...p.add.map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now }))] };
+  return { ...d, month: f.month, picked: f.month, gone: [], list: [...d.list.filter((x) => !drop.has(x.code)), ...p.add.map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now }))] };
 }
 /**
  * 第一次看到名單就把這一份存下來：之後換月只提建議，按一下才換（不會整份自己換掉）。
@@ -51,11 +51,11 @@ export function acceptProposal(f: ShortFile, d: DeskState, now: string): DeskSta
 export function freezeList(f: ShortFile | null, d: DeskState, now: string): DeskState {
   if (!f || d.list.length || d.month !== null) return d;
   const list = pickList(f, d).map((x): ListPick => ({ code: x.code, from: 'month', month: f.month, at: now }));
-  return list.length ? { ...d, month: f.month, list } : d;
+  return list.length ? { ...d, month: f.month, picked: f.month, list } : d;
 }
-/** 改了熟悉／不碰的類股：這個月的名單跟著重挑；自己加的留著、自己移除的不放回來。還有上個月的建議沒處理時不動，建議會自己跟著變 */
+/** 改了熟悉／不碰的類股：這個月的名單跟著重挑；自己加的留著、自己移除的不放回來。名單還是之前月份的（建議還沒處理、或按了「這個月不動」）→ 不動 */
 export function repick(f: ShortFile | null, d: DeskState, now: string): DeskState {
-  if (!f || d.month !== f.month) return d;
+  if (!f || d.picked !== f.month) return d;
   const mine = d.list.filter((x) => x.from === 'mine');
   const skip = new Set([...mine.map((x) => x.code), ...(d.gone ?? [])]);
   const at = new Map(d.list.map((x) => [x.code, x] as const));

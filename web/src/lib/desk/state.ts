@@ -47,6 +47,8 @@ export interface DeskState {
   month: string | null;
   /** 這個月自己移除的：改了熟悉／不碰、重挑名單時不再放回來；換月後不算 */
   gone?: string[];
+  /** 目前的名單是依哪個月的候選挑的（第一次看到、照建議更新時記下；按「這個月不動」不算） */
+  picked?: string;
   items: DeskItem[];
   cap: number;
   /** 從優勢池、診斷卡複製過的時間（只做一次） */

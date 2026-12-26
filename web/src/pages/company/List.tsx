@@ -39,7 +39,7 @@ export function ListPane({ file, loading, tw }: { file: ShortFile | null; loadin
   const fl = decodeFlags(flags.data);
   const codes = listCodes(file, desk);
   // 整份都是這個月依規則挑的 → 「12 月的名單」；加過、移過或留著之前月份的 → 「我的名單」
-  const auto = !!file && !(desk.gone?.length) && desk.list.every((x) => x.from === 'month' && x.month === file.month);
+  const auto = !!file && desk.picked === file.month && !desk.gone?.length && desk.list.every((x) => x.from === 'month');
   const inFile = codes.flatMap((c) => by.get(c) ?? []);
   const thin = inFile.length > 1 && inFile.every((x) => x.c.vLegs < 2);
   const nTail = inFile.filter((x) => x.tier === 'tail').length;

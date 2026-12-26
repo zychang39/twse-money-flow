@@ -76,6 +76,7 @@ export function parseRules(text: string): Rule[] {
     const hit = SAY.filter(([re]) => re.test(part));
     const cmp = part.match(/(低於|小於|不到|跌破|<|達到|高於|超過|大於|>=?)\s*([−-]?\d+(?:\.\d+)?)\s*(%|％|次)/);
     if (hit.length !== 1 || !cmp || y === null || /季|月/.test(part)) continue; // 只看年報；寫單季、單月的不當成全年
+    if (/[沒未不無非難]/.test(part.replace(/不到/g, ''))) continue; // 「沒有達到」「不低於」「無法超過」：反過來的寫法不猜，改成每季提醒
     const metric = hit[0][1];
     if ((metric === 'turnover') !== (cmp[3] === '次')) continue;
     const n = Number(cmp[2].replace('−', '-'));

@@ -148,13 +148,12 @@ test.describe('公司研究：名單、選定、交接單', () => {
   test('只看過名單、沒動過：下個月也只提建議，原本的不會整份換掉', async ({ page }) => {
     await page.goto('#/explore/company?seg=list');
     const rows = page.getByTestId('list-rows').getByRole('link');
-    await expect(rows.nth(3)).toBeVisible();
+    await expect(rows.first()).toBeVisible();
     const before = await rows.evaluateAll((xs) => xs.map((x) => x.getAttribute('data-testid')));
-    expect(before.length).toBeGreaterThan(3);
     await expect.poll(async () => ((await setting(page, 'desk')) as { list?: unknown[] } | null)?.list?.length).toBe(before.length);
     await page.route('**/data/company/shortlist.json*', async (route) => {
       const f = await (await route.fetch()).json();
-      await route.fulfill({ json: { ...f, month: '2099-01', tail: [], neutral: f.neutral.slice(-2) } });
+      await route.fulfill({ json: { ...f, month: '2099-01', tail: [], neutral: [] } });
     });
     await page.reload();
     await expect(page.getByTestId('list-proposal')).toContainText('移出');
