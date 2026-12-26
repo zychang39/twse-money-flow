@@ -1,6 +1,6 @@
 // 2026-10-10：圖表讀值不用浮框——兩指區間的日期標籤位置、小倍數圖的月份刻度與讀值文字
 import { describe, expect, it } from 'vitest';
-import { rangeLabelXs } from '../components/HeroChart';
+import { rangeLabelXs } from './heroGeometry';
 import { type ChartPanel, monthTicks, readDate, readoutParts } from '../components/StackedChart';
 
 describe('兩指區間：兩端日期標在標線下方', () => {
