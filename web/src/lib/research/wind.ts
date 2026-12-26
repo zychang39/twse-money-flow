@@ -8,7 +8,7 @@ import { type N, ok } from './score';
 
 /**
  * 兩個數字 → 三種狀態：順風＝r > 0 且 r > m；中性＝r > 0 且 r ≤ m；逆風＝r ≤ 0（大盤為負時規則不變）。
- * 不另訂誤差帶：跟大盤幾乎一樣的情況交給穩健性檢查（robustState）。
+ * 差距小（pipeline 依設定 robust.close_pp 判斷）的時候才做穩健性檢查（robustState），結論會翻的降為中性；差距大的照初判。
  */
 export function windRule(r: N, m: N): WindState | null {
   if (!ok(r) || !ok(m)) return null;

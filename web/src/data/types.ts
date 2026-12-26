@@ -555,6 +555,8 @@ export interface Tailwind {
   /** 順風類股之間：近 12 個月月報酬相關 ≥ 門檻的分組（連通分量）、各組合的相關係數、用了哪一段月份 */
   sector_groups?: { groups: string[][]; pairs: { a: string; b: string; corr: number }[]; months?: string[] };
   sector_tail_count?: number;
+  /** 穩健性檢查的設定；close_pp＝差距幾個百分點以內才重算（舊資料沒有＝一律重算） */
+  robust?: { a_month_ends_back: number; c_months: number; close_pp?: number | null };
   sector_led_count?: number;
   /** 配置貢獻占風格領先幅度達這個比例 → 風格這一軸偏弱 */
   overlap_weak_share?: number;

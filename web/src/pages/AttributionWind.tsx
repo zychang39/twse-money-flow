@@ -2,7 +2,7 @@
  * 探索 › 研究流程・第一階段 › ① 風向（2026-11-13 順風檢查；2026-11-19 重排；2026-12-10 照規格 R1 修正，DECISIONS #476）。
  * 方法來源：Freddy《法人級選股實戰》第 2、3 則（只取方法，說明用自己的話寫）。定義見 METHODOLOGY §4.12.2。
  * - 狀態以月為單位：主要數字是本月快照（每月第一個交易日），按「已看過本月」存一份月快照。
- * - 規則沒有誤差帶：順風＝自己賺錢且贏過大盤；跟大盤差不多的情況用穩健性檢查（換三個同樣合理的設定各重算一次），結論會翻的降為中性。
+ * - 順風＝自己賺錢且贏過大盤；差距小（5 個百分點以內）的時候做穩健性檢查（換三個同樣合理的設定各重算一次），結論會翻的降為中性。
  * - 風格有兩把溫度計：ETF（狀態以它為準）與特徵籃子（延伸做法）；兩者不一致 → 中性。掛牌未滿 12 個月的 ETF 寫「資料不足」。
  * - 類股有兩個數字：類股報酬指數與排除最大權值股的等權籃子；兩者狀態不同＝權值股帶動，不計入順風數。
  * 用途是排研究的優先順序，不是策略訊號；文案只描述狀態，不暗示動作。
@@ -142,6 +142,7 @@ export function WindPane({ f, tw }: { f: AttrFactors; tw: Tailwind }) {
     ...(movedSectors.length > 3 ? [`另有 ${movedSectors.length - 3} 個類股`] : []),
   ];
   const seenAt = research?.acks[`month:${month}`] ?? null;
+  const closePp = tw.robust?.close_pp ?? 5;
   const markSeen = () => { void updateResearch((s) => saveMSnapshot(s, { month, seenAt: new Date().toISOString(), snap: currentSnapshot(tw) })); };
   return (
     <div class="seg-pane" data-testid="attr-wind">
@@ -150,7 +151,7 @@ export function WindPane({ f, tw }: { f: AttrFactors; tw: Tailwind }) {
           <p>選公司之前，先確認它所屬的那一類股票現在有沒有被市場獎勵。這一步最便宜：查幾個數字，一個月做一次就夠（方法來源：第 2、3 則）。</p>
           <p>每一類查兩個數字：自己過去 12 個月的含息報酬 r、同期大盤的含息報酬 m（期間含最近一個月；大盤固定用發行量加權股價報酬指數）。順風＝r 大於 0 而且大於 m；中性＝r 大於 0 但沒有大於 m；逆風＝r 小於等於 0（大盤更差也不升級，只另外註記「相對強勢但絕對為負」）。</p>
           <p>狀態以月為單位：數字每天都算得出來，但這一頁顯示的是本月快照（每月第一個交易日收盤後）。按「已看過本月」會把這份快照存下來，之後可以回頭對照。</p>
-          <p>不另訂誤差帶。跟大盤差不多的情況改用穩健性檢查：把期間終點改成前一個月底、換另一個溫度計、把形成期改成 6 個月，各重算一次；三次裡有一次結論會翻，就寫成「中性（差距在誤差內）」。</p>
+          <p>跟大盤（或離 0）只差 {closePp} 個百分點以內時，多做一次穩健性檢查：把期間終點改成前一個月底、換另一個溫度計、把形成期改成 6 個月，各重算一次；三次裡有一次結論會翻，就寫成「中性（差距在誤差內）」。</p>
           <p>狀態換了只是紀錄：先記下來，再回頭看優勢池裡受影響的公司。{RULE_NOTE}。</p>
         </>}>
         <Card>
@@ -205,13 +206,13 @@ function StyleSection({ tw, rows, nameOf }: { tw: Tailwind; rows: TagRow[]; name
       info={<>
         <p>風格有兩把溫度計。第一把是風格 ETF（第 2 則對照表的台股那一欄）：橫條就是它過去 12 個月的含息報酬，狀態以它為準。台股的風格 ETF 多半混了幾個條件，所以點一列可以看它追蹤的指數、選股條件與掛牌日；掛牌未滿 12 個月的寫「資料不足」，不拿較短的期間頂替。</p>
         <p>第二把是特徵籃子（圓點；延伸做法）：直接看特徵。全市場排除金融保險、上市未滿一年、日均成交金額最低的 20% 之後，依特徵排序取前 20%、等權，每月快照日重排一次，報酬用持有當時的成分計算。兩把溫度計的狀態不同時寫「兩把溫度計不一致」，這一種風格算中性。</p>
-        <p>圖的讀法：兩條直線是 0 與大盤。橫條過了大盤那條線＝順風，停在兩條線之間＝中性，往 0 的左邊＝逆風。初判順風的還要過穩健性檢查，結論會翻的寫「中性（差距在誤差內）」。</p>
+        <p>圖的讀法：兩條直線是 0 與大盤。橫條過了大盤那條線＝順風，停在兩條線之間＝中性，往 0 的左邊＝逆風。差距小的還要過穩健性檢查，結論會翻的寫「中性（差距在誤差內）」。</p>
         <p>學術上的因子是「一籃作多、另一籃放空」的報酬差，大盤的漲跌抵消掉了；ETF 與特徵籃子都只有作多的那一半，報酬裡混著大盤與它多配的產業。{RULE_NOTE}。</p>
       </>}>
       <Conclusion>{tails.length ? `順風：${tails.map((s) => s.label).join('、')}` : '沒有順風的風格'}</Conclusion>
       <Legend rm={rm} dot={hasBasket ? '特徵籃子（延伸做法）' : undefined} />
       <Piles piles={piles} scale={scale} kind="style" onOpen={(k) => setSel(k as StyleKey)} />
-      <p class="ds-line">狀態以 ETF 為準；點一列看編製規則、兩把溫度計與三次重算的數字。{RULE_NOTE}。</p>
+      <p class="ds-line">狀態以 ETF 為準；點一列看編製規則、兩把溫度計與重算的數字。{RULE_NOTE}。</p>
       <Sheet open={!!st} onClose={() => setSel(null)} title={st ? `${st.label}・${st.etf} ${st.name ?? ''}` : ''} detent="full">
         {st ? <StyleDetail st={st} tw={tw} rows={rows} nameOf={nameOf} /> : null}
       </Sheet>
@@ -222,9 +223,9 @@ function StyleSection({ tw, rows, nameOf }: { tw: Tailwind; rows: TagRow[]; name
 /** 例子：前幾檔的名稱（依 ETF 權重或市值；依規則產生，非推薦） */
 const examples = (cs: { code: string }[], nameOf: (c: string) => string, n = 3) => cs.slice(0, n).map((c) => nameOf(c.code)).join('、');
 
-/** 穩健性檢查的三次重算（初判順風或逆風才有） */
+/** 穩健性檢查的三次重算（初判順風或逆風、而且差距小才有） */
 function Checks({ t, raw }: { t: Pick<WindStyle, 'checks' | 'why'>; raw: WindState | null }) {
-  if (!t.checks?.length) return null;
+  if (!t.checks?.length) return raw === 'tail' || raw === 'head' ? <p class="ds-line" data-testid="wind-checks-skip">差距夠大，不需要換設定重算。</p> : null;
   return (
     <>
       <p class="wind-pile-h ui-foot"><strong>穩健性檢查</strong><span class="ui-muted">・初判{raw ? WIND_TEXT[raw] : '—'}，換三個設定各重算一次</span></p>

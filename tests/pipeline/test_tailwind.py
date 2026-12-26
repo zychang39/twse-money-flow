@@ -137,7 +137,7 @@ def test_robust_state_led_and_corr_groups():
     assert T.chained({**monthly, snaps[5]: None}, snaps, 12, 12) is None and T.chained(monthly, snaps, 11, 12) is None
 
 
-def _wind_case(crash_after_snapshot: bool = False):
+def _wind_case(crash_after_snapshot: bool = False, close_pp: float | None = None):
     """合成資料：大盤每月約 +1%；六個類股與三檔風格 ETF，各自對應一種情況。"""
     dates = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2024-01-01", "2026-03-13")]
     n = len(dates)
@@ -197,6 +197,7 @@ def _wind_case(crash_after_snapshot: bool = False):
     )
     cfg = {
         **T.settings(),
+        "robust": {**T.settings()["robust"], "close_pp": close_pp},  # None＝一律重算
         "styles": [
             {"key": "value", "label": "價值", "etf": "E1", "index": "不存在的指數", "rule": "示範規則", "mix": "示範"},
             {"key": "quality", "label": "品質", "etf": "E2", "index": "甲類報酬指數"},
@@ -228,6 +229,22 @@ def _wind_case(crash_after_snapshot: bool = False):
         baskets=baskets,
     )
     return tw, dates, t
+
+
+def test_only_close_calls_are_rechecked():
+    """差距小（close_pp 以內）才重算；差距大的照初判，權值股帶動另外判斷。"""
+    assert T.settings()["robust"]["close_pp"] == 5
+    assert T.is_close("tail", 0.25, 0.20, 5) and not T.is_close("tail", 0.251, 0.20, 5)
+    assert T.is_close("head", -0.05, 0.20, 5) and not T.is_close("head", -0.06, 0.20, 5)
+    assert not T.is_close("neutral", 0.1, 0.1, 5) and T.is_close("tail", 0.9, 0.1, None)
+    tw, _, _ = _wind_case(close_pp=0.0)
+    sec = {x["key"]: x for x in tw["sectors"]}
+    assert tw["robust"]["close_pp"] == 0.0
+    # 丙、己領先大盤：不重算就照初判；甲仍標權值股帶動，不計入順風數
+    for key in ("甲", "丙", "己"):
+        assert sec[key]["state"] == "tail" and sec[key]["checks"] == [] and sec[key]["why"] is None
+    assert sec["甲"]["led"] and tw["sector_led_count"] == 1
+    assert tw["sector_tail_count"] == sum(s["state"] == "tail" and not s["led"] for s in tw["sectors"]) == 5
 
 
 def test_build_snapshot_robustness_led_and_groups():
