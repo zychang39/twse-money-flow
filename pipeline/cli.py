@@ -11,6 +11,8 @@ import logging
 import os
 import sys
 import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -94,172 +96,219 @@ def _truthy(value: str | bool | None) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes"}
 
 
+@dataclass
+class Outcome:
+    """一種任務跑完的結果：寫進執行摘要的內容、要不要部署、是不是只重算融資。"""
+
+    extra: dict[str, object] = field(default_factory=dict)
+    deploy: bool = False
+    quick: bool = False
+
+
+def _ref() -> str:
+    return os.environ.get("GITHUB_REF_NAME", "main")
+
+
+def _dispatch(inputs: dict[str, str]) -> bool:
+    from pipeline.notify.github import dispatch_workflow
+
+    return dispatch_workflow("data.yml", inputs, ref=_ref())
+
+
+def _sources(args: argparse.Namespace) -> list[str] | None:
+    return [s.strip() for s in (args.source or "").split(",") if s.strip()] or None
+
+
+def _run_daily(ctx: Any, args: argparse.Namespace) -> Outcome:
+    from pipeline import tasks
+
+    tasks.task_daily(ctx, _sources(args))
+    return Outcome(deploy=True)
+
+
+def _run_stage(ctx: Any, args: argparse.Namespace) -> Outcome:
+    from pipeline.stages import run_stage
+
+    return Outcome(run_stage(ctx, args.stage), deploy=True)
+
+
+def _run_catchup(ctx: Any, args: argparse.Namespace) -> Outcome:
+    extra = run_catchup_task(ctx, args)
+    deploy = bool(extra.get("progressed"))
+    # 2026-10-20：這一次只補到融資 → 快速部署（只重算融資增減，約數分鐘上線）
+    return Outcome(extra, deploy=deploy, quick=deploy and bool(extra.get("quick")))
+
+
+def _run_probe(ctx: Any, args: argparse.Namespace) -> Outcome:
+    return Outcome(run_probe(ctx, args))
+
+
+def _run_kbar(ctx: Any, args: argparse.Namespace) -> Outcome:
+    from pipeline import tasks_kbar
+
+    extra = tasks_kbar.run_kbar(ctx)
+    # 清單沒跑完（時間預算用完、斷路器）且有前進 → 觸發下一段接續。2026-10-08：只在最後一段（或接續觸發失敗）部署——
+    # 原本每段都部署（一天 3～4 次、每次 20～30 分鐘），佔住部署佇列，補抓的資料要排在後面。
+    # 2026-10-12：只剩請求失敗的代號時不接續（立刻重試只會再失敗），由補抓任務稍後重試
+    if extra.get("unfinished") and extra.get("progressed") and args.chain:
+        extra["chained"] = _dispatch({"task": "kbar"})
+    return Outcome(extra, deploy=kbar_should_deploy(extra))
+
+
+def _run_periodic(ctx: Any, args: argparse.Namespace) -> Outcome:
+    from pipeline import tasks
+
+    tasks.task_periodic(ctx, _sources(args))
+    extra: dict[str, object] = {}
+    chain_fin_detail(ctx, args, extra)
+    return Outcome(extra, deploy=True)
+
+
+def chain_fin_detail(ctx: Any, args: argparse.Namespace, extra: dict[str, object]) -> None:
+    """個別公司完整財報（fin_detail）這一次沒補完（每次執行有請求上限）→ 觸發回補接力，補到齊為止。
+
+    只在這一次真的有跑、而且有前進時接力（來源連不上時不重複觸發）。
+    """
+    ran_ok = any(r["source"] == "fin_detail" and r["status"] == "ok" for r in ctx.results)
+    left = int((ctx.manifest.get("fin_detail") or {}).get("remaining") or 0)
+    if left and ran_ok and args.chain:
+        extra["fin_detail_chained"] = _dispatch({"task": "backfill", "source": "fin_detail"})
+
+
+def _run_backfill(ctx: Any, args: argparse.Namespace) -> Outcome:
+    """回補（backfill）與全市場集保回補（holders_backfill）：分段執行、交易日 13:30–22:30 不開始新的一段。"""
+    from pipeline import tasks, tasks_advanced
+
+    task, sources = args.task, _sources(args)
+    end = _date(args.end) or now_tpe().date()
+    start = _date(args.start) or tasks.default_backfill_start(sources, end)
+    refresh = _truthy(args.refresh)
+    pending_key = "backfill_pending" if task == "backfill" else f"{HOLDERS_TASK}_pending"
+    tasks.load_calendar(ctx, [ctx.today.year], fetch_missing=False)
+    if in_quiet_window(ctx.now, ctx.calendar):
+        # E-05：每日任務時段不開始新的一段；記下待續的參數，之後由 resume 觸發
+        src = args.source or ""
+        if task == HOLDERS_TASK and src.startswith("lane="):
+            # 平行的每一道延後時都記同一個分派者（lanes=n），接續時一次觸發全部道次，不會互相覆蓋待續槽
+            src = f"lanes={src.split('/')[-1]}"
+        ctx.manifest[pending_key] = {
+            "task": task,
+            "source": src,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "refresh": refresh,
+            "ref": _ref(),
+            "deferred_at": ctx.now.isoformat(timespec="minutes"),
+        }
+        log.info("交易日 13:30–22:30 不開始回補分段，已記錄待續，22:40 自動接續")
+        return Outcome({"deferred": True})
+    ctx.manifest.pop(pending_key, None)
+    if ctx.deadline is None or ctx.deadline - time.monotonic() > BACKFILL_SEGMENT_MINUTES * 60:
+        ctx.deadline = time.monotonic() + BACKFILL_SEGMENT_MINUTES * 60
+    if task == HOLDERS_TASK:
+        lane = tasks_advanced.parse_lane(args.source)
+        n = tasks_advanced.parse_lanes(args.source, HOLDERS_LANES)
+        if lane is None and n > 1:
+            # v3 M0：分派者（空白或 lanes=n）只觸發 n 道平行回補，各自一個 concurrency group
+            sent = [_dispatch({"task": task, "source": f"lane={k}/{n}"}) if args.chain else False for k in range(n)]
+            return Outcome({"spawned": n, "chained": all(sent)})
+        out = Outcome(tasks_advanced.run_tdcc_full(ctx, lane=lane))  # 不部署；每日任務下次部署時自動用上新資料
+    else:
+        extra = tasks.task_backfill(ctx, sources, start, end, refresh=refresh)
+        out = Outcome(extra, deploy=not extra.get("remaining"))
+    # 重抓（refresh）不自動接續：下一輪會從最近的日期重抓起，無法前進；剩餘量請縮小區間後再執行
+    if out.extra.get("remaining") and out.extra.get("progressed") and args.chain and not refresh:
+        inputs = {"task": task, "source": args.source or "", "end": end.isoformat()}
+        inputs["start"] = str(out.extra.get("next_start") or start.isoformat())
+        out.extra["chained"] = _dispatch(inputs)
+    return out
+
+
+#: 任務 → 怎麼跑。共用的開頭與收尾（讀寫 manifest、執行摘要、輸出）都在 cmd_run
+TASKS: dict[str, Callable[[Any, argparse.Namespace], Outcome]] = {
+    "daily": _run_daily,
+    "stage": _run_stage,
+    "catchup": _run_catchup,
+    "probe": _run_probe,
+    "kbar": _run_kbar,
+    "periodic": _run_periodic,
+    "backfill": _run_backfill,
+    HOLDERS_TASK: _run_backfill,
+}
+
+
+def resolve_task(args: argparse.Namespace) -> str:
+    """手動指定的任務優先；排程觸發的依 SCHEDULE_TASKS。"""
+    return str(args.task or SCHEDULE_TASKS.get((args.schedule or "").strip(), "daily"))
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     from pipeline import tasks
 
-    task = args.task or SCHEDULE_TASKS.get((args.schedule or "").strip(), "daily")
+    task = resolve_task(args)
     if task == "alerts":  # 盤中提醒不碰 data 分支
         return cmd_alerts(args)
     if task == "resume":
         return cmd_resume(args)
-    stage = None
     if task.startswith("stage:"):
-        task, stage = "stage", task.split(":", 1)[1]
+        task, args.stage = "stage", task.split(":", 1)[1]
     elif task == "stage":
-        stage = getattr(args, "stage", "") or "credit"
-    sources = [s.strip() for s in (args.source or "").split(",") if s.strip()] or None
+        args.stage = getattr(args, "stage", "") or "credit"
     store = DataStore(args.data_dir)
     ctx = tasks.RunContext(store=store, client=PoliteClient.from_config(), now=now_tpe())
     ctx.manifest = store.load_manifest()
     if args.max_minutes:
         ctx.deadline = time.monotonic() + float(args.max_minutes) * 60
-    extra: dict[str, object] = {}
-    deploy = "false"
-    quick = "false"
+    args.task = task
+    out = Outcome()
     try:
-        if task == "daily":
-            tasks.task_daily(ctx, sources)
-            deploy = "true"
-        elif task == "stage":
-            from pipeline.stages import run_stage
-
-            extra = run_stage(ctx, str(stage))
-            deploy = "true"
-        elif task == "catchup":
-            extra = run_catchup_task(ctx, args)
-            deploy = "true" if extra.get("progressed") else "false"
-            # 2026-10-20：這一次只補到融資 → 快速部署（只重算融資增減，約數分鐘上線）
-            quick = "true" if deploy == "true" and extra.get("quick") else "false"
-        elif task == "probe":
-            extra = run_probe(ctx, args)
-        elif task == "kbar":
-            from pipeline import tasks_kbar
-
-            extra = tasks_kbar.run_kbar(ctx)
-            # 清單沒跑完（時間預算用完、斷路器）且有前進 → 觸發下一段接續。2026-10-08：只在最後一段（或接續觸發失敗）部署——
-            # 原本每段都部署（一天 3～4 次、每次 20～30 分鐘），佔住部署佇列，補抓的資料要排在後面。
-            # 2026-10-12：只剩請求失敗的代號時不接續（立刻重試只會再失敗），由補抓任務稍後重試
-            if extra.get("unfinished") and extra.get("progressed") and args.chain:
-                from pipeline.notify.github import dispatch_workflow
-
-                extra["chained"] = dispatch_workflow(
-                    "data.yml", {"task": "kbar"}, ref=os.environ.get("GITHUB_REF_NAME", "main")
-                )
-            deploy = "true" if kbar_should_deploy(extra) else "false"
-        elif task == "periodic":
-            tasks.task_periodic(ctx, sources)
-            deploy = "true"
-            # 個別公司完整財報（fin_detail）這一次沒補完（每次執行有請求上限）→ 觸發回補接力，補到齊為止
-            # 只在這一次真的有跑、而且有前進時接力（來源連不上時不重複觸發）
-            ran_ok = any(r["source"] == "fin_detail" and r["status"] == "ok" for r in ctx.results)
-            left = int((ctx.manifest.get("fin_detail") or {}).get("remaining") or 0)
-            if left and ran_ok and args.chain:
-                from pipeline.notify.github import dispatch_workflow
-
-                extra["fin_detail_chained"] = dispatch_workflow(
-                    "data.yml",
-                    {"task": "backfill", "source": "fin_detail"},
-                    ref=os.environ.get("GITHUB_REF_NAME", "main"),
-                )
-        elif task in ("backfill", HOLDERS_TASK):
-            end = _date(args.end) or now_tpe().date()
-            start = _date(args.start) or tasks.default_backfill_start(sources, end)
-            refresh = _truthy(args.refresh)
-            pending_key = "backfill_pending" if task == "backfill" else f"{HOLDERS_TASK}_pending"
-            tasks.load_calendar(ctx, [ctx.today.year], fetch_missing=False)
-            if in_quiet_window(ctx.now, ctx.calendar):
-                # E-05：每日任務時段不開始新的一段；記下待續的參數，由 22:40 的 resume 排程觸發
-                src = args.source or ""
-                if task == HOLDERS_TASK and src.startswith("lane="):
-                    # 平行的每一道延後時都記同一個分派者（lanes=n），22:40 接續時一次觸發全部道次，不會互相覆蓋待續槽
-                    src = f"lanes={src.split('/')[-1]}"
-                ctx.manifest[pending_key] = {
-                    "task": task,
-                    "source": src,
-                    "start": start.isoformat(),
-                    "end": end.isoformat(),
-                    "refresh": refresh,
-                    "ref": os.environ.get("GITHUB_REF_NAME", "main"),
-                    "deferred_at": ctx.now.isoformat(timespec="minutes"),
-                }
-                log.info("交易日 13:30–22:30 不開始回補分段，已記錄待續，22:40 自動接續")
-                extra = {"deferred": True}
-                raise _Deferred
-            ctx.manifest.pop(pending_key, None)
-            if ctx.deadline is None or ctx.deadline - time.monotonic() > BACKFILL_SEGMENT_MINUTES * 60:
-                ctx.deadline = time.monotonic() + BACKFILL_SEGMENT_MINUTES * 60
-            if task == HOLDERS_TASK:
-                from pipeline import tasks_advanced
-                from pipeline.notify.github import dispatch_workflow
-
-                lane = tasks_advanced.parse_lane(args.source)
-                n = tasks_advanced.parse_lanes(args.source, HOLDERS_LANES)
-                deploy = "false"  # 回補不部署；每日任務下次部署時自動用上新資料
-                if lane is None and n > 1:
-                    # v3 M0：分派者（空白或 lanes=n）只觸發 n 道平行回補，各自一個 concurrency group
-                    ref = os.environ.get("GITHUB_REF_NAME", "main")
-                    sent = [
-                        dispatch_workflow("data.yml", {"task": task, "source": f"lane={k}/{n}"}, ref=ref)
-                        if args.chain
-                        else False
-                        for k in range(n)
-                    ]
-                    extra = {"spawned": n, "chained": all(sent)}
-                    raise _Deferred
-                extra = tasks_advanced.run_tdcc_full(ctx, lane=lane)
-            else:
-                extra = tasks.task_backfill(ctx, sources, start, end, refresh=refresh)
-                deploy = "true" if not extra.get("remaining") else "false"
-            # 重抓（refresh）不自動接續：下一輪會從最近的日期重抓起，無法前進；剩餘量請縮小區間後再執行
-            if extra.get("remaining") and extra.get("progressed") and args.chain and not refresh:
-                from pipeline.notify.github import dispatch_workflow
-
-                inputs = {"task": task, "source": args.source or "", "end": end.isoformat()}
-                inputs["start"] = str(extra.get("next_start") or start.isoformat())
-                ok = dispatch_workflow("data.yml", inputs, ref=os.environ.get("GITHUB_REF_NAME", "main"))
-                extra["chained"] = ok
-        else:
+        if task not in TASKS:
             log.error("未知任務：%s", task)
             return 2
-    except _Deferred:
-        pass
-    finally:
-        summary = tasks.append_run(ctx, task, extra)
+        out = TASKS[task](ctx, args)
+    finally:  # 中途失敗也要存下已經抓到的進度與執行摘要
+        summary = tasks.append_run(ctx, task, out.extra)
         store.save_manifest(ctx.manifest)
         Path(args.data_dir, "last_run.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8"
         )
-    # 每日任務的最後一次（台北 20:30 後）部署完成時推播 Telegram 日報。
-    # E-06：今天休市（或同一交易日已推播過）不推播，避免重送前一個交易日的內容
-    digest = "false"
-    stage_digest = False
+    digest = digest_due(ctx, task, args, out.extra)
+    if digest:
+        store.save_manifest(ctx.manifest)
+    _gh_output(
+        task=task,
+        failed="true" if ctx.failures else "false",
+        deploy="true" if out.deploy else "false",
+        quick="true" if out.quick else "false",
+        digest="true" if digest else "false",
+        remaining=out.extra.get("remaining", 0),
+    )
+    return 0
+
+
+def digest_due(ctx: Any, task: str, args: argparse.Namespace, extra: dict[str, object]) -> bool:
+    """每日任務的最後一次（台北 20:30 後）部署完成時推播 Telegram 日報；同一交易日只推一次。
+
+    E-06：今天休市（或同一交易日已推播過）不推播，避免重送前一個交易日的內容。
+    """
+    ready = task == "daily" and ctx.is_final_run
     if task == "stage":
         from pipeline.stages import schedule
 
-        stage_digest = bool(schedule()["stages"][str(stage)].get("digest"))
+        ready = bool(schedule()["stages"][str(args.stage)].get("digest"))
     if task == "catchup":
-        # 今天的三大法人這一次才補齊 → 推播日報（同一交易日只推一次）
+        # 今天的三大法人這一次才補齊 → 推播日報
         fixed = extra.get("fixed")
-        stage_digest = (
+        ready = (
             isinstance(fixed, list)
             and "insti" in fixed
             and ctx.manifest.get("last_target_date") == ctx.today.isoformat()
         )
-    if (task == "daily" and ctx.is_final_run) or stage_digest:
-        target = ctx.manifest.get("last_target_date")
-        if should_send_digest(target, ctx.today.isoformat(), ctx.manifest.get("digest_date")):
-            digest = "true"
-            ctx.manifest["digest_date"] = target
-            store.save_manifest(ctx.manifest)
-    _gh_output(
-        task=task,
-        failed="true" if ctx.failures else "false",
-        deploy=deploy,
-        quick=quick,
-        digest=digest,
-        remaining=extra.get("remaining", 0),
-    )
-    return 0
+    target = ctx.manifest.get("last_target_date")
+    if not ready or not should_send_digest(target, ctx.today.isoformat(), ctx.manifest.get("digest_date")):
+        return False
+    ctx.manifest["digest_date"] = target
+    return True
 
 
 def run_catchup_task(ctx: Any, args: argparse.Namespace) -> dict[str, object]:
@@ -354,10 +403,6 @@ def run_probe(ctx: Any, args: argparse.Namespace) -> dict[str, object]:
     if left and now_tpe() < probe._at(today, probe.END) and args.chain:
         chained = dispatch_workflow("data.yml", {"task": "probe"}, ref=ref)
     return {"probe": found, "remaining": left, "chained": chained}
-
-
-class _Deferred(Exception):
-    """回補分段延後（每日任務時段）。"""
 
 
 def cmd_resume(args: argparse.Namespace) -> int:
