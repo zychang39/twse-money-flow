@@ -9,7 +9,7 @@ import {
   incremental, incrementalOf, investedCapital, mergerYears, peerPosition, rdCapital, reverseThreshold, roicOf, roicSeries, taxRateOf, verdictDirection,
   verdictExpansion, verdictLevel, versionRange, yearlySplit,
 } from './roic';
-import { allocationTerm, corrGroups, ledByTop, overlapOf, relStrong, robustState, windRule } from './wind';
+import { overlapOf } from './wind';
 
 // 驗收數字與 pytest 共用（tests/pipeline/test_research_core.py）
 const G = JSON.parse(readFileSync(new URL('../../../../tests/fixtures/golden/research_m1.json', import.meta.url), 'utf8'));
@@ -59,44 +59,18 @@ describe('M1 驗收數字（規格第 7 節）', () => {
     expect(impliedGrowth(100, 125.6, 0.09, 0.15)).toBeNull(); // 價格低到解不出正常範圍的成長率
     expect(impliedGrowth(2069, -1, 0.09, 0.15)).toBeNull();
   });
-  it('配置貢獻：超配 8 個百分點、類股領先 14 個百分點 → 1.1；扣掉類股的動能 +44 與 +14 → +30', () => {
-    expect(r1(allocationTerm(G.allocation.overweight_pp, G.allocation.sector_lead_pp))).toBe(G.allocation.contribution_pp);
+  it('扣掉類股的動能 +44 與 +14 → +30', () => {
     expect(Math.round((momentumNet(G.momentum_net.stock_rel_pp / 100, G.momentum_net.sector_rel_pp / 100) as number) * 100)).toBe(G.momentum_net.net_pp);
-  });
-  it('順風規則：大盤 −10%、類股 −5% → 逆風（附「相對強勢但絕對為負」）；跟大盤一樣算中性', () => {
-    for (const c of G.wind) {
-      expect(windRule(c.r, c.m)).toBe(c.state);
-      expect(relStrong(c.r, c.m)).toBe(c.rel_strong);
-    }
-    expect(windRule(null, 0.1)).toBeNull();
   });
 });
 
-describe('風向：穩健性、權值股帶動、重疊', () => {
-  it('初判順風，三次重算有一次不是順風 → 中性；逆風只看 a、c', () => {
-    const mk = (key: 'a' | 'b' | 'c', state: 'tail' | 'neutral' | 'head' | null) => ({ key, r: 0.1, m: 0.1, state });
-    expect(robustState('tail', [mk('a', 'tail'), mk('b', 'tail'), mk('c', 'tail')])).toEqual({ state: 'tail', downgraded: false });
-    expect(robustState('tail', [mk('a', 'tail'), mk('b', 'neutral'), mk('c', 'tail')])).toEqual({ state: 'neutral', downgraded: true });
-    expect(robustState('tail', [mk('a', 'tail'), mk('b', null), mk('c', 'tail')]).state).toBe('tail'); // 沒有第二個溫度計不列入
-    expect(robustState('head', [mk('a', 'head'), mk('b', 'tail'), mk('c', 'head')]).state).toBe('head');
-    expect(robustState('head', [mk('a', 'neutral'), mk('c', 'head')])).toEqual({ state: 'neutral', downgraded: true });
-    expect(robustState('neutral', [mk('a', 'tail')]).state).toBe('neutral');
-  });
-  it('類股兩個數字的狀態不同 → 權值股帶動；風格與類股的重疊', () => {
-    expect(ledByTop('tail', 'neutral')).toBe(true);
-    expect(ledByTop('tail', 'tail')).toBe(false);
-    expect(ledByTop('tail', null)).toBe(false);
+describe('風向：風格與類股的重疊', () => {
+  it('超配前三名裡有順風類股 → 有重疊；配置貢獻占領先幅度 80% 以上 → 風格這一軸偏弱', () => {
     const o = overlapOf([{ s: '資訊科技', state: 'tail' }, { s: '金融', state: 'neutral' }, { s: '工業', state: 'tail' }], 0.034, 0.04);
     expect(o.sectors).toEqual(['資訊科技', '工業']);
     expect(o.weak).toBe(true); // 配置貢獻占領先幅度 85% ≥ 80%
     expect(overlapOf([], 0.011, 0.04).weak).toBe(false);
     expect(overlapOf([], 0.011, -0.02).share).toBeNull(); // 風格沒有領先大盤就不算占比
-  });
-  it('順風類股之間：月報酬相關 ≥ 0.7 的連成一組', () => {
-    const a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((v) => v / 100);
-    const b = a.map((v) => v * 2 + 0.001);
-    const c = [3, -2, 5, -4, 1, -6, 2, -1, 4, -3, 6, -5].map((v) => v / 100);
-    expect(corrGroups([{ key: 'A', m: a }, { key: 'B', m: b }, { key: 'C', m: c }])).toEqual([['A', 'B']]);
   });
 });
 

@@ -914,3 +914,7 @@
 - **改法**：首頁改成延後載入（跟主程式同時下載、分開執行）；收尾時另存 `summary_core.json`、`esb_core.json`、`strategies_lite.json`（`pipeline/derive/light.py`），簡報、探索、流程頁只讀精簡檔；研究桌沒有公司時不下載公司研究的大檔。有研究筆記的人仍讀完整清單，因為推翻條件可以用任何欄位。
 - 完整檔照樣輸出，其他頁面不變。瀏覽器測試把精簡檔擋掉、改讀完整檔，四個頁面的文字一字不差。
 - **同一台機器、同一份真實資料、CPU 降速 4 倍、取 5 次中位數**（M9 → M10）：最長工作 274 → 94 毫秒、長工作合計 684 → 353 毫秒、首次畫面 516 → 316 毫秒；手機網路下主角數字出現 2.95 → 2.63 秒；下載 1,317 → 523 KB。
+
+### #494 清掉只有測試在用的前端程式（2026-12-27，M10；使用者同意，第 7 題）
+- 移除 `web/src/lib/` 的 `conclusion`、`heroSeries`、`importer`、`impulse`、`verdict`，以及 `lib/research/wind.ts` 的 `windRule`、`relStrong`、`robustState`、`ledByTop`、`allocationTerm`、`corrGroups`（連同只給它用的 `corr`），和它們的測試。畫面早就不用。
+- 還在用的函式的測試都留著：`windowCoverageNote` 改成直接給視窗；順風規則的共用驗收數字改由 pytest 驗（規則只在 pipeline 算一次）。

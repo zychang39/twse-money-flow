@@ -1,4 +1,3 @@
-import { heroWindows } from './heroSeries';
 import { describe, expect, it } from 'vitest';
 import { countValid, coverage, coverageNote, segments, windowCoverageNote } from './series';
 import { sliceWindow, periodStart } from './periods';
@@ -80,15 +79,11 @@ describe('#9 主角走勢圖的「資料累積中」', () => {
     const d = new Date(t);
     if (d.getUTCDay() % 6 !== 0) days.push(d.toISOString().slice(0, 10));
   }
-  const closes = days.map((_, i) => 100 + i * 0.1);
-  const af = days.map(() => 1);
-  it('5Y、10Y、ALL（週線取樣）都寫同一個交易日數，日期帶年份', () => {
-    const notes = (['5Y', '10Y'] as const).map((p) => windowCoverageNote(heroWindows(days, closes, af, p).adj!));
-    for (const n of notes) expect(n).toBe('資料累積中：目前只有 595 個交易日（自 2024/4/11 起），所選期間超過可用資料');
-    // 10Y 的視窗本身只有約 128 個週線點
-    expect(heroWindows(days, closes, af, '10Y').adj!.dates.length).toBeLessThan(140);
+  it('5Y（週線取樣，點數比較少）與日線都寫同一個交易日數，日期帶年份', () => {
+    const weekly = { dates: days.filter((_, i) => i % 5 === 0), truncated: true, span: { days: days.length, since: days[0] } };
+    for (const win of [weekly, { dates: days, truncated: true }]) expect(windowCoverageNote(win)).toBe('資料累積中：目前只有 595 個交易日（自 2024/4/11 起），所選期間超過可用資料');
   });
   it('資料足夠（不截斷）→ null', () => {
-    expect(windowCoverageNote(heroWindows(days, closes, af, '1Y').adj!)).toBeNull();
+    expect(windowCoverageNote({ dates: days.slice(-245), truncated: false })).toBeNull();
   });
 });
