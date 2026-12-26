@@ -6,7 +6,6 @@ import { AmbientLayer, Dock } from './components/Chrome';
 import { Footer } from './components/Footer';
 import { HelpHost } from './components/kit';
 import { lazy } from './lazy';
-import Tonight from './pages/Tonight';
 import Placeholder from './pages/Placeholder';
 import { subscribe } from './db/db';
 import { BackupReminder } from './components/BackupReminder';
@@ -15,6 +14,8 @@ import { getUpdater, subscribeUpdate, updateState, type UpdateState } from './li
 import { onTermRead } from './components/kit';
 import { trackTerm } from './lib/flowTrack';
 
+// M10：首頁也延後執行：先畫外框，首頁的程式在下一個工作才跑（build/page-preload 讓它跟主程式同時下載）
+const Tonight = lazy(() => import('./pages/Tonight'));
 const Mine = lazy(() => import('./pages/Mine'));
 const Stock = lazy(() => import('./pages/Stock'));
 const Explore = lazy(() => import('./pages/Explore'));

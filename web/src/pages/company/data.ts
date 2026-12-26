@@ -1,6 +1,6 @@
 /** 公司研究共用的讀取：幾家公司的模型（名單、研究桌、今日流程）、從名單或研究桌打開時的上一家／下一家。 */
 import { useMemo } from 'preact/hooks';
-import { loadAttrTags, loadAttrTailwind, loadCompanyFlags, loadResearchMetrics, loadResearchStock, loadShortlist, loadSummary } from '../../data/api';
+import { loadAttrTags, loadAttrTailwind, loadCompanyFlags, loadResearchMetrics, loadResearchStock, loadShortlist, loadSummaryCore } from '../../data/api';
 import { useDesk } from '../../db/desk';
 import { useResearch } from '../../db/research';
 import { useAsync } from '../../hooks';
@@ -14,10 +14,12 @@ import { useScreen } from '../vincent/shared';
 
 /** 一次讀好幾家（研究桌通常 1–10 家） */
 export function useModels(codes: string[]): { loading: boolean; models: Map<string, CompanyModel> } {
-  const screen = useScreen();
-  const flags = useAsync(loadCompanyFlags, []);
-  const metrics = useAsync(loadResearchMetrics, []);
-  const summary = useAsync(loadSummary, []);
+  // 一家都沒有就不下載（簡報、流程頁每次都會走到這裡）
+  const on = codes.length > 0;
+  const screen = useScreen(on);
+  const flags = useAsync(() => (on ? loadCompanyFlags() : Promise.resolve(null)), [on]);
+  const metrics = useAsync(() => (on ? loadResearchMetrics() : Promise.resolve(null)), [on]);
+  const summary = useAsync(() => (on ? loadSummaryCore() : Promise.resolve(null)), [on]);
   const research = useResearch();
   const stocks = useAsync(() => Promise.all(codes.map((c) => loadResearchStock(c).catch(() => null))), [codes.join()]);
   const loading = screen.loading || flags.loading || metrics.loading || stocks.loading || !research;

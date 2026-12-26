@@ -429,6 +429,10 @@ def finish(
         meta["modules"] = runner.failed
         # 頁首「N 個資料源異常」：用到那一塊的頁面也要提示（前端 lib/health.PAGE_SOURCES）
         meta["sources_affected"] = [*meta["sources_affected"], *(f"module:{m['id']}" for m in runner.failed)]
+    # M10：首頁用的精簡檔（從上面已經定案的完整檔挑欄位）
+    from pipeline.derive import light
+
+    built["light"] = light.write(out)
     write_json(out / "meta.json", meta)
     runner.mark("收尾")
     size = len(gzip.compress((out / "summary.json").read_bytes()))

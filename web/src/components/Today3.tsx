@@ -3,7 +3,7 @@
  * 挑選規則在 lib/today3；做完 1 件連續天數就延續，全部做完另外標記。
  */
 import { useEffect, useState } from 'preact/hooks';
-import { loadAttrFactors, loadAttrStock, loadAttrTailwind, loadSummary } from '../data/api';
+import { loadAttrFactors, loadAttrStock, loadAttrTailwind, loadSummaryCore } from '../data/api';
 import type { FlowState } from '../data/useFlow';
 import { type Today3, useToday3 } from '../data/useToday3';
 import { useAsync } from '../hooks';
@@ -18,7 +18,7 @@ const SHAPE_KEY = 'tmf-today3-shape';
 const KEYS: QuizKey[] = ['market', 'sector', 'own'];
 
 async function loadQuiz(codes: string[]): Promise<Quiz | null> {
-  const [f, tw, summary] = await Promise.all([loadAttrFactors(), loadAttrTailwind(), loadSummary()]);
+  const [f, tw, summary] = await Promise.all([loadAttrFactors(), loadAttrTailwind(), loadSummaryCore()]);
   if (!f) return null;
   for (const c of codes) {
     const q = quizOf(f, await loadAttrStock(c).catch(() => null), tw, (summary.byCode.get(c)?.name as string | undefined) ?? c);

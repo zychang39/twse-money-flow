@@ -1,7 +1,7 @@
 /** 全市場摘要 + 使用者權重（設定頁可調）→ 重新計算綜合分。 */
 import { useMemo } from 'preact/hooks';
 import { useAsync, useDb } from '../hooks';
-import { loadSummary } from './api';
+import { loadSummary, loadSummaryCore } from './api';
 import { getSetting } from '../db/db';
 import { DEFAULT_WEIGHTS, composite, sameWeights, type Weights } from '../lib/scores';
 import type { StockRow } from './types';
@@ -10,8 +10,9 @@ export function useWeights(): Weights {
   return useDb(() => getSetting<Weights>('weights', DEFAULT_WEIGHTS)) ?? DEFAULT_WEIGHTS;
 }
 
-export function useScoredSummary() {
-  const summary = useAsync(loadSummary, []);
+/** core：只要清單、簡報用得到的欄位（下載量約三分之一）；null＝還不知道要哪一種，先等 */
+export function useScoredSummary(core: boolean | null = false) {
+  const summary = useAsync<Awaited<ReturnType<typeof loadSummary>> | null>(() => (core === null ? Promise.resolve(null) : core ? loadSummaryCore() : loadSummary()), [core]);
   const weights = useWeights();
   const data = useMemo(() => {
     if (!summary.data) return null;

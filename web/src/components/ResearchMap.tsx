@@ -1,6 +1,6 @@
 /** 研究地圖（2026-12-27，M8）：每研究完一家公司，點亮它的類股；點一格看那個類股研究過誰。只跟研究有關。 */
 import { useState } from 'preact/hooks';
-import { loadAttrTags, loadAttrTailwind, loadSummary } from '../data/api';
+import { loadAttrTags, loadAttrTailwind, loadSummaryCore } from '../data/api';
 import { useDesk } from '../db/desk';
 import { useResearch } from '../db/research';
 import { useAsync } from '../hooks';
@@ -13,7 +13,7 @@ import '../styles/flow.css';
 export function ResearchMap() {
   const tw = useAsync(loadAttrTailwind, []);
   const tags = useAsync(loadAttrTags, []);
-  const summary = useAsync(loadSummary, []);
+  const summary = useAsync(loadSummaryCore, []);
   const desk = useDesk(); const research = useResearch();
   const [key, setKey] = useState<string | null>(null);
   if (!tw.data || tags.loading || !desk || !research) return null;

@@ -43,7 +43,8 @@ export interface Today3 {
 
 /** null＝還在讀；failed＝全市場清單讀不到，挑不出來 */
 export function useToday3(flow: FlowState | null): Today3 | 'failed' | null {
-  const summary = useScoredSummary();
+  const count = useDb(async () => (await listTheses()).length);
+  const summary = useScoredSummary(count === null ? null : count === 0);
   const latest = useAsync(loadLatest, []);
   const cal = useAsync(() => loadJson<{ events?: TodayInput['events'] }>('calendar.json').catch(() => null), []);
   const tw = useAsync(loadAttrTailwind, []);

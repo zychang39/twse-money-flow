@@ -10,14 +10,14 @@ import { Conclusion, DataState, Term } from '../components/kit';
 import { IconChevronDown } from '../components/Icons';
 import { ThesisReminders } from '../components/ThesisReminders';
 import { Today3Card } from '../components/Today3';
-import { useAsync, useHistories, useRestoredState, useSegParam } from '../hooks';
+import { useAsync, useDb, useHistories, useRestoredState, useSegParam } from '../hooks';
 import { useScoredSummary } from '../data/useSummary';
 import { useUser } from '../data/useUser';
 import { useFlow } from '../data/useFlow';
-import { loadIndex, loadIntraday, loadJson, loadMarket, loadMeta, loadSectors } from '../data/api';
+import { loadIndex, loadIntraday, loadMarket, loadMeta, loadSectors, loadStrategiesLite } from '../data/api';
 import type { StockRow } from '../data/types';
 import { TAIEX } from '../data/types';
-import { logActivityOnce } from '../db/db';
+import { listTheses, logActivityOnce } from '../db/db';
 import { makeSnapshot, type Snapshot } from '../lib/changes';
 import { WATCH_SCOPE, snapshotRows, watchRows as watchRowsOf, watchSub, watchSummary } from '../lib/watchChanges';
 import { holdingAlerts } from '../lib/holdings';
@@ -41,12 +41,14 @@ function NameCode({ row }: { row: StockRow }) {
 }
 
 export default function Tonight() {
-  const summary = useScoredSummary();
+  // 研究筆記的推翻條件可以用任何欄位：有筆記的人才讀完整的清單
+  const theses = useDb(async () => (await listTheses()).length);
+  const summary = useScoredSummary(theses === null ? null : theses === 0);
   const market = useAsync(loadMarket, []);
   const index = useAsync(loadIndex, []);
   const intraday = useAsync(() => loadIntraday().then((d) => ({ d, failed: false })).catch(() => ({ d: null, failed: true })), []);
   const meta = useAsync(loadMeta, []);
-  const strategies = useAsync(() => loadJson<StrategiesLite>('strategies.json').catch(() => null), []);
+  const strategies = useAsync<StrategiesLite | null>(loadStrategiesLite, []);
   const sectors = useAsync(() => loadSectors().catch(() => null), []);
   const user = useUser();
   const flow = useFlow();
