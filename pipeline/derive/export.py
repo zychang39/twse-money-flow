@@ -295,8 +295,11 @@ def publish_summary(rows: list[dict[str, str]], last: int = 20) -> dict[str, Any
 
 
 # ------------------------------------------------------------------ 主流程
-def build_web(data_dir: Path, out: Path, *, demo: bool = False, evidence_cache: Path | None = None) -> dict[str, Any]:
-    store = DataStore(data_dir)
+def build_web(
+    data_dir: Path, out: Path, *, demo: bool = False, previous: Path | None = None, frame_cache: Path | None = None
+) -> dict[str, Any]:
+    """previous：上一份算好的資料（deploy.yml 取回）；沒變的沿用、某個模組失敗時沿用它的上一版。沒有就全部重算。"""
+    store = DataStore(data_dir, frame_cache)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -332,7 +335,7 @@ def build_web(data_dir: Path, out: Path, *, demo: bool = False, evidence_cache: 
     from pipeline.derive.build import build_all
 
     # M1：指標效度評估用全期間資料（在截衍生計算視窗之前）；每次部署重算，資料補齊後自動移除「樣本範圍受限」
-    evidence = build_evidence(ds, out, evidence_cache)
+    evidence = build_evidence(ds, out, previous)
     # v3：衍生計算只用最近一段（約 4.5 年）；更早的收盤另存長歷史檔（stocks/{code}.hist.json）
     full_quotes = history.trim_window(ds)
     report = build_all(ds, out, meta)
@@ -369,14 +372,27 @@ def build_web(data_dir: Path, out: Path, *, demo: bool = False, evidence_cache: 
     return {k: v for k, v in report.items() if k != "meta"}
 
 
-def build_evidence(ds: Dataset, out: Path, cache_dir: Path | None = None) -> dict[str, Any]:
-    """指標效度評估（M1）→ evidence.json、evidence/{id}.json、evidence_today.json。失敗時寫出空表並記錄原因，不中斷部署。
-    cache_dir：輸入資料、程式、設定都沒變時沿用上一次的輸出（derive/evcache.py；2026-10-08）。"""
-    try:
-        from pipeline.derive.evcache import run_cached
-        from pipeline.evidence import data as evdata
+def build_evidence(ds: Dataset, out: Path, previous: Path | None = None) -> dict[str, Any]:
+    """指標效度評估（M1）→ evidence.json、evidence/{id}.json、strategies.json、screen.json、evidence_today.json。
 
-        return run_cached(evdata.from_dataset(ds), out, cache_dir)
+    2026-12-27（M5）：完整評估每週一次（週六起的第一次部署，或評估的程式、設定有變）；平日沿用統計與分級，只重算今天的訊號。
+    完整評估失敗時沿用上一次的統計；連上一次都沒有才寫出空表並記錄原因。
+    """
+    from pipeline.evidence import daily
+    from pipeline.evidence import data as evdata
+
+    today, rules = daily.today_tpe(), daily.rules_fingerprint()
+    try:
+        ev = evdata.from_dataset(ds)
+        why = daily.full_reason(previous, today, rules)
+        if why is None and previous is not None:
+            return daily.refresh(ev, previous, out)
+        log.info("指標效度：完整評估（%s）", why)
+        from pipeline.evidence.run import run_and_write
+
+        res = run_and_write(ev, out, None)
+        daily.write_state(out, today, rules)
+        return {**res, "mode": "full", "why": why}
     except Exception as exc:  # 評估失敗不影響其他頁面
         log.exception("指標效度評估失敗")
         write_json(out / "evidence.json", {"meta": {"error": f"{type(exc).__name__}: {exc}"[:300]}, "rows": []})

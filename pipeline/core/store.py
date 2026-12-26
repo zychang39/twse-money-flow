@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 
 from pipeline.core.dates import TPE, parse_date
+from pipeline.core.framecache import FrameCache
 
 TEXT_COLUMNS = {
     "code",
@@ -46,9 +47,11 @@ TEXT_COLUMNS = {
 
 
 class DataStore:
-    def __init__(self, root: Path | str):
+    def __init__(self, root: Path | str, frame_cache: Path | str | None = None):
         self.root = Path(root)
         self.raw = self.root / "raw"
+        #: 過完的年度整年快取（部署加速；沒有設定就每個檔案都讀）
+        self.cache = FrameCache(frame_cache, ",".join(sorted(TEXT_COLUMNS))) if frame_cache else None
 
     # ---------- 路徑 ----------
     def path(self, source: str, d: date) -> Path:
@@ -92,16 +95,25 @@ class DataStore:
         return None
 
     def read_range(self, source: str, start: date | None = None, end: date | None = None) -> pd.DataFrame:
+        days = [d for d in self.dates(source) if not ((start and d < start) or (end and d > end))]
+        if self.cache is None or start or end or not days:
+            return self._read_days(source, days)
         frames = []
-        for d in self.dates(source):
-            if (start and d < start) or (end and d > end):
-                continue
-            df = self.read(source, d)
-            if df is not None and not df.empty:
+        last = days[-1].year
+        for year in sorted({d.year for d in days}):
+            part = [d for d in days if d.year == year]
+            if year == last:  # 今年的檔案每天都在變：直接讀
+                df = self._read_days(source, part)
+            else:
+                files = [self.path(source, d) for d in part]
+                df = self.cache.load(source, str(year), files, lambda p=part: self._read_days(source, p))  # type: ignore[misc]
+            if not df.empty:
                 frames.append(df)
-        if not frames:
-            return pd.DataFrame()
-        return pd.concat(frames, ignore_index=True)
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+    def _read_days(self, source: str, days: list[date]) -> pd.DataFrame:
+        frames = [df for df in (self.read(source, d) for d in days) if df is not None and not df.empty]
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     def upsert(self, source: str, d: date, df: pd.DataFrame, keys: Iterable[str]) -> pd.DataFrame:
         """合併寫入（月／年檔）：以 keys 為鍵，新資料覆蓋舊資料。"""

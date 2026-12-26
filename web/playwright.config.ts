@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
+  // 以單條測試為單位分配（每條測試本來就各自開新的瀏覽器環境，互不依賴）：CI 分 5 份時才分得平均
+  fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: 'http://localhost:4173/twse-money-flow/',
