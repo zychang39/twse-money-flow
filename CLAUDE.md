@@ -48,6 +48,7 @@
 | `pipeline/derive/` | 衍生計算：還原價、指標、分數、選股、回測、前端 JSON 匯出 |
 | `pipeline/notify/` | Telegram 推播、GitHub Issue（data-failure） |
 | `web/` | 前端（Vite + Preact + TS）；`web/src/lib` 為純函式（可測）、`web/src/pages` 為頁面 |
+| `schema/` | 輸出格式的單一來源（`data.json`）：前端型別由它產生（`npm run gen:types`），pipeline 照它檢查（`check-schema`） |
 | `config/` | **單一事實來源**：權重、門檻、交易成本、資料源、產業代碼、提醒、介面行為參數（`ui.yml`）；pipeline 與 web 共用 |
 | `docs/` | 文件 |
 | `tests/` | pytest；`tests/fixtures/raw` 為 Actions 抓的真實樣本（勿手改），`tests/fixtures/samples` 為裁切後的代表性樣本（保留原始欄位結構），`tests/fixtures/golden` 為 pytest 與 vitest 共用的比對檔 |
@@ -73,6 +74,7 @@ python -m pipeline smoke --date 2026-09-24           # 資料源冒煙測試：�
 # 前端
 cd web && npm ci
 npm run lint && npm run typecheck && npm test && npm run build
+npm run gen:types    # 改了 schema/data.json 之後重新產生型別
 npm run e2e          # Playwright 冒煙測試（需先 build）
 ```
 
@@ -81,6 +83,8 @@ npm run e2e          # Playwright 冒煙測試（需先 build）
 - 解析器一律用 `frame_from_fields` 的「別名＋必要／選用欄位」：必要欄位缺少才失敗，其他欄位缺少時補空值並記錄格式變動警告（manifest → 資料健康頁「相容模式」）。
 - 新資料源：先抓真實樣本（本機可連就 curl；連不到就改 `tests/fixtures/capture-list.txt` 並 push，Actions 會抓回），依真實格式寫 parser 與測試，並更新 `docs/DATA_SOURCES.md`。
 - 實測失敗的資料源：在文件與 UI 標示「資料源待處理」，不要卡住。
+- 改輸出格式：先改 `schema/data.json`，再 `npm run gen:types`，然後改 pipeline；`python -m pipeline check-schema` 會檢查。
+- 排程的工作都在 `pipeline/jobs.py` 的清單上；新的週期工作加在那裡，不要另外加排程。
 - 新的輸出檔要登記在 `pipeline/derive/build.py` 的 `output_modules`（id、白話名稱、負責的檔案）：一塊失敗只沿用那一塊的前一版。
 - 不放任何密鑰；依賴版本鎖定（`requirements*.txt` 用 `==`，npm 用 lockfile + 精確版本）。
 - 不確定時自行做合理決定並寫入 `docs/DECISIONS.md`。

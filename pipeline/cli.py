@@ -504,6 +504,7 @@ def cmd_build_web(args: argparse.Namespace) -> int:
         Path(args.out),
         previous=Path(args.previous) if args.previous else None,
         frame_cache=Path(args.frame_cache) if args.frame_cache else None,
+        archive_dir=Path(args.archive) if args.archive else None,
         workers=args.workers,
     )
     for m in report.get("failed", []):  # GitHub Actions 的執行摘要會顯示
@@ -512,6 +513,16 @@ def cmd_build_web(args: argparse.Namespace) -> int:
         )
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0
+
+
+def cmd_archive(args: argparse.Namespace) -> int:
+    from pipeline.core.archive import refresh
+    from pipeline.core.store import DataStore
+
+    have = set(Path(args.existing).read_text(encoding="utf-8").split()) if args.existing else set()
+    report = refresh(DataStore(args.data_dir), Path(args.out), have)
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 1 if report["failed"] else 0
 
 
 def cmd_build_margin(args: argparse.Namespace) -> int:
@@ -765,8 +776,15 @@ def build_parser() -> argparse.ArgumentParser:
     web.add_argument("--out", default="web/public/data")
     web.add_argument("--previous", default="", help="上一份算好的資料：沒變的沿用，某個模組失敗時沿用它的前一版")
     web.add_argument("--frame-cache", default="", help="每日檔讀取的快取目錄（只影響速度）")
+    web.add_argument("--archive", default="", help="過完年度的封存目錄（pipeline archive 產生；缺檔或損壞自動讀 csv）")
     web.add_argument("--workers", type=int, default=0, help="同時算幾個模組（0＝依處理器數量，最多 4）")
     web.set_defaults(func=cmd_build_web)
+
+    arc = sub.add_parser("archive", help="過完的年度另存 Parquet（csv 不動；每張表當場讀回來逐欄比對）")
+    arc.add_argument("--data-dir", default="data")
+    arc.add_argument("--out", default=".archive")
+    arc.add_argument("--existing", default="", help="已經在 Releases 上的檔名清單（一行一個）：有的不重做")
+    arc.set_defaults(func=cmd_archive)
 
     bm = sub.add_parser("build-margin", help="快速部署：只重算融資增減（margin/*.json）並更新 meta.json")
     bm.add_argument("--data-dir", default="data")

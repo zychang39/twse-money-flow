@@ -839,6 +839,24 @@
 - 缺資料一律顯示「—」，不顯示 0（例：盤後簡報三大法人合計、外資）。
 - 年度休市日：pipeline 由證交所休市日公告（`twse_holidays`，每年 1 月抓下一年）產生；手動覆寫＝manifest `closed_days`（臨時休市，例：颱風假；兩個市場都沒有行情時自動加入，也可手動編輯 data 分支 manifest）。
 
+### 12.2 單一工作清單（2026-12-27；`pipeline/jobs.py`、`config/schedule.yml` `runner`；DECISIONS #496）
+
+不管哪一個排程把它叫醒，都依序處理現在還欠的工作：① 每日資料的補抓（§12.1）② 期限已過而還沒做過的週（週六 10:00）、月（11 日 11:00）、季（法定期限次日 11:00）工作 ③ 交易日 13:30–22:30 延後的回補、停擺的集保回補。
+
+- 做過的記在 manifest `jobs`，同一期只做一次；每做完一個來源就存檔，中斷後從下一個接著做。
+- 失敗的來源下次單獨重試，同一期最多 4 次；到期 20 天還沒做成就等下一期。
+- 同時寫入時逐個工作合併，取期別較新、做得較多的一邊（`pipeline/gitdata.py`）。
+- 等待中的執行改用 `queue: max`：最多排 100 個、依先後執行，不會互相擠掉。
+- `runner: relay` 切回原本的流程。GitHub 的排程仍可能延遲：保證會補齊，不保證準時。
+
+### 12.3 舊年度封存（2026-12-27；`pipeline/core/archive.py`、`config/storage.yml`；DECISIONS #495）
+
+過完的年度另存 Parquet 放在 Releases（`data-archive`），只在沒有 Actions 快取時用來代替重讀 csv。檔名帶那一年 csv 內容的雜湊，csv 有任何改動就對不上、自動讀 csv；存的當下讀回來逐欄比對（含型別與空值）。csv 一個都不移走；`history: csv` 切回只讀 csv。
+
+### 12.4 輸出格式（2026-12-27；`schema/data.json`；DECISIONS #497）
+
+最常用的 16 種檔只在 `schema/data.json` 定義一次：前端型別由它產生（`npm run gen:types`），pipeline 的輸出照它檢查（`python -m pipeline check-schema`）。CI 用示範資料檢查，不符就失敗；部署前用真實資料檢查，只列警告、不擋部署。
+
 ## 13. 生意體質（2026-11；2026-12 改用標準化 ROIC；`pipeline/derive/quality.py`、`config/quality.yml`、`web/src/lib/quality.ts`）
 回答三個問題：這門生意賺不賺錢、能賺多久、賺的錢去哪。全部是依規則計算的描述，只排研究順序；金融業不計算。
 2026-12（DECISIONS #476）：前兩問改由 ROIC 診斷卡回答（§4.12.6），這一節只留全站共用的 ROIC 數字、選股欄位與「賺的錢去哪」。

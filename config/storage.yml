@@ -1,0 +1,4 @@
+# 每日檔的讀取來源（2026-12-27，M4；METHODOLOGY §3、DECISIONS #495）
+# csv 一直都在 data 分支、一個都不移走；parquet 只是過完的年度另存的一份，讀起來比較快。
+history: parquet   # parquet＝過完的年度優先讀封存（缺檔、損壞、內容不符自動改讀 csv）；csv＝只讀 csv
+release_tag: data-archive   # 封存放在 GitHub Releases 的這個標籤

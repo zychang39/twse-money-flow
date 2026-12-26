@@ -341,6 +341,7 @@ def build_web(
     demo: bool = False,
     previous: Path | None = None,
     frame_cache: Path | None = None,
+    archive_dir: Path | None = None,
     workers: int = 0,
 ) -> dict[str, Any]:
     """previous：上一份算好的資料（deploy.yml 取回）；沒變的沿用、某個模組失敗時沿用它的上一版。沒有就全部重算。
@@ -349,7 +350,9 @@ def build_web(
     """
     from pipeline.derive.modules import Runner
 
-    store = DataStore(data_dir, frame_cache)
+    # config/storage.yml 的 history 設成 csv 時不用封存（退回方式）
+    use_archive = archive_dir and config.load("storage")["history"] == "parquet"
+    store = DataStore(data_dir, frame_cache, archive_dir if use_archive else None)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)

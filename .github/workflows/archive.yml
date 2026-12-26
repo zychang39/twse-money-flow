@@ -1,0 +1,55 @@
+# 舊年度封存（M4，2026-12-27）：過完的年度另存一份 Parquet，放在 Releases 的 data-archive 標籤。
+# data 分支的 csv 一個都不動；這份只是備援：deploy.yml 沒有 Actions 快取可用時，用它代替重讀 3.4 萬個 csv。
+# 已經有而且內容沒變的不重做；csv 回補過的那一年會重做一份、刪掉對不上的舊檔。整個標籤刪掉也不影響網站。
+name: Archive
+on:
+  schedule:
+    - cron: "23 19 2 * *"   # 每月 3 日 03:23（台北）：1 月會把剛過完的那一年存起來；平常幾乎沒有事做
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [pipeline/core/archive.py, pipeline/core/framecache.py, config/storage.yml, .github/workflows/archive.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write   # 只用來上傳 Releases 的檔案
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout data branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: data
+          path: data
+          fetch-depth: 1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: 已經有的封存
+        run: |
+          TAG=$(python -c "from pipeline.core import config; print(config.load('storage')['release_tag'])")
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --prerelease --latest=false --title "舊年度資料封存（Parquet）" \
+            --notes "過完年度的每日資料，內容與 data 分支的 csv 逐欄相同，由 archive.yml 自動產生。資料來源與授權見 docs/DATA_SOURCES.md。刪掉不影響網站。"
+          gh release view "$TAG" --json assets --jq '.assets[].name' > existing.txt; wc -l existing.txt
+      - run: python -m pipeline archive --data-dir data --out .archive --existing existing.txt
+      - name: 上傳新的、刪掉對不上的舊檔
+        run: |
+          if compgen -G ".archive/*.parquet" > /dev/null; then gh release upload "$TAG" .archive/*.parquet --clobber; fi
+          while read -r name; do [ -n "$name" ] && gh release delete-asset "$TAG" "$name" --yes; done < .archive/obsolete.txt
+          gh release view "$TAG" --json assets --jq '"\(.assets | length) 個檔，\([.assets[].size] | add / 1e6 | floor) MB"' >> "$GITHUB_STEP_SUMMARY"

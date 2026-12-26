@@ -20,3 +20,7 @@ web/playwright-report/
 # 本機抓取的完整樣本（裁切後的片段在 tests/fixtures/samples）
 tests/fixtures/local/*
 !tests/fixtures/local/.gitkeep
+
+# 部署加速的快取與舊年度封存（pipeline/core/framecache.py、archive.py）
+.frame-cache/
+.archive/
