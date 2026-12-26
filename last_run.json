@@ -1,17 +1,12 @@
 {
- "task": "catchup",
- "at": "2026-12-26T03:59:13+08:00",
- "requests": 0,
- "ok": 0,
+ "task": "periodic",
+ "at": "2026-12-26T17:02:40+08:00",
+ "requests": 462,
+ "ok": 10,
  "failed": [],
  "pending": [],
- "revised": [],
- "missing_before": [],
- "missing_after": [],
- "fixed": [],
- "attempt": 1,
- "retry": false,
- "poll_at": null,
- "progressed": false,
- "quick": false
+ "format_warnings": [
+  "fin_detail"
+ ],
+ "fin_detail_chained": true
 }
