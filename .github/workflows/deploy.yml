@@ -151,9 +151,30 @@ jobs:
         with:
           path: .frame-cache
           key: frames-v1-${{ github.run_id }}
-      - name: 前端資料驗證（檔案 ≤ 300KB、細產業與分鐘資料涵蓋、日期連續、合計一致；只記錄，不擋部署）
-        continue-on-error: true
-        run: python -m pipeline validate-web --out web/public/data
+
+  # 只記錄、不擋部署：另外跑，發布不用等它（檔案 ≤ 300KB、細產業與分鐘資料涵蓋、日期連續、合計一致）
+  validate:
+    needs: [plan, data]
+    if: ${{ !cancelled() && needs.data.result == 'success' }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-data-${{ needs.plan.outputs.fingerprint }}
+          path: pack
+      - run: mkdir -p web/public/data && tar -I 'zstd -T0' -xf pack/site-data.tar.zst -C web/public/data
+      - run: python -m pipeline validate-web --out web/public/data
 
   publish:
     needs: [plan, web, data]
