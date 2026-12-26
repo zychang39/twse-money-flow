@@ -205,12 +205,12 @@ export function PayoutSection({ stock }: { stock: VStock | null }) {
   if (!annual.length) return null;
   return (
     <Section title="股利與配發率" testid="vc-payout" info={<p>配發率＝該年度盈餘隔年除息的每股現金股利 ÷ 該年每股盈餘。配息年還沒過完的年度是空白。</p>}>
-      <Table caption="每股盈餘、股利與配發率" rowKey={(a: VStock['annual'][number]) => String(a.y)} rows={annual} cols={[
+      <Card><Table caption="每股盈餘、股利與配發率" rowKey={(a: VStock['annual'][number]) => String(a.y)} rows={annual} cols={[
         { key: 'y', label: '盈餘年度', render: (a) => a.y },
         { key: 'eps', label: 'EPS', render: (a) => (a.eps === null ? '—' : a.eps.toFixed(2)) },
         { key: 'dps', label: '股利', render: (a) => (a.dps === null ? '—' : a.dps.toFixed(2)) },
         { key: 'p', label: '配發率', render: (a) => fmtKind(a.payout, 'pct', 0) },
-      ]} />
+      ]} /></Card>
     </Section>
   );
 }

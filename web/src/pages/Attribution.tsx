@@ -239,7 +239,7 @@ export function alphaNote(t: number | null | undefined): string {
 /** 無風險利率的來源一句話（照期間天數折算；抓不到利率時退回固定假設並標示） */
 export function rfText(f: AttrFactors): string {
   const src = f.rf_source;
-  if (src && src.kind !== 'fixed') return `無風險利率：${src.name}${src.month ? `（${src.month}）` : ''}年率 ${fmtNum((src.annual ?? 0) * 100, 2)}%，照各月天數折算`;
+  if (src && src.kind !== 'fixed') return `無風險利率：${src.series ?? '央行貨幣市場利率'}${src.month ? `（${src.month}）` : ''}年率 ${fmtNum((src.annual ?? 0) * 100, 2)}%，照各月天數折算`;
   return `無風險利率：固定假設年率 ${fmtNum(f.rf_annual * 100, 1)}%（央行利率資料未取得）`;
 }
 

@@ -53,7 +53,7 @@ export function ListPane({ file, loading, tw }: { file: ShortFile | null; loadin
   return (
     <div class="seg-pane" data-testid="list-pane">
       <List chev>
-        <Row label="熟悉與不碰的類股" sub="熟悉的先看，不碰的不列" value={desk.know.length || desk.skip.length ? `${desk.know.length}／${desk.skip.length}` : '點選'} onClick={() => setSheet('sector')} testid="list-sectors" />
+        <Row label="熟悉與不碰的類股" sub="熟悉的先看，不碰的不列" value={desk.know.length || desk.skip.length ? [desk.know.length ? `熟悉 ${desk.know.length}` : '', desk.skip.length ? `不碰 ${desk.skip.length}` : ''].filter(Boolean).join('・') : '點選'} onClick={() => setSheet('sector')} testid="list-sectors" />
       </List>
       {p ? (
         <Section title={`${month}的建議`} testid="list-proposal">

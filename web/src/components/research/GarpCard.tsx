@@ -4,6 +4,7 @@
  */
 import { useState } from 'preact/hooks';
 import { updateResearch } from '../../db/research';
+import { todayTpe } from '../../lib/dates';
 import { md } from '../../lib/format';
 import type { DiagModel } from '../../lib/research/diag';
 import {
@@ -40,7 +41,7 @@ export function GarpCard({ stock, m, research }: { stock: ResearchStock; m: Diag
         <Conclusion testid="growth-assume-concl">{my ? `用你的假設：${paidPhrase(my)}` : '目前用預設'}</Conclusion>
         <List chev testid="growth-assume-rows">
           <Row label="預設" subWide sub={assumeText(base, x.r1)} value={paidText(r) ?? '—'} value2={yearsText(r) ?? undefined} />
-          {my ? <Row label="我的" subWide sub={`${assumeText({ ...base, ...g.assume }, g.assume?.r1 ?? x.r1)}。理由：${g.why ?? '—'}${g.at ? `（${md(g.at.slice(0, 10))}）` : ''}`} value={paidText(my) ?? '—'} value2={yearsText(my) ?? undefined} /> : null}
+          {my ? <Row label="我的" subWide sub={`${assumeText({ ...base, ...g.assume }, g.assume?.r1 ?? x.r1)}。理由：${g.why ?? '—'}${g.at ? `（${md(todayTpe(new Date(g.at)))}）` : ''}`} value={paidText(my) ?? '—'} value2={yearsText(my) ?? undefined} /> : null}
           <Row label={my ? '改我的假設' : '換成我的假設'} onClick={() => setSheet('assume')} testid="growth-assume-edit" />
         </List>
       </Section>

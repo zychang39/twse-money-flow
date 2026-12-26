@@ -42,6 +42,8 @@ test.describe('整頁左右滑換股', () => {
     expect(y0).toBeGreaterThan(400);
     await swipe(page, { x: 120, y: 500 }, { x: 330, y: 505 });
     await expect(page).toHaveURL(/#\/stock\/2317\?seg=f$/);
+    // 頂列的小標題是目前這一檔，不是畫面外的前一檔
+    await expect(page.locator('.topbar-title.on')).toHaveText('鴻海');
     expect(await page.evaluate(() => scrollY)).toBe(y0);
     await expect(page.locator(`${CUR} [data-testid="stock-seg"] [aria-pressed="true"]`)).toHaveText('基本面');
   });

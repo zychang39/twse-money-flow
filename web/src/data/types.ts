@@ -150,7 +150,7 @@ export interface AttrFactors {
   rf_annual: number;
   rf: (number | null)[];
   /** 2026-12：無風險利率的來源。kind＝cbc（央行貨幣市場利率，照各月天數折算）或 fixed（抓不到利率，退回固定假設） */
-  rf_source?: { kind: 'cbc' | 'fixed'; name: string; month: string | null; annual: number | null };
+  rf_source?: { kind: 'cbc' | 'fixed'; series: string | null; month: string | null; annual: number | null };
   mkt: (number | null)[];
   /** 台股自建的多空因子（只作對照；第二層 2026-11-13 起改用同業籃子與風格 ETF） */
   f: Record<AttrFactorKey, (number | null)[]>;

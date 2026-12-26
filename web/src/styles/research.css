@@ -78,7 +78,7 @@
 .pd-axis { display: flex; justify-content: space-between; margin-top: var(--s-1); font-variant-numeric: tabular-nums; }
 
 /* 成長對不對得起價格：價格的三層（一條橫條三段）、三個成長率（同一把尺） */
-.g3-stack { display: flex; gap: 2px; height: 2.5rem; margin: var(--s-3) 0; border-radius: var(--r-sm); overflow: hidden; }
+.g3-stack { display: flex; gap: var(--s-1); height: 2.5rem; margin: var(--s-3) 0; border-radius: var(--r-sm); overflow: hidden; }
 .g3-seg { display: flex; align-items: center; justify-content: center; min-width: 2px; flex-basis: 0; font-size: var(--fs-foot); line-height: 1; }
 .g3-seg b { font-weight: var(--fw-medium); }
 .g3-seg.s0 { background: var(--d-1); color: var(--on-data); }

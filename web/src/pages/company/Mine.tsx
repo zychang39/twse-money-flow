@@ -10,6 +10,7 @@ import { useAsync } from '../../hooks';
 import type { CompanyModel } from '../../lib/company/model';
 import { type Draft, ackItem, checkRules, confirmItem, deskLine, draft, handoff, handoffText, ruleNow, ruleText, shown, wrongIssue } from '../../lib/desk/draft';
 import { DONE_REASONS, type DeskItem, type DeskState, type DoneReason, STATUS_TEXT, type Status, type TextKey, itemOf, patchItem } from '../../lib/desk/state';
+import { todayTpe } from '../../lib/dates';
 import { md } from '../../lib/format';
 import { VERDICT_TEXT } from '../../lib/research/roic';
 import type { ResearchState } from '../../lib/research/state';
@@ -87,7 +88,7 @@ function Hypothesis({ c, d, item, onAdd }: { c: CompanyModel; d: Draft; item: De
   const checks = checkRules(item?.confirmed?.rules ?? [], c.stock);
   const line = item ? deskLine(item, d, checks, period) : null;
   return (
-    <Section title="假設與推翻條件" testid="company-hyp" aside={item?.confirmed ? `${md(item.confirmed.at.slice(0, 10))} 確認` : undefined}
+    <Section title="假設與推翻條件" testid="company-hyp" aside={item?.confirmed ? `${md(todayTpe(new Date(item.confirmed.at)))} 確認` : undefined}
       info={<>
         <p>每一句都由畫面上的數字依固定規則組成，標「規則草稿」；不是 AI 寫的，也不是建議。可以直接確認，也可以改寫；改寫後以你的為準，資料更新不會蓋掉。</p>
         <p>確認時會存下當時的文字與數字。推翻條件用草稿的，新的年報進來會自動判斷；自己改寫的，每一季提醒你看一次。</p>

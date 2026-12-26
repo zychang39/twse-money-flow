@@ -221,7 +221,8 @@ function useNavScroll(path: string): { scrolled: boolean; title: string } {
     const check = () => {
       raf = 0;
       const y = window.scrollY;
-      const h1 = document.querySelector<HTMLElement>('.page .ui-large, .page [data-nav-title]');
+      // 整頁左右滑時前後兩家也在畫面外畫好了：只看目前這一家的標題
+      const h1 = [...document.querySelectorAll<HTMLElement>('.page .ui-large, .page [data-nav-title]')].find((x) => !x.closest('[inert]'));
       const navBottom = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + 44;
       let title = '';
       if (h1) {

@@ -214,8 +214,8 @@ export default function Discipline() {
       ) : null}
 
       <div class="ui-sec">
-        <List chev><Row label="更多" sub="進度與等級・每日與每週步驟・研究節奏・日誌與工具" noChev expanded={more} onClick={() => setMore(!more)} testid="flow-more"
-          tag={<span class="ui-row-toggle" aria-hidden="true"><IconChevronDown /></span>} /></List>
+        <List><Row label="更多" sub="進度與等級・每日與每週步驟・研究節奏・日誌與工具" noChev expanded={more} onClick={() => setMore(!more)} testid="flow-more"
+          value={<span class="ui-row-toggle" aria-hidden="true"><IconChevronDown /></span>} /></List>
       </div>
       {more ? <More flow={flow} notes={notes} /> : null}
     </div>

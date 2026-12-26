@@ -67,7 +67,7 @@ export function ChecksSection({ m, children, compact = false }: { m: DiagModel; 
         <p>固定資產毛額、累計折舊、未完工程在財報附註。抓不到的公司顯示「資料不足」，可以自己查年報後手動輸入；不拿估計值頂替。</p>
       </>}>
       <Conclusion testid="diag-range">{m.range ? `調整後 ${p1(m.range.lo)}–${p1(m.range.hi)}` : '資料不足'}</Conclusion>
-      <p class="wind-legend ui-foot ui-muted"><span><i class="wk wk-zero" aria-hidden="true" />0%</span><span><i class="wk wk-mkt" aria-hidden="true" />標準化 {p1(std)}</span></p>
+      <p class="wind-legend ui-foot ui-muted" data-audit-skip=""><span><i class="wk wk-zero" aria-hidden="true" />0%</span><span><i class="wk wk-mkt" aria-hidden="true" />標準化 {p1(std)}</span></p>
       <List class="attr-bars wind-bars" testid="diag-version-rows">
         {(compact ? applied : m.versions).map((v) => (
           <BarRow key={v.key} name={v.label} sub={v.applies ? undefined : '不計'}

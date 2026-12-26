@@ -870,7 +870,9 @@ def build_parser() -> argparse.ArgumentParser:
     gd.add_argument("--previous", default="", help="前一版的目錄（deploy.yml 從線上下載）；沒有時只做欄位檢查")
     gd.set_defaults(func=cmd_guard)
 
-    sch = sub.add_parser("check-schema", help="輸出格式檢查：最常用的 16 種檔對照 schema/data.json（不符就失敗；CI 用）")
+    sch = sub.add_parser(
+        "check-schema", help="輸出格式檢查：最常用的 16 種檔對照 schema/data.json（不符就失敗；CI 用）"
+    )
     sch.add_argument("--out", default="web/public/data")
     sch.set_defaults(func=cmd_check_schema)
 

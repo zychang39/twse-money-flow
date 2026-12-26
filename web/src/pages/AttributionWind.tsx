@@ -449,7 +449,7 @@ function SameWindSection({ tw, weakShare }: { tw: Tailwind; weakShare: number })
                 tag={s.state === 'tail' ? <Tag tone={o.sectors.length ? 'strong' : 'neutral'}>{sameWindLabel(o.sectors.length > 0)}</Tag> : <span />}
                 sub={<span class="wind-lines">
                   <span>超配前三：{ow.length ? ow.map((x) => `${x.s} ${signed(x.d, 0)}${x.state ? `（${WIND_TEXT[x.state]}）` : ''}`).join('、') : '沒有'}</span>
-                  {lead !== null && alloc !== null ? <span>領先大盤 {signed(lead * 100, 1)}・配置貢獻 {signed(alloc * 100, 1)}{o.share !== null ? `（占 ${fmtNum(o.share * 100, 0)}%）` : ''}</span> : null}
+                  {lead !== null && alloc !== null ? <span>領先大盤 {signed(lead * 100, 1)}・配置貢獻 {signed(alloc * 100, 1)}{/* 領先幅度很小或方向相反時，占比沒有意義（會出現 −2,381%） */ o.share !== null && o.share >= 0 && o.share <= 3 ? `（占 ${fmtNum(o.share * 100, 0)}%）` : ''}</span> : null}
                   {s.state === 'tail' && o.sectors.length ? <span>與{o.sectors.join('、')}有重疊，不能相加</span> : null}
                   {s.state === 'tail' && o.weak ? <span>風格這一軸偏弱，領先幾乎都來自類股配置</span> : null}
                 </span>} />

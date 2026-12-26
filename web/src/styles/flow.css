@@ -84,12 +84,13 @@
 .t3-bars i.down { background: var(--down); }
 .t3-bars .on i { opacity: 1; }
 .t3-bars .on dt { font-weight: var(--fw-semibold); }
-.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); gap: 1px; }
-.map-cell { min-width: 0; height: var(--tap); padding: 0; border: 0; border-radius: var(--r-xs); background: var(--surface-1); color: var(--text-2); font: inherit; font-size: var(--fs-foot); cursor: pointer; }
-.map-cell.on { background: var(--d-1); color: var(--on-data); font-weight: var(--fw-semibold); }
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); }
+.map-cell { min-width: 0; height: var(--tap); padding: 0; border: 1px solid transparent; background-clip: padding-box; border-radius: var(--r-xs); background-color: var(--surface-1); color: var(--text-2); font: inherit; font-size: var(--fs-foot); cursor: pointer; }
+.map-cell.on { background-color: var(--d-1); color: var(--on-data); font-weight: var(--fw-semibold); }
 .flow-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
 .flow-line strong { font-size: var(--fs-concl); font-weight: var(--fw-semibold); }
 .flow-dots .d-full { fill: none; stroke: var(--d-1); stroke-width: 1.5; }
 .flow-page .flow-streak-row { margin-top: var(--s-4); }
 .t3-chev { display: inline-flex; }
 .t3-chev svg { width: var(--s-4); height: var(--s-4); }
+@media (min-width: 700px) { .flow-dots { max-width: 26rem; } }

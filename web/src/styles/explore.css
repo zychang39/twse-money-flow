@@ -41,6 +41,8 @@
 .wind-try input { width: 100%; }
 /* 順風選股的橫條列（2026-11-19）：橫條是主角，名稱與數值兩欄收窄（393 寬時橫條約 105px，原本 58px）；名稱用 15px 放得下「電腦及週邊設備」 */
 .attr-bars.wind-bars .ui-row.br-row { grid-template-columns: 6.75rem minmax(3rem, 1fr) 5.75rem; }
+/* 「兩把溫度計不一致」這類原因放得下就一行，放不下折行，不截斷 */
+.attr-bars.wind-bars .br-name .br-sub { white-space: normal; overflow: visible; text-overflow: clip; }
 .wind-bars .br-label { font-size: var(--fs-sub); line-height: var(--lh-body); }
 .wind-bars .br-bar { align-self: stretch; display: flex; align-items: center; }
 /* 兩條線的橫條（components/BarRows WindTrack）：0 與大盤的線超出列高，上下列接成兩條直線 */
@@ -96,3 +98,5 @@
 .sheet-body .chips.wrap .chip:not([aria-pressed='true']) { background: var(--surface-2); }
 
 .pair-tabs { min-width: 9rem; }
+/* 卡片、按鈕下方緊接的說明文字：留 12px */
+.ui-card + .ds-line, .ui-btn + .ds-line, .ui-list + .ds-line { margin-top: var(--s-3); }
