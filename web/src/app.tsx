@@ -60,6 +60,7 @@ const Gallery = lazy(() => import('./pages/Gallery'));
 const MomentumFlow = lazy(() => import('./momentum/pages/MomentumFlow'));
 const VincentScreen = lazy(() => import('./pages/vincent/Screen'));
 const Company = lazy(() => import('./pages/company/Company'));
+const CompanyHome = lazy(() => import('./pages/company/Home'));
 const VincentCompany = lazy(() => import('./pages/vincent/Company'));
 
 function Page({ parts }: { parts: string[] }) {
@@ -101,6 +102,7 @@ function Page({ parts }: { parts: string[] }) {
         case 'calendar': return <CalendarPage />;
         case 'disposition': return <Disposition />;
         case 'margin': return <MarginFlow />;
+        case 'company': return <CompanyHome />;
         case 'attribution': return <Attribution />;
         case 'evidence': return <Evidence />;
         case 'strategies': return <Strategies id={c} />;

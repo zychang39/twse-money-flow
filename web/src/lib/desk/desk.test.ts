@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { companyModel } from '../company/model';
+import type { FinYear } from '../research/roic';
+import { EMPTY_RESEARCH, normResearch } from '../research/state';
+import type { ResearchStock } from '../research/types';
+import { METRIC_KEYS, type VRow } from '../vincent/types';
+import { ackItem, checkRules, confirmItem, deskLine, draft, draftQuestions, draftRules, handoff, handoffText, ruleText, shown, whyListed, wrongIssue } from './draft';
+import { type Cand, type ShortFile, acceptProposal, addToList, freezeList, pickList, propose, removeFromList } from './list';
+import { type DeskItem, EMPTY_DESK, addItem, cycleSector, importResearch, normDesk, overCap } from './state';
+
+const NOW = '2026-12-27T01:00:00Z';
+const cand = (code: string, sector: string | null, total: number, over: Partial<Cand> = {}): Cand => ({ code, sector, styles: [], tails: [], q: total, m: total, v: total, total, vLegs: 2, roic3: 0.2, rel12: 0.1, fcfYield: 0.05, cash: 1, ...over });
+const file = (over: Partial<ShortFile> = {}): ShortFile => ({
+  month: '2026-12', date: '2026-12-01', size: 10, per_sector: 3, eligible: 700, states: { 半導體: 'tail' }, aside: [], fin: [],
+  tail: [1, 2, 3, 4, 5].map((i) => cand(`10${i}`, '半導體', 9 - i / 10, { tails: ['半導體'] })).concat([cand('201', '航運', 8, { tails: ['style:value'] })]),
+  neutral: Array.from({ length: 12 }, (_, i) => cand(`3${10 + i}`, `類${i % 5}`, 7 - i / 10)), ...over,
+});
+
+describe('每月名單', () => {
+  it('順風優先、同類股最多 3 家、不夠用中性的補到 10 家', () => {
+    const xs = pickList(file(), EMPTY_DESK);
+    expect(xs).toHaveLength(10);
+    expect(xs.slice(0, 4).map((x) => x.code)).toEqual(['101', '102', '103', '201']);
+    expect(xs.filter((x) => x.sector === '半導體')).toHaveLength(3);
+    expect(xs.slice(4).every((x) => x.tier === 'neutral')).toBe(true);
+  });
+  it('不碰的類股不列；熟悉的在同一陣風裡先取', () => {
+    expect(pickList(file(), { know: [], skip: ['半導體'] }).some((x) => x.sector === '半導體')).toBe(false);
+    const xs = pickList(file(), { know: ['航運', '類4'], skip: [] });
+    expect(xs[0].code).toBe('201');
+    expect(xs.find((x) => x.tier === 'neutral')!.sector).toBe('類4');
+  });
+  it('還沒有自己的名單就直接看這個月的；下個月只提建議，按一下才換，自己加的不會被移出', () => {
+    let d = freezeList(file(), EMPTY_DESK, NOW);
+    expect(d.list).toHaveLength(10);
+    d = addToList(removeFromList(d, '103'), '9999', NOW);
+    expect(propose(file(), d)).toBeNull(); // 同一個月不再提
+    const next = file({ month: '2027-01', tail: file().tail.slice(1) });
+    const p = propose(next, d)!;
+    expect(p.add.map((x) => x.code)).toContain('104');
+    expect(p.drop.map((x) => x.code)).toEqual(['101']);
+    expect(d.list.some((x) => x.code === '101')).toBe(true); // 還沒按
+    const after = acceptProposal(next, d, NOW);
+    expect(after.list.some((x) => x.code === '101')).toBe(false);
+    expect(after.list.some((x) => x.code === '9999')).toBe(true);
+    expect(propose(next, after)).toBeNull();
+  });
+  it('每家的入選理由都有數字；估值只有一項時寫出來', () => {
+    expect(whyListed(file().tail[0], 'tail')).toBe('半導體順風；綜合 8.9（品質 8.9・動能 8.9・估值 8.9）');
+    expect(whyListed(cand('1', '甲', 7, { vLegs: 1, tails: ['style:value'] }), 'tail')).toContain('價值風格順風');
+    expect(whyListed(cand('1', '甲', 7, { vLegs: 1 }), 'neutral')).toContain('估值只有一項');
+  });
+});
+
+describe('使用者資料', () => {
+  it('類股點一下：熟悉 → 不碰 → 取消', () => {
+    let d = cycleSector(EMPTY_DESK, '航運'); expect(d.know).toEqual(['航運']);
+    d = cycleSector(d, '航運'); expect([d.know, d.skip]).toEqual([[], ['航運']]);
+    d = cycleSector(d, '航運'); expect([d.know, d.skip]).toEqual([[], []]);
+  });
+  it('超過 5 家只提醒，不擋', () => {
+    let d = EMPTY_DESK;
+    for (const c of ['1', '2', '3', '4', '5']) d = addItem(d, c, NOW);
+    expect(overCap(d)).toBe(false);
+    d = addItem(d, '6', NOW);
+    expect(d.items).toHaveLength(6);
+    expect(overCap(d)).toBe(true);
+  });
+  it('第一次打開把舊資料複製進來：原本的 research 一字不動；只做一次', () => {
+    const r = normResearch({
+      circle: { know: [{ name: '航運', why: '做過八年' }], skip: [{ name: '生技醫療', why: '看不懂臨床數據' }] },
+      pool: [{ code: '2330', addedAt: '2026-10-01', reason: '供應鏈做了八年' }], picks: { codes: ['2330'], why: '' },
+      cards: { 2330: { breaker: { text: 'ROIC 掉到 20% 以下', confirmedAt: NOW }, expect: '市場假設高檔', unsure: ['稼動率', ''] } },
+    });
+    const before = JSON.stringify(r);
+    const d = importResearch(EMPTY_DESK, r, NOW);
+    expect(JSON.stringify(r)).toBe(before);
+    expect([d.know, d.skip, d.list.map((x) => [x.code, x.from])]).toEqual([['航運'], ['生技醫療'], [['2330', 'mine']]]);
+    expect(d.items[0]).toMatchObject({ code: '2330', status: 'active', texts: { wrong: 'ROIC 掉到 20% 以下', market: '市場假設高檔', unsure: '稼動率' } });
+    expect(importResearch(d, normResearch({ picks: { codes: ['1101'], why: '' } }), NOW)).toBe(d);
+  });
+  it('讀回來補齊、不丟掉不認得的欄位；舊版程式不讀 desk 這個鍵', () => {
+    const d = normDesk({ know: ['甲'], skip: ['甲', '乙'], items: [{ code: '1', status: 'x', texts: { mine: 'a', zzz: 1 }, future: 1 }, { code: '1' }], cap: 99, future: 'keep' });
+    expect([d.know, d.skip, d.cap, d.items.length, d.items[0].status]).toEqual([['甲'], ['乙'], 5, 1, 'watch']);
+    expect((d as unknown as { future: string }).future).toBe('keep');
+    expect((d.items[0] as unknown as { future: number }).future).toBe(1);
+    expect(normDesk(null)).toEqual({ ...EMPTY_DESK });
+    expect(Object.keys(EMPTY_RESEARCH)).not.toContain('desk');
+  });
+});
+
+const year = (y: number, rev: number, oi: number, equity: number): FinYear => ({
+  y, rev, gp: rev * 0.4, oi, pretax: oi, tax: oi * 0.2, da: 10, rd: 0, sell: 0, cash: 0, fin_cur: 0, debt: 0, lease: 0, goodwill: null, intang: 0, ppe: 100, ppe_gross: null, acc_dep: null, cip: null, equity, ocf: oi, capex: 20, acq: 0,
+});
+const stock = (n = 8, over: Partial<ResearchStock> = {}): ResearchStock => ({
+  code: '1111', status: 'ok', unit: '百萬元', years: Array.from({ length: n }, (_, i) => year(2018 + i, 1000 * 1.08 ** i, 150 * 1.08 ** i, 700 * 1.03 ** i)),
+  ttm: { period: '2026Q3', rev: 1800, oi: 270, ebitda: 300, ocf: 260, capex: 40, eps: 5, cash: 0, fin_cur: 0, debt: 0, lease: 0, equity: 900 },
+  mcap: 4000, price_date: '2026-12-24', price_1y: [], missing: [], source: { name: 'x', period: '2026Q3', fetched: null },
+  peers: { gid: 'g', name: '甲', level: 'fine', note: null, rows: ['1111', 'a', 'b', 'c', 'd', 'e'].map((code, i) => ({ code, name: code, roic: { 2025: i ? 0.05 * i : 0.2 }, ic3g: 0.05 * i, age: null })) }, ...over,
+});
+const vrow = { ...(Object.fromEntries(METRIC_KEYS.map((k) => [k, null])) as unknown as VRow), code: '1111', fin: false, fy: 2025, period: '2026Q3', why: {}, na: [] };
+const model = (s: ResearchStock | null) => companyModel({ code: '1111', name: '甲公司', stock: s, v: vrow, flags: undefined, metric: undefined, research: null });
+const item = (over: Partial<DeskItem> = {}): DeskItem => ({ code: '1111', status: 'active', addedAt: NOW, texts: {}, acks: {}, ...over });
+
+describe('規則草稿', () => {
+  const c = model(stock()); const d = draft(c);
+  it('每一句都由畫面上的數字組成；沒有買賣字眼', () => {
+    for (const [k, t] of Object.entries(d.texts)) { expect(t.length, k).toBeGreaterThan(8); expect(t).not.toMatch(/買|賣|推薦|目標價|NaN|undefined|—/); }
+    expect(d.texts.mine).toMatch(/每年 8\.0%/);
+    expect(d.texts.market).toContain('付給成長');
+  });
+  it('推翻條件一定有數字與期限', () => {
+    expect(d.rules.map((r) => r.metric)).toEqual(['growth', 'roic']);
+    expect(d.rules.every((r) => r.fromY === 2026)).toBe(true);
+    expect(ruleText(d.rules[0])).toMatch(/^2026 年報（2027\/3\/31 前公布）營收年成長低於 \d+\.\d%$/);
+    expect(wrongIssue(d.texts.wrong)).toBeNull();
+    expect(wrongIssue('基本面轉差')).toContain('數字');
+    expect(wrongIssue('營收低於 6%')).toContain('期限');
+    expect(wrongIssue('2027 年報營收年成長低於 6%')).toBeNull();
+  });
+  it('新的年報進來自動判斷：碰到、沒碰到、還沒公布', () => {
+    const rules = draftRules(c);
+    expect(checkRules(rules, stock()).map((x) => x.state)).toEqual(['wait', 'wait']);
+    expect(checkRules(rules, stock(9)).map((x) => x.state)).toEqual(['ok', 'ok']);
+    const bad = stock(9); bad.years[8] = { ...bad.years[8], rev: bad.years[7].rev! * 0.9, oi: 20 };
+    const got = checkRules(rules, bad);
+    expect(got.map((x) => x.state)).toEqual(['hit', 'hit']);
+    const line = deskLine(item({ confirmed: { at: NOW, period: '2026Q3', texts: d.texts, rules, facts: {} } }), d, got, '2026Q4');
+    expect(line).toMatchObject({ state: 'hit', label: '該重看' });
+    expect(line.line).toContain('低於你定的');
+    // 看過之後不再提醒同一件事
+    const seen = ackItem(item({ confirmed: { at: NOW, period: '2026Q3', texts: d.texts, rules, facts: {} } }), got, '2026Q4', NOW);
+    expect(Object.keys(seen.acks)).toEqual(['hit:growth:2026', 'hit:roic:2026', 'check:2026Q4']);
+    expect(deskLine(seen, d, got, '2026Q4').state).toBe('ok');
+  });
+  it('改寫過的用使用者的；確認後資料再變也不會改', () => {
+    const own = item({ texts: { mine: '新廠第二年就能滿載' } });
+    expect(shown(own, d, 'mine')).toEqual({ text: '新廠第二年就能滿載', draft: false });
+    const ok = confirmItem(own, d, c, NOW) as DeskItem;
+    const later = draft(model(stock(9, { mcap: 9000 })));
+    expect(later.texts.market).not.toBe(d.texts.market);
+    expect(shown(ok, later, 'mine').text).toBe('新廠第二年就能滿載');
+    expect(shown(ok, later, 'market').text).toBe(d.texts.market);
+    expect(ok.confirmed!.rules).toHaveLength(2);
+    // 自己改寫的推翻條件：沒有數字或期限擋下；系統不假裝會判斷
+    expect(confirmItem(item({ texts: { wrong: '基本面轉差' } }), d, c, NOW)).toContain('數字');
+    expect((confirmItem(item({ texts: { wrong: '2027 年第 2 季毛利率低於 30%' } }), d, c, NOW) as DeskItem).confirmed!.rules).toEqual([]);
+  });
+  it('三個問題：價格的賭注與亮的警訊排前面，一定湊滿三題', () => {
+    expect(new Set(draftQuestions(c)).size).toBe(3);
+    const pricey = draftQuestions(model(stock(8, { mcap: 20000 })));
+    expect(pricey[0]).toMatch(/加快到|說不通/);
+  });
+  it('資料不足、金融保險也有草稿，不留空白', () => {
+    for (const s of [null, stock(8, { status: 'fin', years: [] })]) {
+      const x = draft(model(s));
+      for (const t of Object.values(x.texts)) expect(t.length).toBeGreaterThan(5);
+    }
+  });
+  it('交接單：每一格不是數字就是原因；可以整張複製', () => {
+    const rows = handoff(c, undefined, d, { view: null, cand: null });
+    expect(rows).toHaveLength(14);
+    for (const r of rows) expect(r.v, r.k).not.toMatch(/^$|undefined|NaN/);
+    const t = handoffText('甲公司', '1111', '2026Q3', rows);
+    expect(t).toContain('第一階段交接單｜甲公司 1111');
+    expect(t).toContain('非投資建議');
+  });
+});
+
+describe('每季看一次', () => {
+  const c = model(stock()); const d = draft(c);
+  it('確認之後公布新的一季才提醒；看過就不再提醒；觀察的只看推翻條件', () => {
+    const x = confirmItem(item(), d, c, NOW) as DeskItem;
+    expect(deskLine(x, d, [], '2026Q3').state).toBe('ok');
+    expect(deskLine(x, d, [], '2026Q4')).toMatchObject({ state: 'check', label: '看一次' });
+    expect(deskLine(ackItem(x, [], '2026Q4', NOW), d, [], '2026Q4').state).toBe('ok');
+    expect(deskLine({ ...x, status: 'watch' }, d, [], '2026Q4').state).toBe('ok');
+  });
+});

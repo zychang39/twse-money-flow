@@ -8,6 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { TopBar } from '../components/Chrome';
 import { Loading } from '../components/DataStatus';
+import { DeskDue } from '../components/DeskDue';
 import { ResearchCadence } from '../components/ResearchCadence';
 import { Card, List, NavRow, PageTitle, Row, Section, Table } from '../components/ui';
 import { Conclusion, Interp, RollNum, Term, reduceMotion } from '../components/kit';
@@ -239,6 +240,7 @@ export default function Discipline() {
       </Section>
 
       {/* 2026-12：研究節奏（每月風向、每季排名與診斷卡、年度檢查、事件）；只描述該看什麼 */}
+      <DeskDue />
       <ResearchCadence badge={(done, n) => <StepBadge done={done} n={n} />} />
 
       <div class="ui-sec">

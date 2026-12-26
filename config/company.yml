@@ -83,3 +83,18 @@ unknown:
   - 客戶換掉它，要付出多少代價？
   - 前五大客戶占多少？去年有沒有換人？
   - 管理層說過的事，後來做到幾成？
+
+# 公司研究 › 名單：每月第一個交易日的風向快照後產生一次，整個月不變（derive/shortlist.py → company/shortlist.json）。
+# 前端依「熟悉／不碰的類股」從候選裡挑：順風優先（熟悉的類股先取），不夠 size 家用中性的補；同一類股最多 per_sector 家。
+shortlist:
+  size: 10
+  per_sector: 3
+  liq_min: 30000000      # 近 60 日平均成交值（元）
+  weights: [40, 30, 30]  # QMV：品質、動能、估值；在全部符合資格的公司裡排名
+  # 先放一邊（寫原因、不藏起來）：Vincent 的兩項底線
+  gates:
+    - { id: roic, metric: roic3,     op: ">",  value: 0.10, text: 近 3 年 ROIC 沒有高於資金成本 }
+    - { id: cash, metric: cash_conv5, op: ">=", value: 0.8, text: 近 5 年現金沒有跟上獲利 }
+  keep: 60               # 順風、中性各留幾家候選
+  aside: 20              # 先放一邊的最多列幾家
+  fin: 10                # 金融保險另外列（照近 3 年 ROE）

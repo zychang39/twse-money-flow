@@ -7,7 +7,7 @@ import cfg from '../../../../config/garp.yml';
 import { type DiagModel } from './diag';
 import { cagr, incremental, investedCapital, nopatOf } from './roic';
 import { type N, ok } from './score';
-import { p1 } from './text';
+import { p0, p1 } from './text';
 import type { ResearchStock } from './types';
 
 export interface Assume { k: number; years: number; g2: number; r2: number; altR1: number }
@@ -287,6 +287,8 @@ export function paidPhrase(r: Pick<GarpResult, 'lo' | 'hi' | 'over'>): string {
   return !t ? '算不出價格要求的成長' : /^\d|^−/.test(t) ? `價格要求 ${t}` : t.startsWith('至少') ? `價格要求${t}` : '再高的成長也撐不起現在的價格';
 }
 
+/** 「資產 40%、護城河 27%、成長 33%」 */
+export const layerText = (l: Layers): string => `資產 ${p0(l.asset)}、護城河 ${p0(l.moat)}、成長 ${p0(l.growth)}`;
 /** 做到多少的標籤 */
 export const ORGANIC_NOTE: Record<NonNullable<GarpInputs['organicKind']>, string> = {
   none: '期間沒有併購支出，總成長就是有機成長（未扣匯率）',

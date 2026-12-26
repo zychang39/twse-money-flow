@@ -665,6 +665,18 @@ def output_modules(
             codes=[x for x in commons if is_common_stock(x)],
         )
 
+    def shortlist(out: Path) -> dict[str, Any]:
+        from pipeline.derive import shortlist as shortmod
+
+        wind = research_ctx.get("wind") or {}
+        return shortmod.build(
+            tailwind=wind.get("tailwind"),
+            tags=wind.get("tags") or [],
+            keep=need(research_ctx.get("keep"), "研究流程與 Vincent 選股的指標"),
+            out=out,
+            previous=c.previous,
+        )
+
     def disposition(out: Path) -> dict[str, Any]:
         write_json(out / "disposition.json", flagmod.disposition_watchlist(ds, p))
         return {}
@@ -691,7 +703,8 @@ def output_modules(
             Module("attribution", "風向與報酬拆解", attribution, ("attribution/*.json",)),
             Module("research", "研究流程（ROIC、排名）", research, ("research/*.json",)),
             Module("vincent", "Vincent 選股", vincent, ("vincent/*.json",)),
-            Module("company", "公司研究的警訊", company, ("company/*.json",)),
+            Module("company", "公司研究的警訊", company, ("company/flags.json",)),
+            Module("shortlist", "公司研究的名單", shortlist, ("company/shortlist.json",)),
         ],
         Module("backtests", "選股組合回測", lambda o: extras.preset_backtests(ds, p, mp, sc, o), ("backtests/*.json",)),
         Module("custom", "自訂條件回測資料", lambda o: extras.custom_panel(ds, p, mp, sc, o), ("bt/*",)),

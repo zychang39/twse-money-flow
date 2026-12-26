@@ -4,6 +4,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { loadAttrTailwind, loadJson, loadResearchMetrics, loadResearchStock, loadSummary } from '../data/api';
+import { useDesk } from '../db/desk';
 import { updateResearch, useResearch } from '../db/research';
 import { useAsync } from '../hooks';
 import { todayTpe } from '../lib/dates';
@@ -14,6 +15,7 @@ import { Section } from './ui';
 
 export function ResearchCadence({ badge }: { badge: (done: boolean, n: string) => ComponentChildren }) {
   const research = useResearch();
+  const desk = useDesk();
   const tw = useAsync(loadAttrTailwind, []);
   const mfile = useAsync(loadResearchMetrics, []);
   const cal = useAsync(() => loadJson<{ events?: CalEvent[] }>('calendar.json').catch(() => null), []);
@@ -21,7 +23,7 @@ export function ResearchCadence({ badge }: { badge: (done: boolean, n: string) =
   const picks = (research?.picks.codes ?? []).filter((c) => !!research?.cards[c]?.breaker?.confirmedAt);
   // 推翻條件的季檢查：圈出的 2–3 家各讀一次最新的年度科目
   const stocks = useAsync(() => Promise.all(picks.map((c) => loadResearchStock(c).catch(() => null))), [picks.join()]);
-  if (!research) return null;
+  if (!research || !desk) return null;
   const metrics = metricRows(mfile.data);
   const hits: Record<string, boolean | null> = {};
   picks.forEach((c, i) => {
@@ -35,7 +37,7 @@ export function ResearchCadence({ badge }: { badge: (done: boolean, n: string) =
     today: todayTpe(), snapshotDate: tw.data ? tw.data.snapshot_date ?? tw.data.date : null,
     periods: Object.fromEntries(codes.map((c) => [c, metrics.get(c)?.period ?? null])),
     fys: Object.fromEntries(codes.map((c) => [c, metrics.get(c)?.fy ?? null])),
-    events: cal.data?.events ?? [], hits,
+    events: cal.data?.events ?? [], hits, onDesk: new Set(desk.items.filter((x) => x.confirmed).map((x) => x.code)),
     nameOf: (c) => (summary.data?.byCode.get(c)?.name as string | undefined) ?? c,
   });
   if (!items.length) return null;

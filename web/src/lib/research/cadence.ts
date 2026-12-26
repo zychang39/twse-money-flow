@@ -29,6 +29,8 @@ export interface CadenceInput {
   /** 推翻條件有沒有被碰到（代號 → true／false／null 資料不足） */
   hits: Record<string, boolean | null>;
   nameOf: (code: string) => string;
+  /** 已經在公司研究的研究桌確認過的：由研究桌提醒（components/DeskDue），這裡不重複列 */
+  onDesk?: ReadonlySet<string>;
 }
 
 /** 會提醒的事件類型（沿用行事曆現有的事件資料；併購、重大資本支出目前沒有資料源） */
@@ -53,7 +55,7 @@ export function cadence(s: ResearchState, a: CadenceInput): Reminder[] {
       href: `${base}?seg=rank`, done: !!s.acks[`qmv:${quarter}`], ackOnOpen: false,
     });
   }
-  const carded = s.picks.codes.filter((c) => !!s.cards[c]?.breaker?.confirmedAt);
+  const carded = s.picks.codes.filter((c) => !!s.cards[c]?.breaker?.confirmedAt && !a.onDesk?.has(c));
   for (const code of carded) {
     const q = a.periods[code];
     if (!q) continue;

@@ -110,7 +110,7 @@ export default function Attribution() {
 
 // ---------------------------------------------------------------- 個股拆解
 
-function StockPane({ f, tw }: { f: AttrFactors; tw: Tailwind | null }) {
+export function StockPane({ f, tw }: { f: AttrFactors; tw: Tailwind | null }) {
   const route = useRoute();
   const user = useUser();
   const summary = useAsync(loadSummary, []);
