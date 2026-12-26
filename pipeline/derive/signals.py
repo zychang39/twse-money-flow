@@ -134,6 +134,18 @@ def exits_tomorrow(sig_file: dict[str, Any], preset_id: str, horizon: int, since
 LAB_PREFIX = "lab:"
 
 
+def previous_strategy_signals(sig_file: dict[str, Any] | None) -> dict[str, Any] | None:
+    """前一版 signals.json 裡策略庫的觸發（評估失敗時沿用）。"""
+    kept = [p for p in (sig_file or {}).get("presets", []) if str(p.get("id", "")).startswith(LAB_PREFIX)]
+    if not kept:
+        return None
+    ids = [str(p["id"])[len(LAB_PREFIX) :] for p in kept]
+    return {
+        "presets": {i: p.get("triggers", {}) for i, p in zip(ids, kept, strict=True)},
+        "labels": {i: (p.get("label", i), p.get("subtitle", "")) for i, p in zip(ids, kept, strict=True)},
+    }
+
+
 def merge_strategy_signals(out: Path, lab: dict[str, Any] | None, names: dict[str, str]) -> int:
     """策略庫（M2）的每日新觸發併入 signals.json（id 加上 lab: 前綴），訊號追蹤與 Telegram 日報沿用同一份檔案。
 

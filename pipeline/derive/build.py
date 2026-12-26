@@ -3,19 +3,24 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
 from pipeline.core import config
 from pipeline.derive import adjust
-from pipeline.derive import etf as etfmod
 from pipeline.derive import indicators as ind
-from pipeline.derive.dataset import Dataset, industry_map, pivot, shares_outstanding
+from pipeline.derive.dataset import Dataset, industry_map, pivot, rows_of, shares_outstanding
 from pipeline.derive.export import arr, clean, is_listed_security, text_or_none, write_json
+from pipeline.derive.modules import Module, Runner
+
+if TYPE_CHECKING:
+    from pipeline.derive.stocks import StockCtx
 
 log = logging.getLogger(__name__)
 
@@ -49,15 +54,16 @@ class Panels:
     extra: dict[str, pd.DataFrame] = field(default_factory=dict)
     events: pd.DataFrame = field(default_factory=pd.DataFrame)
 
-    @property
+    # 還原價、均價用到的地方很多（族群指數每組都用），只算一次；面板建好後不再改內容
+    @cached_property
     def adj_close(self) -> pd.DataFrame:
         return self.close * self.af
 
-    @property
+    @cached_property
     def adj_open(self) -> pd.DataFrame:
         return self.open * self.af
 
-    @property
+    @cached_property
     def avg_price(self) -> pd.DataFrame:
         return (self.value / self.volume).where(self.volume > 0)
 
@@ -189,11 +195,11 @@ def stock_metrics(p: Panels, code: str) -> dict[str, Any]:
 
 def stock_file(p: Panels, code: str, metrics: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
     c = p.close[code]
-    mask = c.notna()
+    mask = c.notna().to_numpy()
     idx = [d for d, ok in zip(p.dates, mask, strict=True) if ok]
 
     def col(frame: pd.DataFrame, scale: float = 1.0, digits: int = 2) -> list[Any]:
-        return arr((frame[code].reindex(idx) / scale).to_numpy(), digits)
+        return arr(frame[code].to_numpy()[mask] / scale, digits)
 
     return {
         "code": code,
@@ -208,7 +214,7 @@ def stock_file(p: Panels, code: str, metrics: dict[str, Any], extra: dict[str, A
         "c": col(p.close),
         "v": col(p.volume, 1000, 0),
         "val": col(p.value, 1e6, 1),
-        "af": arr(p.af[code].reindex(idx).to_numpy(), 6),
+        "af": col(p.af, 1, 6),
         "fn": col(p.foreign_net, 1000, 0),
         "tn": col(p.trust_net, 1000, 0),
         "dn": col(p.dealer_net, 1000, 0),
@@ -283,7 +289,7 @@ def short_halt_for(ds: Dataset, code: str) -> dict[str, Any] | None:
     sh = ds.table("short_halt")
     if sh.empty:
         return None
-    hit = sh[sh["code"] == code]
+    hit = rows_of(sh, code)
     if hit.empty:
         return None
     r = hit.iloc[0]
@@ -431,7 +437,9 @@ def build_attribution(
     out: Path,
     research_ctx: dict[str, Any] | None = None,
     stocks: bool = True,
+    roe: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
+    """風向與報酬拆解（attribution/*.json）。roe：已經算好的 ROE 面板（沒有就從季財報算）。失敗寫在回傳值的 error。"""
     from pipeline.derive import attribution, fundamentals
     from pipeline.derive.extras import TAIEX_TR, index_series
 
@@ -441,7 +449,8 @@ def build_attribution(
         baskets = ctx.get("baskets")
         wind: dict[str, Any] = {}
         ctx["wind"] = wind
-        roe = fundamentals.fundamental_panels(fin, p.dates, p.codes).get("roe") if not fin.empty else None
+        if roe is None and not fin.empty:
+            roe = fundamentals.fundamental_panels(fin, p.dates, p.codes).get("roe")
         return attribution.build(
             adj=p.adj_close,
             close=p.close,
@@ -505,164 +514,73 @@ def inactive_list(ds: Dataset, p: Panels, active: set[str], last_date: str) -> d
     return {"date": last_date, "rows": rows}
 
 
-def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
-    from pipeline.derive import fairvalue, fundamentals, metrics, scores, stockdetail
-    from pipeline.derive import flags as flagmod
+def build_all(ds: Dataset, out: Path, runner: Runner, full_quotes: pd.DataFrame | None = None) -> dict[str, Any]:
+    """衍生計算（截到最近一段的資料）：先準備共用面板，再把每個輸出交給 runner 同時算。
 
+    full_quotes：截斷前的完整收盤行情（長歷史檔用）。回傳執行紀錄；"meta" 是要併進 meta.json 的欄位。
+    """
+    from pipeline.derive import fairvalue, metrics, scores
+    from pipeline.derive.advanced_panels import advanced_panels
+    from pipeline.derive.lists import build_lists
+    from pipeline.derive.stocks import make_ctx
+
+    # ---- 共用面板：失敗就整個不部署（全站的數字都從這裡來）
     p = build_panels(ds)
+    runner.mark("行情面板")
     last_date = p.dates[-1]
     # 合理價（逐日），供估值因子使用
     divs = fairvalue.dividend_panel(ds.exright, p.dates, p.codes)
     fv = fairvalue.fair_value_panels(p.close, p.pe, p.pb, divs)
-    from pipeline.derive.advanced_panels import advanced_panels
-
+    runner.mark("合理價")
     adv = advanced_panels(ds, p)
-    extra = {"fair_value_position": fv["position"], **adv}
-    mp = metrics.build_metrics(p, ds.revenue, extra)
+    runner.mark("進階面板")
+    mp = metrics.build_metrics(p, ds.revenue, {"fair_value_position": fv["position"], **adv})
+    runner.mark("指標")
     sc = scores.compute_scores(mp)
-    # 生意體質（個股檔的 quality 區塊、summary 的 roic_pct）：2026-12 起用標準化 ROIC（需要 fin_detail）
-    from pipeline.derive import quality as qualitymod
-
-    fin_rows = qualitymod.rows_by_code(ds.table("financials"), ds.table("fin_detail"))
-    qual = qualitymod.build(ds.table("financials"), p.codes, fin_rows)
-    directors = qualitymod.directors_by_code(ds.table("directors"))
-    flags = flagmod.build_flags(ds, p, mp, quality=qual)
-    flags_prev = flagmod.build_flags(ds, p, mp, at=-2, quality=qual) if len(p.dates) >= 2 else {}
-    flags_week = flagmod.build_flags(ds, p, mp, at=-6, quality=qual) if len(p.dates) >= 6 else {}
-    cols = SUMMARY_COLUMNS
-    rows: list[list[Any]] = []
-    written = 0
+    runner.mark("分數")
     active = [c for c in p.codes if pd.notna(p.close[c].iloc[-20:]).any()]  # 近 20 日有交易
-    since = p.dates[max(0, len(p.dates) - 260)]
-    # 2026-10-09：持股含海外（foreign）；個股頁、跨檔排行只看台股，詳細頁用完整持股
-    etf_changes = etfmod.holdings_changes(etfmod.domestic(ds.table("etf_holdings")))
-    etf_holders = etfmod.holders_by_stock(etf_changes, p.names)
-    # SPEC §5.8／§7：個股頁「主動式 ETF」一列（持有檔數｜近 5 日淨變動金額｜佔 20 日均成交額 %）
-    etf_summary = etfmod.stock_summary(etfmod.domestic(ds.table("etf_holdings")), p)
-    # 2026-10-08：主動式 ETF 詳細頁（etf/{code}.json：持股權重與股數歷史）
-    etf_details = etfmod.write_details(ds.table("etf_holdings"), p, out)
-    chip_src = stockdetail.chip_sources(ds)
-    holder_src = stockdetail.holder_sources(ds)
-    conf_src = stockdetail.conference_sources(ds)
-    attn_src = stockdetail.attention_sources(ds)  # 2026-10：注意／處置（個股檔 attn）
-    ev_by_code = adjust_events_by_code(p.events)
-    from pipeline.derive import momentum
+    ctx = make_ctx(ds, p, mp, sc, fv, active, runner)
+    runner.mark("個股共用資料")
 
-    mom_ctx = momentum.build_context(p, mp)
-    # M1.2／M1.3：族群三層、走勢相近、個股衍生指標
-    from pipeline.derive import sectors as sectormod
-    from pipeline.derive import trend as trendmod
+    # ---- 各模組同時算（個股檔分批；花時間的排前面）
+    batches, other = output_modules(ctx, active, full_quotes)
+    runner.run([*batches, *other])
+    runner.mark("各模組")
 
-    sec_layers = sectormod.build_layers(active, p.names, p.industries)
-    sec_res = sectormod.compute(p, sec_layers, mom_ctx.rs_now)
-    trend_ctx = trendmod.build_context(p)
-    recent_from = p.dates[max(0, len(p.dates) - ADJ_RECENT_DAYS)]
-    for code in active:
-        m = stock_metrics(p, code)
-        if not m:
-            continue
-        for name in cols:
-            if name in m or name in ("code", "name", "market", "industry", "flags"):
-                continue
-            if name in SCORE_COLUMNS:
-                m[name] = clean(sc[name][code].iloc[-1], 0)
-            elif name == "fair_position":
-                m[name] = clean(fv["position"][code].iloc[-1], 1)
-            elif name == "roic_pct":
-                m[name] = qual.get(code, {}).get("pct")
-            else:
-                m[name] = clean(mp.last(name, code), 2)
-        m["flags"] = flags.get(code, [])
-        prev_ids = {f["id"] for f in flags_prev.get(code, [])}
-        m["new_flags"] = [f["id"] for f in m["flags"] if f["id"] not in prev_ids]
-        week_ids = {f["id"] for f in flags_week.get(code, [])}
-        m["new_flags_5d"] = [f["id"] for f in m["flags"] if f["id"] not in week_ids]
-        for cat in SCORE_COLUMNS:
-            series = sc[cat][code]
-            m[f"{cat}_chg"] = clean(series.iloc[-1] - series.iloc[-2], 0) if len(series) >= 2 else None
-        comp = sc["composite"][code]
-        m["composite_chg_5d"] = clean(comp.iloc[-1] - comp.iloc[-6], 0) if len(comp) >= 6 else None
-        sbal = p.short_balance[code]
-        m["short_change"] = clean(sbal.diff().iloc[-1] if len(sbal.dropna()) >= 2 else None, 0)
-        m.update(
-            {"code": code, "name": p.names.get(code), "market": p.markets.get(code), "industry": p.industries.get(code)}
-        )
-        code_ev = ev_by_code.get(code, [])
-        m["adj_ev"] = summary_adj_events(code_ev, recent_from)
-        rows.append([clean(m.get(col)) for col in cols])
-        fair = fairvalue.fair_detail(fv, p.close, code)
-        idx = [d for d, ok in zip(p.dates, p.close[code].notna(), strict=True) if ok]
-        rev_now = {k: mp.last(k, code) for k in ("revenue_high_ratio", "revenue_yoy_3m", "revenue_growth_months")}
-        divs = stockdetail.dividends_for(ds, code)
-        # 生意體質：盈餘配發率（當年除息的現金股利 ÷ 前一年度 EPS）
-        qualitymod.attach_payout(qual.get(code), fin_rows.get(code), divs, last_date)
-        qualitymod.attach_insiders(qual.get(code), directors.get(code), p.shares.get(code))
-        extra_file = {
-            "scores": scores.factor_detail(mp, sc, code),
-            "fair": fair,
-            "revenue": stockdetail.revenue_table(ds.revenue, code),
-            "events": stockdetail.events_for(ds, code, since),
-            "cost": stockdetail.cost_lines(p, code, idx) or None,
-            "summary_text": stockdetail.health_summary(code, m, m["flags"], fair, rev_now),
-            "flags": m["flags"],
-            "dividends": divs,
-            "series": {
-                k: arr(mp.get(k)[code].reindex(idx).to_numpy(), 2)
-                for k in ("rs_percentile", "pe_percentile", "pb_percentile")
-                if k in mp.panels
-            },
-            **{
-                key: arr((mp.get(name)[code].reindex(idx) / scale).to_numpy(), 2)
-                for key, name, scale in (
-                    ("sbl", "sbl_balance", 1000),
-                    ("whale", "whale_pct", 1),
-                    ("whale400", "whale400_pct", 1),
-                    ("whale800", "whale800_pct", 1),
-                    ("qfii", "foreign_hold_pct", 1),
-                    ("dt", "daytrade_pct", 1),
-                )
-                if name in mp.panels and mp.get(name)[code].notna().any()
-            },
-            "quarters": fundamentals.latest_table(ds.table("financials"), code),
-            "quality": qual.get(code) or {"status": "none"},
-            "short_halt": short_halt_for(ds, code),
-            "etf_holders": etf_holders.get(code),
-            "etf": etf_summary.get(code),
-            "chip": stockdetail.chip_block(p, mp, chip_src, code, idx),
-            "holders": stockdetail.holders_block(holder_src, code),
-            "conferences": stockdetail.conferences_for(conf_src, code, since),
-            "attn": stockdetail.attention_block(attn_src, code, p.dates),
-            # stock 2026-10-03：報酬與全市場百分位、RS 20 日前、產業名次（需要橫斷面）
-            "mom": momentum.mom_block(mom_ctx, code),
-            # M1.2：官方產業 › 細產業 › 題材（名次、3 個月中位數、本股在族群內名次）；走勢相近 10 檔
-            "sectors": sectormod.stock_block(sec_res, code, p.names),
-            "similar": [[c, p.names.get(c, c), r] for c, r in sec_res.similar.get(code, [])],
-            # M1.3：均線斜率、間距、排列、ATR、52 週、對 0050／細產業
-            "trend": trendmod.trend_block(
-                trend_ctx, code, sec_res, next(iter(sec_layers.fine_of.get(code) or []), None)
-            ),
-            # D-01：還原事件（日期、因子、類型），前端換算持倉的進場價、停損價、股數
-            "adj_events": [e for e in code_ev if idx and e[0] > idx[0]],
-        }
-        write_json(out / "stocks" / f"{code}.json", stock_file(p, code, m, extra_file))
-        written += 1
-    summary = {"date": last_date, "columns": cols, "rows": rows}
-    sector_report = sectormod.write_outputs(p, sec_res, out)
-    # 2026-10-10：族群大戶週流向（持股市值 ≥ 5,000 萬；探索 › 族群輪動 › 大戶流向）
-    from pipeline.derive import whaleflow
+    rows = collect_rows(runner, [m.id for m in batches], active)
+    write_json(out / "summary.json", {"date": last_date, "columns": SUMMARY_COLUMNS, "rows": rows})
+    write_json(out / "inactive.json", inactive_list(ds, p, set(active), last_date))
+    write_json(out / "lists.json", build_lists(SUMMARY_COLUMNS, rows, last_date))
+    return {"stocks": len(rows), "dates": len(p.dates), "meta": build_meta(ds, p, runner, len(rows))}
 
-    sector_report.update(whaleflow.write_output(p, ds.table("tdcc"), sec_layers, out))
-    # 2026-10-27：報酬拆解（市場 Beta、因子與產業、Alpha；探索 › 報酬拆解）。失敗只記錄，不影響其他輸出
-    # 2026-12：研究流程第一階段（標準化 ROIC、QMV 原始數字、特徵籃子、同業）。特徵籃子先算（順風檢查的第二個溫度計），
-    # 個股檔在順風檢查之後寫（要用到「權值股帶動」的類股）。失敗只記錄，不影響其他輸出
-    research_ctx = prepare_research(ds, p)
-    sector_report["attribution"] = build_attribution(ds, p, sec_layers.fine_of, out, research_ctx)
-    sector_report["research"] = build_research(
-        ds, p, sec_layers, out, research_ctx, [c for c in active if c in set(p.codes)]
-    )
-    sector_report["vincent"] = build_vincent(ds, p, out, research_ctx, [c for c in active if c in set(p.codes)])
+
+def collect_rows(runner: Runner, ids: list[str], active: list[str]) -> list[list[Any]]:
+    """各批個股的清單列依原本的順序接起來；太多檔算不出來就讓建置失敗（不是個案，保留整個前一版）。"""
+    from pipeline.derive.stocks import MAX_BROKEN
+
+    rows: dict[str, list[Any]] = {}
+    broken: list[str] = []
+    for i in ids:
+        rep = runner.reports.pop(i, None)
+        if rep is None:
+            err = next((m["error"] for m in runner.failed if m["id"] == i), "")
+            raise RuntimeError(f"個股檔算不出來：{err}")
+        rows.update({str(r[0]): r for r in rep["rows"]})
+        broken += rep["broken"]
+        for f in rep["failed"]:
+            runner.adopt(f)
+    if len(broken) > max(3, len(active) * MAX_BROKEN):
+        raise RuntimeError(f"{len(broken)} 檔個股算不出來（{'、'.join(broken[:5])}…）")
+    return [rows[c] for c in active if c in rows]
+
+
+def build_meta(ds: Dataset, p: Panels, runner: Runner, stocks: int) -> dict[str, Any]:
+    """meta.json 裡跟著各模組走的欄位；模組失敗時沿用前一版的值。"""
+    from pipeline.derive.signals import weekly_asof
+
     inferred = p.events[p.events["source"] == "inferred"] if not p.events.empty else p.events
-    meta_extra = {
+    meta: dict[str, Any] = {
+        "stocks": stocks,
         "adjust_events": len(p.events),
         "adjust_inferred": [
             {"date": d, "code": c, "name": p.names.get(c, c), "factor": round(float(f), 4)}
@@ -670,37 +588,135 @@ def build_all(ds: Dataset, out: Path, meta: dict[str, Any]) -> dict[str, Any]:
                 inferred.get("date", []), inferred.get("code", []), inferred.get("factor", []), strict=True
             )
         ],
+        # S2：週資料（集保大戶）的資料基準日與公布日，選股頁在條件含這些欄位時顯示
+        "weekly": weekly_asof(ds),
     }
-    write_json(out / "summary.json", summary)
-    sector_report["esb"] = build_esb(ds, p, cols, out)
-    write_json(out / "inactive.json", inactive_list(ds, p, set(active), last_date))
-    from pipeline.derive.lists import build_lists
 
-    write_json(out / "lists.json", build_lists(cols, rows, last_date))
-    write_json(out / "disposition.json", flagmod.disposition_watchlist(ds, p))
-    from pipeline.derive import extras as extras_mod
+    def pick(module_id: str, keys: tuple[str, ...]) -> dict[str, Any] | None:
+        rep = runner.reports.get(module_id) or {}
+        return {k: rep.get(k) for k in keys} if rep.get("stocks") else None
 
-    report_extra = extras_mod.build_extras(ds, p, mp, sc, fv, out)
-    from pipeline.derive import signals as signals_mod
+    # 前端有這些欄位才讀對應的檔案（避免 404）；coverage＝每個指標有數字的檔數（資料健康頁用）
+    esb = runner.reports.get("esb") or {}
+    for key, value in (
+        ("esb", esb if esb.get("stocks") else None),
+        ("research", pick("research", ("stocks", "date", "total", "coverage", "basket_date"))),
+        ("vincent", pick("vincent", ("stocks", "date", "total", "coverage"))),
+    ):
+        got = runner.meta_or_previous(key, key, value)
+        if got:
+            meta[key] = got
+    return meta
 
-    report_extra.update(signals_mod.screen_days(ds, p, mp, sc, out))
-    report_extra.update(signals_mod.tracking_signals(ds, p, mp, sc, out))
-    # S2：週資料（集保大戶）的資料基準日與公布日，選股頁在條件含這些欄位時顯示
-    meta_extra["weekly"] = signals_mod.weekly_asof(ds)
-    if sector_report["esb"].get("stocks"):
-        meta_extra["esb"] = sector_report["esb"]  # 前端有這個欄位才讀 esb.json（避免 404）
-    if sector_report["research"].get("stocks"):
-        # 前端有這個欄位才讀 research/*.json；coverage＝每個指標有數字的檔數（資料健康頁用）
-        meta_extra["research"] = {
-            k: sector_report["research"].get(k) for k in ("stocks", "date", "total", "coverage", "basket_date")
-        }
-    if sector_report["vincent"].get("stocks"):
-        meta_extra["vincent"] = {k: sector_report["vincent"].get(k) for k in ("stocks", "date", "total", "coverage")}
-    return {
-        "stocks": written,
-        "dates": len(p.dates),
-        "etf_details": etf_details,
-        **report_extra,
-        **sector_report,
-        "meta": {"stocks": written, **meta_extra},
-    }
+
+def output_modules(
+    c: StockCtx, active: list[str], full_quotes: pd.DataFrame | None
+) -> tuple[list[Module], list[Module | list[Module]]]:
+    """每個輸出檔屬於哪個模組。回傳（個股檔的各批，其他模組；清單＝同一個行程依序做，後面的要用前面的結果）。"""
+    from pipeline.derive import etf, extras, history, margin, signals, whaleflow
+    from pipeline.derive import flags as flagmod
+    from pipeline.derive import sectors as sectormod
+    from pipeline.derive.stocks import split, write_stocks
+
+    ds, p, mp, sc = c.ds, c.p, c.mp, c.sc
+    listed = set(p.codes)
+    commons = [x for x in active if x in listed]
+    research_ctx: dict[str, Any] = {}
+
+    def not_esb(rel: str) -> bool:
+        return rel.startswith("stocks/") and (rel.endswith(".hist.json") or Path(rel).stem in listed)
+
+    def stock_batch(codes: list[str]) -> Callable[[Path], dict[str, Any]]:
+        return lambda out: write_stocks(c, codes, out)
+
+    def sectors(out: Path) -> dict[str, Any]:
+        return sectormod.write_outputs(p, need(c.sec_res, "族群計算"), out)
+
+    def whales(out: Path) -> dict[str, Any]:
+        return whaleflow.write_output(p, ds.table("tdcc"), need(c.sec_layers, "族群計算"), out)
+
+    def attribution(out: Path) -> dict[str, Any]:
+        research_ctx.update(prepare_research(ds, p))
+        return build_attribution(
+            ds, p, need(c.sec_layers, "族群計算").fine_of, out, research_ctx, roe=mp.panels.get("roe")
+        )
+
+    def research(out: Path) -> dict[str, Any]:
+        return build_research(ds, p, need(c.sec_layers, "族群計算"), out, research_ctx, commons)
+
+    def vincent(out: Path) -> dict[str, Any]:
+        return build_vincent(ds, p, out, research_ctx, commons)
+
+    def disposition(out: Path) -> dict[str, Any]:
+        write_json(out / "disposition.json", flagmod.disposition_watchlist(ds, p))
+        return {}
+
+    def long_history(out: Path) -> dict[str, Any]:
+        return history.write_long_history(full_quotes if full_quotes is not None else pd.DataFrame(), ds, out, active)
+
+    def quiet(fn: Callable[[Path], Any]) -> Callable[[Path], dict[str, Any]]:
+        """回傳值不是摘要的函式。"""
+
+        def run(out: Path) -> dict[str, Any]:
+            fn(out)
+            return {}
+
+        return run
+
+    batches = [
+        Module(f"stocks-{i}", "個股檔", stock_batch(codes), ("stocks/*.json",))
+        for i, codes in enumerate(split(active, 8))
+    ]
+    other: list[Module | list[Module]] = [
+        # 風向檢查的結果（research_ctx["wind"]）給研究流程用；科目表給 Vincent 選股用
+        [
+            Module("attribution", "風向與報酬拆解", attribution, ("attribution/*.json",)),
+            Module("research", "研究流程（ROIC、排名）", research, ("research/*.json",)),
+            Module("vincent", "Vincent 選股", vincent, ("vincent/*.json",)),
+        ],
+        Module("backtests", "選股組合回測", lambda o: extras.preset_backtests(ds, p, mp, sc, o), ("backtests/*.json",)),
+        Module("custom", "自訂條件回測資料", lambda o: extras.custom_panel(ds, p, mp, sc, o), ("bt/*",)),
+        Module("history", "長期走勢", long_history, ("stocks/*.hist.json",)),
+        Module(
+            "market",
+            "市場與主動式 ETF",
+            quiet(lambda o: extras.market_file(ds, p, mp, o)),
+            ("market.json", "etf_flows.json"),
+        ),
+        Module("kbar", "個股分鐘走勢", lambda o: extras.kbar_files(ds, p, o), ("intraday/*",)),
+        Module("sectors", "族群輪動", sectors, ("sectors.json", "sectors/*.json")),
+        Module("whaleflow", "族群大戶流向", whales, ("sector_flows.json",)),
+        Module(
+            "esb",
+            "興櫃股票",
+            lambda o: build_esb(ds, p, SUMMARY_COLUMNS, o),
+            ("esb.json", "stocks/*.json"),
+            keep=not_esb,
+        ),
+        Module(
+            "signals",
+            "訊號追蹤",
+            lambda o: signals.tracking_signals(ds, p, mp, sc, o),
+            ("signals.json", "signals_px.json"),
+        ),
+        Module("screen_days", "選股新觸發", lambda o: signals.screen_days(ds, p, mp, sc, o), ("screen_days*.json",)),
+        Module("margin", "融資增減", lambda o: margin.build(ds.store, o), ("margin/*.json",)),
+        Module(
+            "etf_detail",
+            "主動式 ETF 詳細頁",
+            lambda o: {"etf_details": etf.write_details(ds.table("etf_holdings"), p, o)},
+            ("etf/*.json",),
+        ),
+        Module("disposition", "處置與注意", disposition, ("disposition.json",)),
+        Module("index", "大盤走勢", quiet(lambda o: extras.index_file(ds, p, o)), ("index.json",)),
+        Module("intraday", "大盤分鐘走勢", quiet(lambda o: extras.intraday_file(ds, p, o)), ("intraday.json",)),
+        Module("calendar", "行事曆", lambda o: {"calendar_events": extras.calendar_file(ds, p, o)}, ("calendar.json",)),
+    ]
+    return batches, other
+
+
+def need[T](value: T | None, what: str) -> T:
+    """準備階段失敗的共用結果是 None：用到它的模組也跟著失敗，沿用前一版。"""
+    if value is None:
+        raise RuntimeError(f"{what}沒有算出來")
+    return value

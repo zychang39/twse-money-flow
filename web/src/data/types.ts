@@ -28,7 +28,11 @@ export interface Meta {
   calendar?: { closed: string[]; years?: number[] };
   /** 2026-10-02 健檢：各資料集最新資料日（鍵名見 lib/asof.ts） */
   asof?: Partial<Record<string, string | null>>;
+  /** M5：這次算不出來、沿用前一版的部分（正常時沒有這個欄位）。asof＝內容是哪一天的；missing＝連前一版都沒有 */
+  modules?: StaleModule[];
 }
+
+export interface StaleModule { id: string; label: string; status: 'stale' | 'missing'; asof: string | null; error: string }
 
 export interface InferredEvent { date: string; code: string; name: string; factor: number }
 

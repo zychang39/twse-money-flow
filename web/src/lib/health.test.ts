@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { HealthSource } from '../data/types';
-import { PAGE_SOURCES, affectedFor, asofSummary, describeSource, healthConclusion, siteName } from './health';
+import { PAGE_SOURCES, affectedFor, asofSummary, describeModule, describeSource, healthConclusion, siteName } from './health';
 
 const base: HealthSource = {
   id: 'tpex_valuation', label: '上櫃本益比', tier: 'core', market: 'tpex', frequency: 'daily', verified: 'verified',
@@ -34,7 +34,7 @@ describe('資料健康白話說明', () => {
     const yml = readFileSync(new URL('../../../config/sources.yml', import.meta.url), 'utf8');
     const ids = new Set([...yml.matchAll(/^ {2}([a-z0-9_]+):\s*$/gm)].map((m) => m[1]));
     for (const [page, list] of Object.entries(PAGE_SOURCES)) {
-      for (const id of list) expect(ids.has(id), `${page}: ${id}`).toBe(true);
+      for (const id of list.filter((x) => !x.startsWith('module:'))) expect(ids.has(id), `${page}: ${id}`).toBe(true);
     }
     expect(PAGE_SOURCES.calendar).toContain('investor_conference');
   });
@@ -62,5 +62,20 @@ describe('各資料集的資料日（M1-4）', () => {
     expect(asofSummary(undefined, ['quotes'])).toBeNull();
     expect(asofSummary(null, ['quotes'])).toBeNull();
     expect(asofSummary(asof, [])).toBeNull();
+  });
+
+  it('PAGE_SOURCES 的模組 id 都存在於 pipeline 的模組清單', () => {
+    const py = ['build.py', 'stocks.py', 'export.py'].map((f) => readFileSync(`../pipeline/derive/${f}`, 'utf8')).join('\n');
+    const known = new Set([...py.matchAll(/(?:Module|Block|prep|fail)\(\s*"([a-z_]+)"/g)].map((m) => m[1]));
+    for (const list of Object.values(PAGE_SOURCES)) for (const id of list.filter((x) => x.startsWith('module:'))) expect(known.has(id.slice(7)), id).toBe(true);
+  });
+
+  it('沿用前一版的模組：說明內容停在哪一天，用到它的頁面才提示', () => {
+    const m = { id: 'chip', label: '個股籌碼明細', status: 'stale' as const, asof: '2026-12-23', error: 'x' };
+    expect(describeModule(m)).toContain('12/23');
+    expect(describeModule({ ...m, status: 'missing', asof: null })).toContain('沒有資料');
+    expect(healthConclusion([], [m])).toContain('沿用前一版 1');
+    expect(affectedFor(PAGE_SOURCES.stock, ['module:chip'])).toEqual(['module:chip']);
+    expect(affectedFor(PAGE_SOURCES.calendar, ['module:chip'])).toEqual([]);
   });
 });

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import weakref
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -38,6 +40,35 @@ def with_code(df: pd.DataFrame) -> pd.DataFrame:
     return df[df["code"].fillna("").astype(str).str.strip() != ""].copy()
 
 
+class FrameMemo[T]:
+    """同一張表只算一次的中間結果；跟著那張表走，表被回收就清掉。只用在載入後不再改內容的表。"""
+
+    def __init__(self, compute: Callable[[pd.DataFrame], T]):
+        self.compute = compute
+        self.cache: dict[int, tuple[weakref.ref[pd.DataFrame], T]] = {}
+
+    def __call__(self, df: pd.DataFrame) -> T:
+        key = id(df)
+        hit = self.cache.get(key)
+        if hit is not None and hit[0]() is df:
+            return hit[1]
+        value = self.compute(df)
+        self.cache[key] = (weakref.ref(df, lambda _: self.cache.pop(key, None)), value)
+        return value
+
+
+_positions: FrameMemo[dict[Any, np.ndarray]] = FrameMemo(lambda df: dict(df.groupby("code").indices))
+
+
+def rows_of(df: pd.DataFrame, code: str) -> pd.DataFrame:
+    """df 裡代號是 code 的列（順序不變，等同 df[df["code"] == code]）。
+
+    逐檔取用時，每檔都掃一次整張表很慢（2,400 檔 × 數十萬列）；這裡只分組一次，之後直接取位置。
+    """
+    pos = _positions(df).get(code)
+    return df.iloc[pos] if pos is not None else df.iloc[:0]
+
+
 @dataclass
 class Dataset:
     store: DataStore
@@ -68,6 +99,13 @@ class Dataset:
         if self.quotes.empty:
             return []
         return sorted(self.quotes["date"].unique().tolist())
+
+    def release(self) -> None:
+        """放掉所有資料表。只在另開的行程裡用：評估資料整理好之後，原始的十年資料就用不到了。"""
+        for name, value in vars(self).items():
+            if isinstance(value, pd.DataFrame):
+                setattr(self, name, pd.DataFrame())
+        self.tables, self.extra = {}, {}
 
     @property
     def last_date(self) -> str | None:
@@ -188,14 +226,31 @@ def industry_map(ds: Dataset) -> dict[str, str]:
     return {**out, **{c: etf_label for c in ds.quotes.get("code", pd.Series(dtype=str)).unique() if is_etf(c)}}
 
 
+_grid: FrameMemo[tuple[np.ndarray, pd.Index, np.ndarray, pd.Index]] = FrameMemo(
+    lambda df: (*pd.factorize(df["date"], sort=True), *pd.factorize(df["code"], sort=True))
+)
+
+
 def pivot(df: pd.DataFrame, value: str, dates: list[str] | None = None) -> pd.DataFrame:
-    """長表 → 寬表（index=date, columns=code）。"""
+    """長表 → 寬表（index=date, columns=code）。同一天同一檔有多筆時取最後一筆有值的；整天、整檔都沒有值的不列。
+
+    結果等同 pivot_table(aggfunc="last")；同一張表常要轉十幾個欄位，日期與代號的對應只算一次。
+    """
     if df.empty or value not in df.columns:
         return pd.DataFrame()
-    wide = df.pivot_table(index="date", columns="code", values=value, aggfunc="last")
-    if dates is not None:
-        wide = wide.reindex(dates)
-    return wide.astype("float64")
+    row, days, col, codes = _grid(df)
+    v = pd.to_numeric(df[value]).to_numpy(dtype=float, na_value=np.nan)
+    ok = (row >= 0) & (col >= 0) & ~np.isnan(v)
+    grid = np.full((len(days), len(codes)), np.nan)
+    grid[row[ok], col[ok]] = v[ok]
+    seen = ~np.isnan(grid)
+    keep_row, keep_col = seen.any(axis=1), seen.any(axis=0)
+    wide = pd.DataFrame(
+        grid[np.ix_(keep_row, keep_col)],
+        index=pd.Index(days[keep_row], name="date"),
+        columns=pd.Index(codes[keep_col], name="code"),
+    )
+    return wide.reindex(dates) if dates is not None else wide
 
 
 def shares_outstanding(ds: Dataset) -> dict[str, float]:
@@ -212,4 +267,4 @@ def as_date(s: str) -> date:
     return date.fromisoformat(s)
 
 
-__all__ = ["Dataset", "as_date", "industry_map", "load", "np", "pivot", "shares_outstanding"]
+__all__ = ["Dataset", "as_date", "industry_map", "load", "np", "pivot", "rows_of", "shares_outstanding"]

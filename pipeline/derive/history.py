@@ -19,7 +19,7 @@ from pipeline.core import config
 from pipeline.derive import adjust
 from pipeline.derive import indicators as ind
 from pipeline.derive.dataset import Dataset, pivot
-from pipeline.derive.export import arr, write_json
+from pipeline.derive.export import arr, write_json_sized
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ def write_long_history(full_quotes: pd.DataFrame, ds: Dataset, out: Path, codes:
     if full_quotes.empty or full_quotes["date"].nunique() <= len(ds.dates):
         return {"files": 0}
     hist = long_history(full_quotes, ds, codes)
-    sizes = [write_json(out / "stocks" / f"{code}.hist.json", h) for code, h in hist.items()]
+    sizes = [write_json_sized(out / "stocks" / f"{code}.hist.json", h) for code, h in hist.items()]
     first = min((h["d"][0] for h in hist.values()), default=None)
     return {
         "files": len(sizes),

@@ -575,7 +575,7 @@ def rank_groups(
 ) -> dict[str, tuple[int, int]]:
     """各層內依中位數由高到低排名（只排成員 ≥ MIN_RANKED 且中位數有值者）→ {id: (名次, 總數)}。"""
     out: dict[str, tuple[int, int]] = {}
-    for layer in set(layer_of.values()):
+    for layer in sorted(set(layer_of.values())):
         ids = [
             g
             for g, ly in layer_of.items()

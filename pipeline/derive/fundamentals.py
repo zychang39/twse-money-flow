@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from pipeline.core import config
+from pipeline.derive.dataset import FrameMemo, rows_of
 from pipeline.derive.metrics import as_of_panel
 
 
@@ -29,6 +30,11 @@ def _single_quarter(cur_row: Any, prev_row: Any, q: int, field: str) -> float | 
 
 
 def quarterly(fin: pd.DataFrame) -> pd.DataFrame:
+    """整張季財報表的單季數字（同一張表只算一次；逐檔的季度表也從這裡取）。"""
+    return _quarterly(fin)
+
+
+def _single_quarters(fin: pd.DataFrame) -> pd.DataFrame:
     """YTD → 單季。回傳 code, year, quarter, rev_q, gp_q, ni_q, eps_q, equity, gm_q（EPS 為基本每股盈餘，YTD 相減）。"""
     if fin.empty:
         return pd.DataFrame()
@@ -59,6 +65,9 @@ def quarterly(fin: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+_quarterly = FrameMemo(_single_quarters)
+
+
 def fundamental_records(fin: pd.DataFrame) -> pd.DataFrame:
     q = quarterly(fin)
     if q.empty:
@@ -66,19 +75,21 @@ def fundamental_records(fin: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for code, part in q.groupby("code"):
         part = part.sort_values(["year", "quarter"]).reset_index(drop=True)
-        key = {(int(r.year), int(r.quarter)): r for r in part.itertuples()}
-        for i, r in part.iterrows():
-            y, qq = int(r["year"]), int(r["quarter"])
-            ly = key.get((y - 1, qq))
-            pq = key.get((y, qq - 1)) if qq > 1 else key.get((y - 1, 4))
-            gm = r["gm_q"]
-            base = ly.gm_q if ly is not None else (pq.gm_q if pq is not None else None)
+        years, quarters = part["year"].astype(int).tolist(), part["quarter"].astype(int).tolist()
+        gms, nis, eqs = (part[c].tolist() for c in ("gm_q", "ni_q", "equity"))
+        margin = dict(zip(zip(years, quarters, strict=True), gms, strict=True))
+        for i, (y, qq) in enumerate(zip(years, quarters, strict=True)):
+            gm, eq = gms[i], eqs[i]
+            prev = (y, qq - 1) if qq > 1 else (y - 1, 4)
+            base = margin[(y - 1, qq)] if (y - 1, qq) in margin else margin.get(prev)
             gmc = gm - base if gm is not None and gm == gm and base is not None and base == base else None
-            last4 = part.iloc[max(0, i - 3) : i + 1]["ni_q"].dropna()
-            eq = r["equity"]
+            last4 = [v for v in nis[max(0, i - 3) : i + 1] if v is not None and v == v]
             roe = None
-            if len(last4) and eq and eq == eq and eq > 0:
-                roe = float(last4.sum()) * (4 / len(last4)) / float(eq) * 100
+            if last4 and eq and eq == eq and eq > 0:
+                total = 0.0
+                for v in last4:
+                    total += float(v)
+                roe = total * (4 / len(last4)) / float(eq) * 100
             rows.append(
                 {
                     "code": code,
@@ -104,7 +115,8 @@ def fundamental_panels(fin: pd.DataFrame, dates: list[str], codes: list[str]) ->
 
 
 def latest_table(fin: pd.DataFrame, code: str, n: int = 8) -> list[dict[str, Any]]:
-    q = quarterly(fin[fin["code"] == code]) if not fin.empty else pd.DataFrame()
+    q = quarterly(fin) if not fin.empty else pd.DataFrame()
+    q = rows_of(q, code) if not q.empty else q
     if q.empty:
         return []
     q = q.sort_values(["year", "quarter"]).reset_index(drop=True)

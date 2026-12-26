@@ -1,0 +1,10 @@
+# Actions 都固定到完整的提交編號（別人改掉版本標籤也影響不到這裡），由 Dependabot 每月提醒更新。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

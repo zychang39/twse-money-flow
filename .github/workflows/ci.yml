@@ -1,5 +1,8 @@
-# CI：PR 與 push 到 main 時跑 ruff、mypy、pytest、eslint、tsc、vitest、衍生 JSON 嚴格解析、build、Playwright 冒煙測試。
+# CI：PR 與 push 到 main 時跑 ruff、mypy、pytest、eslint、tsc、vitest、衍生 JSON 嚴格解析、build、Playwright、對齊稽核。
 # Q-01：main 的部署（deploy.yml）以 workflow_run 等這個 workflow 在 main 上成功後才執行。
+# 2026-12-27（M5）：
+# - 同一份內容（git tree 相同）在 PR 全部測過，合併到 main 就不再重測（tested job；只認本 repo、整個 CI 成功的紀錄）。
+# - 示範資料與網站只建一次，瀏覽器測試拆成 5 份同時跑；項目沒有減少（iphone 專案 5 份＋sw-update 專案 1 份＝全部）。
 name: CI
 on:
   pull_request:
@@ -9,14 +12,37 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
+  tested:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip || 'false' }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 查不到（或查詢失敗）就照常全部測一次
+      - id: check
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -m pipeline.deploy tested
+
   python:
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -29,28 +55,42 @@ jobs:
       - run: mypy
       - run: pytest
 
-  web:
+  # 示範資料＋網站：建一次，給後面的瀏覽器測試共用
+  site:
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pipeline/requirements.txt
       - run: pip install -r pipeline/requirements.txt
       - run: python -m pipeline demo-data --out web/public/data
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-        working-directory: web
+      - uses: ./.github/actions/setup-web
       - name: 衍生資料可嚴格解析（E-01）
         run: npm run check-json -- public/data
         working-directory: web
+      - run: npm run build
+        working-directory: web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-site
+          path: web/dist
+          include-hidden-files: true   # .vite/manifest.json（樣式分塊測試會讀）
+          retention-days: 1
+
+  web:
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-web
       - run: npm run lint
         working-directory: web
       - run: npm run typecheck
@@ -60,11 +100,44 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
-      - run: npm run build
-        working-directory: web
+
+  e2e:
+    needs: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-site
+          path: web/dist
       - run: npx playwright install --with-deps chromium
         working-directory: web
-      - run: npm run e2e
+      - run: npm run e2e -- --project=iphone --shard=${{ matrix.shard }}/5
+        working-directory: web
+        env:
+          CI: "true"
+
+  audit:
+    needs: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-site
+          path: web/dist
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      # 真實 service worker 更新流程：要單獨跑（高負載下時序不穩），不跟其他瀏覽器測試搶資源
+      - run: npm run e2e -- --project=sw-update --no-deps
         working-directory: web
         env:
           CI: "true"
@@ -74,3 +147,20 @@ jobs:
           (npx vite preview --port 4173 --strictPort > /dev/null 2>&1 &)
           sleep 3
           node scripts/align-audit.mjs --out ../align-audit
+
+  # 全部通過：替這份內容做記號，合併到 main 時不必重測
+  mark:
+    needs: [python, site, web, e2e, audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: mark
+        run: python3 -m pipeline.deploy mark
+      - run: git rev-parse HEAD > tested.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.mark.outputs.name }}
+          path: tested.txt
+          retention-days: 14
+          overwrite: true

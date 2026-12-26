@@ -2,7 +2,7 @@
  * 資料健康的白話說明：一般使用者看到「發生什麼事、影不影響今天的畫面」，技術細節收在「詳細資訊」。
  * 頁首「N 個資料源異常」只在該頁實際用到的來源、而且影響最新資料時才顯示（見 PAGE_SOURCES）。
  */
-import type { HealthSource } from '../data/types';
+import type { HealthSource, StaleModule } from '../data/types';
 import { ASOF_LABEL, type Asof, type AsofKey } from './asof';
 import { md, missing } from './format';
 
@@ -51,8 +51,14 @@ export function describeSource(s: HealthSource): { tone: HealthTone; text: strin
   return { tone: 'ok', text: '正常' };
 }
 
+/** M5：某一塊算不出來時沿用前一版，白話說明內容停在哪一天。 */
+export function describeModule(m: StaleModule): string {
+  if (m.status === 'missing') return '這次算不出來，也沒有前一版可以沿用，暫時沒有資料';
+  return m.asof ? `這次算不出來，顯示的是 ${md(m.asof)} 的內容；其他部分不受影響` : '這次算不出來，顯示的是前一版的內容；其他部分不受影響';
+}
+
 /** 資料健康頁頁首的一句話。 */
-export function healthConclusion(sources: HealthSource[]): string {
+export function healthConclusion(sources: HealthSource[], modules: StaleModule[] = []): string {
   const risk = sources.filter((s) => describeSource(s).tone === 'risk').length;
   const compat = sources.filter((s) => describeSource(s).tone === 'compat').length;
   // 2026-10-03：頁首副資訊以數字陳述（不寫敘事句）
@@ -60,6 +66,7 @@ export function healthConclusion(sources: HealthSource[]): string {
   const parts = [`${total - risk - compat}／${total} 正常`];
   if (compat) parts.push(`相容模式 ${compat}`);
   if (risk) parts.push(`需要注意 ${risk}`);
+  if (modules.length) parts.push(`沿用前一版 ${modules.length}`);
   return parts.join('・');
 }
 
@@ -70,17 +77,24 @@ const VALUATION = ['twse_valuation', 'tpex_valuation'];
 const MONEY = ['taifex_insti', 'taifex_oi', 'fx_usdtwd', 'ust_10y', 'twse_margin'];
 const FUNDAMENTAL = ['twse_revenue', 'tpex_revenue', 'mops_revenue', 'financials'];
 
-/** 每個頁面實際用到的資料來源（頁首的異常提示只看這些）。 */
+/** M5：各頁用到的計算模組（pipeline/derive/build.output_modules、stocks.BLOCKS 的 id）。 */
+const mod = (...ids: string[]) => ids.map((id) => `module:${id}`);
+const STOCK_MODULES = mod(
+  'stock_files', 'scores', 'fair', 'revenue', 'events', 'cost', 'summary_text', 'flags', 'dividends', 'series', 'extra_series',
+  'quarters', 'quality', 'short_halt', 'etf', 'chip', 'holders', 'conferences', 'attn', 'mom', 'sector_calc', 'trend', 'kbar', 'history',
+);
+
+/** 每個頁面實際用到的資料來源與計算模組（頁首的異常提示只看這些）。 */
 export const PAGE_SOURCES: Record<string, string[]> = {
-  tonight: [...QUOTES, ...CHIPS, ...MONEY, 'tpex_index'],
+  tonight: [...QUOTES, ...CHIPS, ...MONEY, 'tpex_index', ...mod('market', 'index', 'intraday', 'evidence', 'signals', 'flags')],
   mine: [...QUOTES, ...CHIPS, ...VALUATION, ...FUNDAMENTAL],
-  stock: [...QUOTES, ...CHIPS, ...VALUATION, ...FUNDAMENTAL, 'twse_sbl', 'tpex_sbl', 'twse_qfii', 'tpex_qfii', 'tdcc_holders'],
+  stock: [...QUOTES, ...CHIPS, ...VALUATION, ...FUNDAMENTAL, 'twse_sbl', 'tpex_sbl', 'twse_qfii', 'tpex_qfii', 'tdcc_holders', ...STOCK_MODULES],
   explore: [...QUOTES, ...CHIPS, ...MONEY],
-  screener: [...QUOTES, ...CHIPS, ...VALUATION, ...FUNDAMENTAL, 'tdcc_holders'],
-  market: [...QUOTES, ...CHIPS, ...MONEY],
-  calendar: ['twse_exright_notice', 'tpex_exright_notice', 'investor_conference'],
-  disposition: ['twse_attention', 'tpex_attention', 'twse_disposition', 'tpex_disposition'],
-  etf: ['active_etf'],
+  screener: [...QUOTES, ...CHIPS, ...VALUATION, ...FUNDAMENTAL, 'tdcc_holders', ...mod('evidence', 'screen_days', 'flags')],
+  market: [...QUOTES, ...CHIPS, ...MONEY, ...mod('market', 'index')],
+  calendar: ['twse_exright_notice', 'tpex_exright_notice', 'investor_conference', ...mod('calendar')],
+  disposition: ['twse_attention', 'tpex_attention', 'twse_disposition', 'tpex_disposition', ...mod('disposition')],
+  etf: ['active_etf', ...mod('etf', 'etf_detail', 'market')],
   journal: QUOTES,
   weekly: [...QUOTES, ...CHIPS],
 };
