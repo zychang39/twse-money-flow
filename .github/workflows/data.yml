@@ -76,10 +76,11 @@ permissions:
 # 2026-10-07：補抓接力也是 catchup＋not_before（最多等 300 分鐘），同樣在 data-retry 群組；同時只留一棒。
 # 2026-10：個股 5 分 K（kbar，約 2,400 檔 × 1–2 次／秒）用自己的 kbar 群組，不擋分段更新；每段最多 60 分鐘、跑不完自動接續。
 # E-05：回補用獨立的 data-backfill 群組（每段最多 40 分鐘、交易日 16:30–22:30 不開始新的一段），
+# 2026-12-27：個別公司財報（fin_detail，一輪要接力數十段）留在 data-backfill，其他來源用 data-backfill-other，兩邊不互相擠掉等待中的 run。
 # 不再和每日任務排同一個佇列（GitHub 同一群組只保留最新一個等待中的 run，長時間回補會把排程的每日任務擠掉）。
 # 兩者可能同時寫入 data 分支：commit-data 推送失敗時 rebase 到遠端最新並合併 manifest 後重試（pipeline/gitdata.py）。
 concurrency:
-  group: ${{ (github.event.schedule == '*/15 1-5 * * 1-5' || inputs.task == 'alerts') && 'alerts' || (inputs.task == 'backfill' && 'data-backfill' || (inputs.task == 'holders_backfill' && format('holders-backfill-{0}', inputs.source) || (inputs.task == 'probe' && 'publish-probe' || ((github.event.schedule == '45 6 * * 1-5' || inputs.task == 'kbar') && 'kbar' || ((inputs.task == 'catchup' && inputs.not_before != '') && 'data-retry' || 'data-pipeline'))))) }}
+  group: ${{ (github.event.schedule == '*/15 1-5 * * 1-5' || inputs.task == 'alerts') && 'alerts' || (inputs.task == 'backfill' && (inputs.source == 'fin_detail' && 'data-backfill' || 'data-backfill-other') || (inputs.task == 'holders_backfill' && format('holders-backfill-{0}', inputs.source) || (inputs.task == 'probe' && 'publish-probe' || ((github.event.schedule == '45 6 * * 1-5' || inputs.task == 'kbar') && 'kbar' || ((inputs.task == 'catchup' && inputs.not_before != '') && 'data-retry' || 'data-pipeline'))))) }}
   cancel-in-progress: false
 
 jobs:

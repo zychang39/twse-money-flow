@@ -511,6 +511,14 @@ sources:
     max_requests: 420         # 每次執行的請求上限（3–5 秒間隔＋下載約 0.8MB，約 35 分鐘）；跑不完由回補接力
     exclude_industry_codes: ["17"]   # 金融保險業的報表格式不同（沒有營業利益、流動負債），不抓
     status: verified   # 2026-12-10 Actions 實測 200（2330、2317、2912、6488；年報與季報、新舊兩種格式）
+  fin_notes:
+    label: 個別公司財報附註（關係人交易、資金貸與、背書保證、一次性損益、會計師）
+    market: both
+    tier: advanced
+    frequency: quarterly
+    derived_from: fin_detail   # 跟 fin_detail 同一個回應（附註的 inline XBRL 標籤），不另外發請求；只存最新一季與最近一個會計年度
+    publish: "法定期限：Q1 5/15、Q2 8/14、Q3 11/14、年報 3/31"
+    status: verified   # 2026-12-27 以 Actions 抓回的真實樣本驗證（2330、2912、6488）
   active_etf:
     label: 主動式 ETF 每日持股（各投信官網持股揭露／PCF）
     market: both

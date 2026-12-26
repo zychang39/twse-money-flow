@@ -72,6 +72,19 @@ def rel_strong(r: float | None, m: float | None) -> bool:
     return bool(r <= 0 and r > m)
 
 
+def is_close(raw: str | None, r: float | None, m: float | None, close_pp: float | None) -> bool:
+    """差距小不小：小才需要做穩健性檢查（wind.ts isClose）。
+
+    順風看領先大盤多少、逆風看離 0 多遠；close_pp（百分點）以內算小。None＝一律檢查。
+    """
+    if raw not in ("tail", "head") or r is None:
+        return False
+    if close_pp is None:
+        return True
+    gap = r - (m or 0.0) if raw == "tail" else -r
+    return round(gap * 100, 6) <= close_pp
+
+
 def robust_state(raw: str | None, checks: list[dict[str, Any]]) -> tuple[str | None, bool]:
     """穩健性檢查後的狀態（wind.ts robustState）：（狀態, 是否被降成中性）。沒有數字的重算不列入。
 
@@ -396,6 +409,7 @@ def build(
     near = float(cfg.get("near_pp", 0.0))
     robust = dict(cfg.get("robust") or {})
     a_back, c_months = int(robust.get("a_month_ends_back", 2)), int(robust.get("c_months", 6))
+    close_pp = float(robust["close_pp"]) if robust.get("close_pp") is not None else None
     dates = th.dates
     idx = pd.DatetimeIndex(dates)
     snaps = snapshot_positions(dates) or [len(dates) - 1]
@@ -423,7 +437,7 @@ def build(
         r12, m12 = r.get("12"), at(mk, 12, e)
         raw = state_of(r12, m12, near)
         checks: list[dict[str, Any]] = []
-        if raw in ("tail", "head"):
+        if is_close(raw, r12, m12, close_pp):
             ea = month_end_before(month_ends, e, a_back)
             ra, ma = at(s, 12, ea), at(mk, 12, ea)
             checks.append({"key": "a", "r": ra, "m": ma, "state": state_of(ra, ma, near)})
@@ -526,7 +540,7 @@ def build(
         "top_weight_warn": float(cfg["top_weight_warn"]),
         "same_wind_corr": float(cfg["same_wind_corr"]),
         "overlap_weak_share": float(cfg.get("overlap_weak_share", 0.8)),
-        "robust": {"a_month_ends_back": a_back, "c_months": c_months},
+        "robust": {"a_month_ends_back": a_back, "c_months": c_months, "close_pp": close_pp},
         "market": {
             "name": th.market_name,
             "r": rm,

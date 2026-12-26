@@ -106,6 +106,7 @@ def load(store: DataStore) -> Dataset:
         "style_etf_holdings": ["style_etf_holdings"],  # 風格與大盤 ETF 持股（順風檢查的類股超配；2026-11-13）
         "conference": ["conference"],
         "fin_detail": ["fin_detail"],  # 個別公司完整財報科目（標準化 ROIC；2026-12）
+        "fin_notes": ["fin_notes"],  # 財報附註：關係人、資金貸與、背書保證、一次性損益、會計師（2026-12-27）
         "insider_hist": ["twse_insider", "tpex_insider"],  # 內部人申報轉讓的歷次快照（Vincent 選股看近一年；2026-12）
     }.items():
         if sources:
