@@ -88,6 +88,22 @@ test.describe('研究流程・第一階段', () => {
     expect(errors).toEqual([]);
   });
 
+  test('① 風向：差距小的類別列出三次重算，結論會翻的寫「差距在誤差內」', async ({ page }) => {
+    await page.route('**/data/attribution/tailwind.json', async (route) => {
+      const res = await route.fetch();
+      const tw = await res.json();
+      const q = tw.styles.find((s: { key: string }) => s.key === 'quality');
+      const mk = (key: string, state: string) => ({ key, r: 0.12, m: 0.1, state });
+      Object.assign(q, { raw_state: 'tail', state: 'neutral', why: 'margin', checks: [mk('a', 'tail'), mk('b', 'neutral'), mk('c', 'tail')] });
+      await route.fulfill({ response: res, json: tw });
+    });
+    await page.goto('#/explore/attribution?seg=wind');
+    await page.getByTestId('wind-style-quality').click();
+    await expect(page.getByTestId('wind-checks').locator('.ui-row')).toHaveCount(3);
+    await expect(page.getByTestId('wind-checks-skip')).toHaveCount(0);
+    await expect(page.getByTestId('wind-style-state')).toContainText('差距在誤差內');
+  });
+
   test('① 風向：五步的外框與進度、月快照、兩把溫度計、穩健性檢查、權值股帶動不計入順風數、順風類股的分組；375 寬不需要左右滑動', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -121,7 +137,9 @@ test.describe('研究流程・第一階段', () => {
     await expect(page.getByTestId('wind-basket')).toContainText('延伸做法');
     await expect(page.getByTestId('wind-etf-info')).toContainText('追蹤指數');
     await expect(page.getByTestId('wind-etf-info')).toContainText('選股條件');
-    await expect(page.getByTestId('wind-checks').locator('.ui-row')).toHaveCount(3);
+    // 領先大盤很多：照初判，不重算（差距小才重算，見下一條測試）
+    await expect(page.getByTestId('wind-checks-skip')).toContainText('差距夠大');
+    await expect(page.getByTestId('wind-checks')).toHaveCount(0);
     await expect(page.getByTestId('wind-style-pick')).toHaveAttribute('href', /seg=pool&view=find&src=style&k=quality/);
     await page.getByRole('button', { name: '關閉' }).click();
     // 類股：標題把順風數與權值股帶動分開寫；兩個數字各有狀態

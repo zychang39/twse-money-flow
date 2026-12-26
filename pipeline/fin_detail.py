@@ -24,6 +24,7 @@ import pandas as pd
 from pipeline.core import config
 from pipeline.core.normalize import is_common_stock
 from pipeline.sources import fin_detail as src
+from pipeline.sources import fin_notes as notes
 
 log = logging.getLogger(__name__)
 
@@ -173,10 +174,56 @@ def merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([rest, add], ignore_index=True).sort_values("code").reset_index(drop=True)
 
 
-def fetch_report(ctx: Any, code: str, key: Key, report: str) -> Any:
+def fetch_report(ctx: Any, code: str, key: Key, report: str) -> tuple[Any, Any]:
+    """（解析結果, 原始回應）；原始回應留給附註解析（同一份報表不重複請求）。"""
     from pipeline.tasks import _fetch
 
-    return src.parse(_fetch(ctx, src.url(code, key[0], key[1], report)), code, key[0], key[1], report)
+    payload = _fetch(ctx, src.url(code, key[0], key[1], report))
+    return src.parse(payload, code, key[0], key[1], report), payload
+
+
+# ------------------------------------------------------------------ 附註（fin_notes）：同一份報表順便存
+
+
+def notes_index(store: Any) -> dict[str, set[Key]]:
+    """已有附註的期別（只算當期那一列；比較欄帶來的上年同期沒有會計師與逐筆加總）。"""
+    out: dict[str, set[Key]] = {}
+    for d in store.dates(notes.SOURCE):
+        df = store.read(notes.SOURCE, d)
+        if df is None or df.empty:
+            continue
+        key = (d.year, (d.month - 1) // 3 + 1)
+        for code in df.loc[df["cmp"] == 0, "code"].astype(str):
+            out.setdefault(code, set()).add(key)
+    return out
+
+
+def notes_wanted(have: set[Key], tried: dict[str, str], stated: set[Key], latest: Key) -> list[Key]:
+    """附註只要最新一季與最近一個會計年度；主要報表還沒入庫的期別由 plan() 負責，這裡不重複列。"""
+    keys = dict.fromkeys([latest, (latest_fiscal_year(latest), 4)])
+    return [k for k in keys if k in stated and k not in have and tag(k) not in tried]
+
+
+def save_notes(store: Any, payload: Any, code: str, key: Key, today_iso: str) -> bool:
+    """解析並寫入附註；這份報表沒有附註標籤 → False。附註解析失敗不影響三張主要報表。"""
+    try:
+        df = notes.parse_notes(payload, code, key[0], key[1])
+    except (ValueError, KeyError, TypeError) as exc:
+        log.warning("附註解析失敗：%s %s：%s", code, tag(key), exc)
+        return False
+    if df.empty or not (df["cmp"] == 0).any():
+        return False
+    df = df.assign(fetched=today_iso)[notes.COLS]
+    for (y, q), part in df.groupby(["year", "quarter"]):
+        k = quarter_key(int(y), int(q))
+        old = store.read(notes.SOURCE, k)
+        if old is not None and not old.empty:
+            same = old["code"].astype(str) == code
+            if same.any() and int(part["cmp"].iloc[0]) == 1:
+                continue  # 已經有這一期：比較欄不蓋過去
+            part = pd.concat([old[~same], part], ignore_index=True)
+        store.write(notes.SOURCE, k, part.sort_values("code").reset_index(drop=True))
+    return True
 
 
 def run(ctx: Any, start: date | None = None, end: date | None = None, max_requests: int | None = None) -> int:
@@ -193,11 +240,13 @@ def run(ctx: Any, start: date | None = None, end: date | None = None, max_reques
     nodata: dict[str, dict[str, str]] = state.setdefault("nodata", {})
     reports: dict[str, str] = state.setdefault("report", {})
     skip: dict[str, dict[str, str]] = state.setdefault("skip", {})
+    no_notes: dict[str, dict[str, str]] = state.setdefault("no_notes", {})
     codes = universe(ctx.store, {str(x) for x in cfg.get("exclude_industry_codes") or []})
     if not codes:
         ctx.note(SOURCE, "no_data", message="還沒有公司基本資料（twse_company／tpex_company），無法決定要抓哪些公司")
         return 0
     index = load_index(ctx.store)
+    have_notes = notes_index(ctx.store)
     today_iso = ctx.today.isoformat()
     todo: list[tuple[str, list[Key]]] = []
     upgrades: list[tuple[str, list[Key]]] = []  # 舊解析版本的報表：缺的先抓完，再重抓補新科目
@@ -211,10 +260,11 @@ def run(ctx: Any, start: date | None = None, end: date | None = None, max_reques
         if keys:
             todo.append((code, keys))
         current = {k: v for k, v in have.items() if v[2] >= src.PARSE_VERSION}
-        if len(current) < len(have):
-            again = [k for k in plan(current, *args) if k not in keys]
-            if again:
-                upgrades.append((code, again))
+        again = [k for k in plan(current, *args) if k not in keys] if len(current) < len(have) else []
+        extra = notes_wanted(have_notes.get(code, set()), no_notes.get(code, {}), set(have), latest)
+        again = [k for k in extra if k not in keys and k not in again] + again
+        if again:
+            upgrades.append((code, again))
     todo += upgrades
     total = sum(len(k) for _, k in todo)
     used = done = rows_written = 0
@@ -230,13 +280,13 @@ def run(ctx: Any, start: date | None = None, end: date | None = None, max_reques
             report = reports.get(code, "C")
             try:
                 used += 1
-                res = fetch_report(ctx, code, key, report)
+                res, payload = fetch_report(ctx, code, key, report)
                 if res.no_data and code not in reports:
                     # 沒有合併財報：公司沒有子公司、只編個別財報 → 改查個別財報並記住
                     used += 1
-                    alt = fetch_report(ctx, code, key, "A")
+                    alt, alt_payload = fetch_report(ctx, code, key, "A")
                     if not alt.no_data:
-                        res, reports[code] = alt, "A"
+                        res, payload, reports[code] = alt, alt_payload, "A"
             except CircuitOpenError as exc:
                 errors.append(f"{code} {tag(key)}：{exc}")
                 stopped = "circuit"
@@ -255,6 +305,9 @@ def run(ctx: Any, start: date | None = None, end: date | None = None, max_reques
                     break  # 更早的年度也不會有
                 continue
             skip.pop(code, None)
+            wants_notes = key in (latest, (latest_fiscal_year(latest), 4))
+            if wants_notes and not save_notes(ctx.store, payload, code, key, today_iso):
+                no_notes.setdefault(code, {})[tag(key)] = today_iso
             df = res.df.assign(fetched=today_iso)[src.COLS]
             df = df[df["year"] >= start_year]
             for (y, q), part in df.groupby(["year", "quarter"]):
