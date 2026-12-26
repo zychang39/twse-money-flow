@@ -191,6 +191,13 @@ export function legacyOf(activities: Activity[]): LegacyInfo | null {
 }
 
 // ------------------------------------------------------------------ 索引（多日計算共用）
+/** 今天 3 件事的完成紀錄（同一件只算一次，依時間）；算在做的那一天，休市日算上一交易日 */
+function todayActs(input: Pick<FlowInput, 'activities'>): Activity[] {
+  const seen = new Set<string>();
+  return input.activities.filter((a) => a.type === 'today_item' && Number.isFinite(msOf(a.at, NaN))).sort((x, y) => msOf(x.at, 0) - msOf(y.at, 0))
+    .filter((a) => { const id = String(a.meta?.id ?? a.id); return !seen.has(id) && !!seen.add(id); });
+}
+
 interface ClosedRef { t: Trade; closeDay: string; due: string; reviewed: number | null }
 interface FlowIndex {
   brief: Map<string, number>;
@@ -201,6 +208,8 @@ interface FlowIndex {
   start: string | null;
   /** 每個流程日的行為（M6 步驟用） */
   acts: Map<string, Activity[]>;
+  /** 今天 3 件事（M8）：流程日 → 完成的件數、是不是整批做完 */
+  today: Map<string, { n: number; full: boolean }>;
   /** 第一次出現步驟行為（看大盤／看持倉／看自選異動）的流程日：之前的交易日沿用三環規則（既有連續與經驗值不變） */
   stepsSince: string | null;
 }
@@ -241,7 +250,17 @@ function buildIndex(input: FlowInput): FlowIndex {
     acts.set(d, [...(acts.get(d) ?? []), a]);
     if ((STEP_ACTS as string[]).includes(a.type) && (stepsSince === null || d < stepsSince)) stepsSince = d;
   }
-  const idx: FlowIndex = { brief, opened, closed, legacy, legacyDone, start: days[0] ?? null, acts, stepsSince };
+  const today = new Map<string, { n: number; full: boolean }>();
+  const batches = new Map<string, number>();
+  for (const a of todayActs(input)) {
+    const batch = String(a.meta?.batch ?? '');
+    const size = (batches.get(batch) ?? 0) + 1;
+    batches.set(batch, size);
+    const d = ritualDayOf(a.day, cal);
+    const cur = today.get(d);
+    today.set(d, { n: (cur?.n ?? 0) + 1, full: !!cur?.full || size >= cfg.today_items });
+  }
+  const idx: FlowIndex = { brief, opened, closed, legacy, legacyDone, start: days[0] ?? null, acts, today, stepsSince };
   indexCache.set(input, idx);
   return idx;
 }
@@ -404,7 +423,8 @@ export function daySteps(day: string, input: FlowInput): DaySteps {
   const req = steps.filter((x) => REQUIRED_STEPS.includes(x.id) && x.status !== 'na');
   const done = req.filter((x) => x.status === 'done').length;
   const legacy = idx.stepsSince === null || day < idx.stepsSince;
-  const complete = legacy ? rings.complete : done === req.length;
+  // M8（2026-12-27）：今天 3 件事做完 1 件就算完成當日；舊的步驟規則照樣算（既有連續不變）
+  const complete = (legacy ? rings.complete : done === req.length) || (idx.today.get(day)?.n ?? 0) > 0;
   return { day, steps, done, applicable: req.length, complete, score: `${done}/${req.length}`, legacy };
 }
 
@@ -425,7 +445,7 @@ export function displayDay(cal: TradingCalendar, now: string): { day: string; is
 // ------------------------------------------------------------------ 連續與寬限日（§8.3）
 /** done＝完成；grace＝寬限（空心）；missed＝未完成；open＝期限未到（未完成但不中斷、不套寬限）；na＝開始使用之前 */
 export type DotState = 'done' | 'grace' | 'missed' | 'open' | 'na';
-export interface DayDot { day: string; state: DotState; score: string }
+export interface DayDot { day: string; state: DotState; score: string; /** 今天 3 件事整批做完（另外標記） */ full?: boolean }
 export interface StreakInfo {
   current: number;
   best: number;
@@ -469,7 +489,7 @@ export function flowStreak(input: FlowInput): StreakInfo {
         else { run = 0; state = 'missed'; }
       }
       best = Math.max(best, run);
-      states.set(d, { day: d, state, score: complete && !r.complete ? '1/1' : r.score });
+      states.set(d, { day: d, state, score: complete && !r.complete ? '1/1' : r.score, ...(idx.today.get(d)?.full ? { full: true } : {}) });
     }
   }
   const days: DayDot[] = [];
@@ -490,9 +510,10 @@ export function completionRate(days: DayDot[]): { done: number; total: number; r
 }
 
 // ------------------------------------------------------------------ 經驗值（§8.5）
-export type XpKind = 'legacy' | 'brief' | 'screener' | 'term' | 'onboard' | 'entry' | 'review' | 'plan_exit' | 'weekly_review' | 'backup' | 'backtest_own' | 'thesis' | 'thesis_review';
+export type XpKind = 'legacy' | 'brief' | 'screener' | 'term' | 'onboard' | 'entry' | 'review' | 'plan_exit' | 'weekly_review' | 'backup' | 'backtest_own' | 'thesis' | 'thesis_review' | 'today';
 export const XP_LABEL: Record<XpKind, string> = {
   legacy: '既有經驗值',
+  today: '今天 3 件事，每件',
   brief: '步驟 1–3 完成',
   screener: '看新觸發（步驟 4）',
   term: '首次讀完一個名詞',
@@ -516,6 +537,7 @@ export interface XpEntry { kind: XpKind; xp: number; at: number; day: string; re
 /** 經驗值表（等級卡 ⓘ 用）：每項的點數與限制 */
 export function xpTable(cfg: Gcfg = uiConfig.gamification): { kind: XpKind; label: string; xp: number; limit: string }[] {
   return [
+    { kind: 'today', label: XP_LABEL.today, xp: cfg.xp.today, limit: `跟下面兩項合計每日 ${cfg.caps.flow_per_day}` },
     { kind: 'brief', label: XP_LABEL.brief, xp: cfg.xp.brief, limit: '每交易日 1 次' },
     { kind: 'screener', label: XP_LABEL.screener, xp: cfg.xp.screener, limit: '每交易日 1 次' },
     { kind: 'entry', label: XP_LABEL.entry, xp: cfg.xp.entry, limit: `每交易日最多 ${cfg.caps.entry_per_day} 筆` },
@@ -554,6 +576,14 @@ export function xpLedger(input: FlowInput): XpEntry[] {
       const sc = st.steps.find((x) => x.id === 'screener');
       if (sc?.status === 'done' && sc.at !== undefined) out.push({ kind: 'screener', xp: cfg.xp.screener, at: sc.at, day });
     }
+  }
+  // 今天 3 件事（M8）；跟步驟 1–3、看新觸發共用每日上限，依時間先後計（兩種都做不會重複領，也不會因此變少）
+  for (const a of todayActs(input)) out.push({ kind: 'today', xp: cfg.xp.today, at: msOf(a.at, 0), day: ritualDayOf(a.day, cal), ref: String(a.meta?.id ?? '') });
+  const used = new Map<string, number>();
+  for (const e of out.sort((x, y) => x.at - y.at)) {
+    const u = used.get(e.day) ?? 0;
+    e.xp = Math.max(0, Math.min(e.xp, cfg.caps.flow_per_day - u));
+    used.set(e.day, u + e.xp);
   }
   // 新手導覽（每項一次）、名詞（每個一次、每日最多 term_per_day 個）
   const onboardSeen = new Set<string>();

@@ -172,50 +172,71 @@ export function Duration({ d, note }: { d: CompanyData; note: CaseNote }) {
 
 // ---------------------------------------------------------------- 治理
 
-export function Governance({ d, note }: { d: CompanyData; note: CaseNote }) {
-  const { row, research, stock } = d;
+type CashKey = 'ocf' | 'capex' | 'acq' | 'div_paid' | 'buyback' | 'issue';
+const USES: [string, Exclude<CashKey, 'ocf'>][] = [['資本支出', 'capex'], ['併購與轉投資', 'acq'], ['現金股利', 'div_paid'], ['買回庫藏股', 'buyback'], ['現金增資（流入）', 'issue']];
+
+/** 近 5 年的錢去哪了（公司研究 › 生意 共用） */
+export function CapitalSection({ research }: { research: ResearchStock | null }) {
   const years = research?.status === 'ok' ? research.years.slice(-5) : [];
-  const sum = (k: 'ocf' | 'capex' | 'acq' | 'div_paid' | 'buyback' | 'issue'): number | null => {
+  if (!years.length) return null;
+  const sum = (k: CashKey): number | null => {
     if (years.length < 5) return null;
     const xs = years.map((y) => y[k] ?? null);
     return xs.some((x) => x === null) ? null : (xs as number[]).reduce((a, b) => a + b, 0);
   };
   const ocf = sum('ocf');
-  const uses: [string, 'capex' | 'acq' | 'div_paid' | 'buyback' | 'issue'][] = [['資本支出', 'capex'], ['併購與轉投資', 'acq'], ['現金股利', 'div_paid'], ['買回庫藏股', 'buyback'], ['現金增資（流入）', 'issue']];
+  return (
+    <Section title="近 5 年的錢去哪了" testid="vc-capital" info={<><p>把近 5 個會計年度的現金流量加總，看賺到的錢投在本業、併購、還給股東，還是另外向股東拿錢。</p><p>百分比是占同期營業現金流的比重。股利、買回、併購、增資要重抓完整財報才有，排程補齊中的年度顯示「—」。</p></>}>
+      <List>
+        <Row label="營業現金流（流入）" value={yi(ocf)} />
+        {USES.map(([label, k]) => {
+          const v = sum(k);
+          return <Row key={k} label={label} sub={v !== null && ocf && ocf > 0 ? `營業現金流的 ${fmtNum((v / ocf) * 100, 0)}%` : undefined} value={yi(v)} />;
+        })}
+      </List>
+      {USES.some(([, k]) => sum(k) === null) ? <Interp testid="vc-capital-note">「—」是資料累積中：這些科目要重抓完整財報，排程補齊中。</Interp> : null}
+    </Section>
+  );
+}
+
+/** 股利與配發率（公司研究 › 生意 共用） */
+export function PayoutSection({ stock }: { stock: VStock | null }) {
   const annual = stock ? recent(stock.annual.filter((a) => a.eps !== null || a.dps !== null), 8) : [];
+  if (!annual.length) return null;
+  return (
+    <Section title="股利與配發率" testid="vc-payout" info={<p>配發率＝該年度盈餘隔年除息的每股現金股利 ÷ 該年每股盈餘。配息年還沒過完的年度是空白。</p>}>
+      <Card><Table caption="每股盈餘、股利與配發率" rowKey={(a: VStock['annual'][number]) => String(a.y)} rows={annual} cols={[
+        { key: 'y', label: '盈餘年度', render: (a) => a.y },
+        { key: 'eps', label: 'EPS', render: (a) => (a.eps === null ? '—' : a.eps.toFixed(2)) },
+        { key: 'dps', label: '股利', render: (a) => (a.dps === null ? '—' : a.dps.toFixed(2)) },
+        { key: 'p', label: '配發率', render: (a) => fmtKind(a.payout, 'pct', 0) },
+      ]} /></Card>
+    </Section>
+  );
+}
+
+/** 內部人申報轉讓（公司研究 › 警訊 共用） */
+export function TransfersSection({ stock }: { stock: VStock | null }) {
   const moves = stock?.transfers ?? [];
+  return (
+    <Section title="內部人申報轉讓" testid="vc-transfers">
+      {moves.length ? (
+        <List>
+          {moves.slice(0, 6).map((m, i) => <Row key={i} label={m.role || '內部人'} sub={`${m.date}・${m.method}`} subWide value={m.shares === null ? '—' : `${fmtNum(m.shares / 1000, 0)} 張`} />)}
+        </List>
+      ) : <Conclusion>資料期間內沒有申報紀錄</Conclusion>}
+    </Section>
+  );
+}
+
+export function Governance({ d, note }: { d: CompanyData; note: CaseNote }) {
+  const { row, research, stock } = d;
   return (
     <>
       <Checks id="governance" row={row} />
-      {years.length ? (
-        <Section title="近 5 年的錢去哪了" testid="vc-capital" info={<><p>把近 5 個會計年度的現金流量加總，看賺到的錢投在本業、併購、還給股東，還是另外向股東拿錢。</p><p>百分比是占同期營業現金流的比重。股利、買回、併購、增資要重抓完整財報才有，排程補齊中的年度顯示「—」。</p></>}>
-          <List>
-            <Row label="營業現金流（流入）" value={yi(ocf)} />
-            {uses.map(([label, k]) => {
-              const v = sum(k);
-              return <Row key={k} label={label} sub={v !== null && ocf && ocf > 0 ? `營業現金流的 ${fmtNum((v / ocf) * 100, 0)}%` : undefined} value={yi(v)} />;
-            })}
-          </List>
-          {uses.some(([, k]) => sum(k) === null) ? <Interp testid="vc-capital-note">「—」是資料累積中：這些科目要重抓完整財報，排程補齊中。</Interp> : null}
-        </Section>
-      ) : null}
-      {annual.length ? (
-        <Section title="股利與配發率" testid="vc-payout" info={<p>配發率＝該年度盈餘隔年除息的每股現金股利 ÷ 該年每股盈餘。配息年還沒過完的年度是空白。</p>}>
-          <Table caption="每股盈餘、股利與配發率" rowKey={(a: VStock['annual'][number]) => String(a.y)} rows={annual} cols={[
-            { key: 'y', label: '盈餘年度', render: (a) => a.y },
-            { key: 'eps', label: 'EPS', render: (a) => (a.eps === null ? '—' : a.eps.toFixed(2)) },
-            { key: 'dps', label: '股利', render: (a) => (a.dps === null ? '—' : a.dps.toFixed(2)) },
-            { key: 'p', label: '配發率', render: (a) => fmtKind(a.payout, 'pct', 0) },
-          ]} />
-        </Section>
-      ) : null}
-      <Section title="內部人申報轉讓" testid="vc-transfers">
-        {moves.length ? (
-          <List>
-            {moves.slice(0, 6).map((m, i) => <Row key={i} label={m.role || '內部人'} sub={`${m.date}・${m.method}`} subWide value={m.shares === null ? '—' : `${fmtNum(m.shares / 1000, 0)} 張`} />)}
-          </List>
-        ) : <Conclusion>資料期間內沒有申報紀錄</Conclusion>}
-      </Section>
+      <CapitalSection research={research} />
+      <PayoutSection stock={stock} />
+      <TransfersSection stock={stock} />
       <Section title="自己查的部分" testid="vc-agency">
         <ChecklistCard id="agency" note={note} />
       </Section>

@@ -185,6 +185,20 @@ def _write(path: Path, obj: Any) -> str:
     return payload
 
 
+class Reasons:
+    """「沒有數字」的原因字串表：列裡只存索引，同一句話不重複寫幾千次。"""
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+        self._at: dict[str, int] = {}
+
+    def id(self, text: str) -> int:
+        if text not in self._at:
+            self._at[text] = len(self.texts)
+            self.texts.append(text)
+        return self._at[text]
+
+
 MAX_GZIP = 300 * 1024
 ROWS = "_"  # 整個檔案就是一個陣列時，分檔後放在這個鍵
 
@@ -327,6 +341,7 @@ def build_web(
     demo: bool = False,
     previous: Path | None = None,
     frame_cache: Path | None = None,
+    archive_dir: Path | None = None,
     workers: int = 0,
 ) -> dict[str, Any]:
     """previous：上一份算好的資料（deploy.yml 取回）；沒變的沿用、某個模組失敗時沿用它的上一版。沒有就全部重算。
@@ -335,7 +350,9 @@ def build_web(
     """
     from pipeline.derive.modules import Runner
 
-    store = DataStore(data_dir, frame_cache)
+    # config/storage.yml 的 history 設成 csv 時不用封存（退回方式）
+    use_archive = archive_dir and config.load("storage")["history"] == "parquet"
+    store = DataStore(data_dir, frame_cache, archive_dir if use_archive else None)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -415,6 +432,10 @@ def finish(
         meta["modules"] = runner.failed
         # 頁首「N 個資料源異常」：用到那一塊的頁面也要提示（前端 lib/health.PAGE_SOURCES）
         meta["sources_affected"] = [*meta["sources_affected"], *(f"module:{m['id']}" for m in runner.failed)]
+    # M10：首頁用的精簡檔（從上面已經定案的完整檔挑欄位）
+    from pipeline.derive import light
+
+    built["light"] = light.write(out)
     write_json(out / "meta.json", meta)
     runner.mark("收尾")
     size = len(gzip.compress((out / "summary.json").read_bytes()))
@@ -474,6 +495,7 @@ def is_listed_security(code: str) -> bool:
 
 
 __all__ = [
+    "Reasons",
     "arr",
     "build_web",
     "clean",

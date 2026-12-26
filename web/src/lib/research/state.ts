@@ -79,13 +79,13 @@ export interface ResearchState {
   /** 研究節奏的確認：month:2026-12、qmv:2026Q3、card:2330:2026Q3、year:2026、event:… → 時間 */
   acks: Record<string, string>;
   /**
-   * 預留：第 ⑥ 段「成長」（第 6 則 GARP）每家公司的手填欄位（代號 → 欄位）。現在沒有畫面會寫它；
-   * 先留在狀態與備份裡，下一階段加欄位時不用搬資料。讀數（隱含成長、有機成長與報表成長的落差）由 diag.growthReadings 提供。
+   * 第 ⑥ 段「成長」（第 6 則）每家公司的假設與判定（代號 → 欄位；內容見 garp.GrowthMine，讀出來用 garp.normGrowth 補齊）。
+   * 這裡原樣保存：上一版就會整包留著，退回舊版不會掉。
    */
   growth: Record<string, GrowthCard>;
 }
 
-/** 預留的成長卡（第 6 則）：欄位下一階段再定，先原樣保存 */
+/** 成長卡（第 6 則）：原樣保存，欄位見 garp.GrowthMine */
 export type GrowthCard = Record<string, unknown>;
 
 export const EMPTY_RESEARCH: ResearchState = {
@@ -297,18 +297,14 @@ export function snapDiff(prev: QSnapshot | null, cur: QSnapRow[]): { code: strin
 
 // ---------------------------------------------------------------- 漏斗的進度
 
-export type StepKey = 'wind' | 'pool' | 'rank' | 'diag' | 'stock';
+export type StepKey = 'wind' | 'pool' | 'rank' | 'diag' | 'stock' | 'growth';
 export const STEPS: { key: StepKey; n: string; name: string; gives: string }[] = [
   { key: 'wind', n: '①', name: '風向', gives: '本月的風格與類股狀態' },
   { key: 'pool', n: '②', name: '優勢池', gives: '5–12 家、每家四欄寫完的名單' },
   { key: 'rank', n: '③', name: '排名', gives: 'QMV 排名表，圈出 2–3 家' },
   { key: 'diag', n: '④', name: '診斷', gives: '每家一張 ROIC 診斷卡' },
   { key: 'stock', n: '⑤', name: '拆解', gives: '這一檔的報酬有多少是它自己的' },
-];
-
-/** 預留：第 ⑥ 段（第 6 則 GARP）。路由 seg=growth 已保留（pages/Attribution），分段控制先不顯示。 */
-export const RESERVED_STEPS: { key: 'growth'; n: string; name: string; gives: string }[] = [
-  { key: 'growth', n: '⑥', name: '成長', gives: '（第二階段）成長與價格的對照' },
+  { key: 'growth', n: '⑥', name: '成長', gives: '價格要求的成長，公司做不做得到' },
 ];
 
 export interface Progress { done: Record<StepKey, boolean>; next: StepKey | null; lacks: Record<StepKey, string | null> }
@@ -320,13 +316,15 @@ export function progressOf(s: ResearchState, a: { month: string | null; quarter:
   const picked = s.picks.codes.length >= 2 && s.picks.codes.length <= 3;
   const rank = picked && !!a.quarter && s.qsnaps.some((q) => q.id === a.quarter);
   const diag = picked && s.picks.codes.every((c) => !!s.cards[c]?.breaker?.confirmedAt);
-  const done: Record<StepKey, boolean> = { wind, pool, rank, diag, stock: false };
+  const growth = picked && s.picks.codes.some((c) => !!s.growth[c]?.mine);
+  const done: Record<StepKey, boolean> = { wind, pool, rank, diag, stock: false, growth };
   const lacks: Record<StepKey, string | null> = {
     wind: null,
     pool: wind ? null : '本月的風向還沒看過',
     rank: pool ? null : a.poolLack ?? '優勢池還沒完成',
     diag: rank ? null : !picked ? '排名還沒圈出 2–3 家' : '這一季的排名還沒存快照',
     stock: null,
+    growth: null,
   };
   const next = (['wind', 'pool', 'rank', 'diag'] as StepKey[]).find((k) => !done[k]) ?? null;
   return { done, next, lacks };

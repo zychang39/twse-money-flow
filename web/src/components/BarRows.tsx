@@ -24,7 +24,7 @@ export function WindTrack({ value, market, x, over, dot }: { value: number | nul
   const xv = has ? x(value) : x0;
   const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
   return (
-    <span class="wtrack">
+    <span class="wtrack" data-audit-skip="">
       {has ? <i class={`wtrack-fill ${value >= 0 ? 'pos' : 'neg'} ${over(value) ? 'over' : ''}`} style={{ left: pct(Math.min(x0, xv)), width: pct(Math.abs(xv - x0)) }} /> : null}
       <i class="wtrack-zero" style={{ left: pct(x0) }} />
       {typeof market === 'number' && Number.isFinite(market) ? <i class="wtrack-mkt" style={{ left: pct(x(market)) }} /> : null}

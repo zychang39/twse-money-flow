@@ -58,3 +58,39 @@
   .flow-pring-arc { transition: none; }
   .flow-step-n .ck { animation: none; }
 }
+
+/* ---------- 今天 3 件事、研究地圖（M8，2026-12-27） ---------- */
+.t3-list { list-style: none; margin: 0; padding: 0 var(--s-4); }
+.t3-item + .t3-item { border-top: 1px solid var(--line); }
+.t3-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); width: 100%; min-height: var(--tap); padding: var(--s-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.t3-title { font-size: var(--fs-body); line-height: 1.4; font-weight: var(--fw-medium); text-wrap: pretty; }
+.t3-item.done .t3-title { color: var(--text-2); font-weight: var(--fw-regular, 400); }
+.t3-ck { width: var(--s-5); height: var(--s-5); }
+.t3-ck circle { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.t3-ck path { fill: none; stroke: var(--on-data); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.t3-item.done .t3-ck circle { fill: var(--d-1); stroke: var(--d-1); }
+.t3-chev { color: var(--text-2); transition: transform var(--dur-fast) var(--ease-out); }
+.t3-chev.on { transform: rotate(180deg); }
+.t3-body { padding: 0 0 var(--s-3) calc(var(--s-5) + var(--s-3)); }
+.t3-p { margin: 0 0 var(--s-1); font-size: var(--fs-sub); line-height: 1.5; }
+.t3-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin-top: var(--s-2); }
+.t3-btn { min-height: var(--tap); padding: 0 var(--s-4); border: 0; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-1); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-semibold); cursor: pointer; }
+.t3-link { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--brand); font-size: var(--fs-sub); }
+.t3-bars { margin: var(--s-2) 0; }
+.t3-bars > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 5rem; align-items: center; column-gap: var(--s-2); min-height: 1.75rem; }
+.t3-bars dd { margin: 0; }
+.t3-bars dd:last-child { text-align: right; font-size: var(--fs-foot); }
+.t3-bars i { display: block; height: var(--s-2); border-radius: var(--r-xs); background: var(--up); opacity: 0.55; }
+.t3-bars i.down { background: var(--down); }
+.t3-bars .on i { opacity: 1; }
+.t3-bars .on dt { font-weight: var(--fw-semibold); }
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); }
+.map-cell { min-width: 0; height: var(--tap); padding: 0; border: 1px solid transparent; background-clip: padding-box; border-radius: var(--r-xs); background-color: var(--surface-1); color: var(--text-2); font: inherit; font-size: var(--fs-foot); cursor: pointer; }
+.map-cell.on { background-color: var(--d-1); color: var(--on-data); font-weight: var(--fw-semibold); }
+.flow-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.flow-line strong { font-size: var(--fs-concl); font-weight: var(--fw-semibold); }
+.flow-dots .d-full { fill: none; stroke: var(--d-1); stroke-width: 1.5; }
+.flow-page .flow-streak-row { margin-top: var(--s-4); }
+.t3-chev { display: inline-flex; }
+.t3-chev svg { width: var(--s-4); height: var(--s-4); }
+@media (min-width: 700px) { .flow-dots { max-width: 26rem; } }

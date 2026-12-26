@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -134,3 +136,15 @@ def test_workflows_keep_every_check_and_pin_actions():
     for path in (WORKFLOWS / "ci.yml", WORKFLOWS / "deploy.yml", WORKFLOWS / "data.yml", setup):
         for ref in re.findall(r"uses: (actions/\S+)", path.read_text(encoding="utf-8")):
             assert re.search(r"@[0-9a-f]{40}$", ref), ref
+
+
+def test_runs_without_packages():
+    """部署的 plan／resolve／record／mark 與 CI 的 tested 不裝套件就執行：只用標準函式庫也要能載入。"""
+    code = (
+        "import sys, runpy\n"
+        "for m in ('pandas', 'numpy', 'yaml', 'pyarrow', 'requests'): sys.modules[m] = None\n"
+        "sys.argv = ['deploy', '--help']\n"
+        "runpy.run_module('pipeline.deploy', run_name='__main__')\n"
+    )
+    got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).parents[2])
+    assert got.returncode == 0, got.stderr[-400:]

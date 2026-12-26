@@ -113,7 +113,7 @@ test('一天的流程：簡報市場 → 我的股票持股與異動 → 選股 
   await expect(page.locator('h1')).toHaveText('台積電');
   await page.goto('#/explore/screener');
   await expect(page.getByTestId('strategy-chips')).toBeVisible();
-  await page.goto('#/discipline');
+  await page.goto('#/discipline?more=1');
   await expect(page.getByRole('heading', { level: 1, name: '今日流程' })).toBeVisible();
   await expect(page.getByTestId('step-market')).toContainText('已完成', { timeout: 10000 });
   await expect(page.getByTestId('step-screener')).toContainText('已完成', { timeout: 10000 });

@@ -63,6 +63,8 @@ let pendingReplace = false;
 const entryPath = () => location.hash.replace(/^#/, '') || '/';
 
 let booted = false;
+/** 第幾次換頁：晚到的轉場用它判斷自己是不是已經過時 */
+let switches = 0;
 let current: Route | null = null;
 const subscribers = new Set<(r: Route) => void>();
 
@@ -90,7 +92,10 @@ function onHashChange(): void {
   // 切換分頁（例：今晚 → 搜尋）：內容直接替換，只有底部導覽的選取膠囊滑過去（Instagram 的做法）
   const tabSwitch = isTabSwitch(lastPath, next.path);
   lastPath = next.path;
+  const mine = ++switches;
   const apply = () => {
+    // 轉場的這一步是稍後才執行的：這段時間又換到別頁（例：點底部分頁，不做轉場、立刻換）→ 不能把畫面蓋回舊的那一頁
+    if (mine !== switches) return;
     current = next;
     subscribers.forEach((f) => f(next));
     if (saved !== null) restoreScroll(saved);

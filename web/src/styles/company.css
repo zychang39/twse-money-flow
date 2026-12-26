@@ -1,0 +1,41 @@
+/* 公司研究（2026-12-27）：結論分頁的一句話與六格、警訊的情況卡。只用 tokens；列與卡片沿用 ui.css。 */
+.co-stock { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--brand); font-size: var(--fs-sub); }
+.co-say { margin: var(--s-4) 0 0; font-size: var(--fs-body); line-height: 1.5; font-weight: var(--fw-medium); text-wrap: pretty; }
+.co-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-4); }
+.co-cell {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); min-height: var(--tap); padding: var(--s-3) var(--s-4); border: 0; border-radius: var(--r-md);
+  background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--card-edge); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.co-cell:active { transform: scale(0.98); }
+.co-v { font-size: var(--fs-concl); line-height: var(--lh-concl); font-weight: var(--fw-semibold); overflow-wrap: normal; }
+.co-v.ui-num { white-space: normal; }
+.co-sub { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ui-row.co-clash { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+.co-clash strong { font-weight: var(--fw-medium); }
+.co-case { margin-top: var(--s-2); }
+.ui-row.co-case-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--row-gap); }
+.co-ask { grid-column: 1 / -1; color: var(--text-1); }
+.ui-row.co-sig { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.co-sig.hit .co-sig-n { font-weight: var(--fw-semibold); }
+.co-sig:not(.hit) .co-sig-n { color: var(--text-2); }
+.co-page details.tech { margin-top: var(--s-3); }
+.co-page .ui-list + .ui-list { margin-top: var(--s-2); }
+@media (min-width: 700px) { .co-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.co-cells + .ui-list { margin-top: var(--s-2); }
+.co-cells + .ds-line { margin-top: var(--s-4); }
+.co-page .ui-list + .ds-line { margin-top: var(--s-3); }
+[data-testid='company-biz-more'] { margin-top: var(--s-6); }
+/* 名單、研究桌、交接單（M3） */
+.co-rank { display: inline-block; min-width: 1.5em; }
+.co-mark { margin-left: var(--s-2); color: var(--text-1); font-weight: var(--fw-medium); }
+.co-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.co-sectors { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0 var(--s-4); }
+.co-sector { min-height: var(--tap); }
+.chip.co-sector.skip { background: transparent; box-shadow: inset 0 0 0 1px var(--card-edge); color: var(--text-2); }
+.co-sector .chip-sub { margin-left: var(--s-1); color: inherit; }
+.co-desk { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); color: inherit; text-decoration: none; }
+.co-desk + .co-desk { margin-top: var(--s-2); }
+.co-desk-h { display: flex; align-items: center; justify-content: space-between; gap: var(--row-gap); }
+.co-desk-l { font-size: var(--fs-sub); line-height: 1.5; text-wrap: pretty; }
+.co-text { white-space: pre-line; color: var(--text-1); }
+.co-page .ds-line + .ui-list { margin-top: var(--s-3); }

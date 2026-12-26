@@ -1,7 +1,7 @@
 /* 研究流程・第一階段（2026-12）：五步的進度列、優勢池、排名、診斷卡。顏色只用既有的 tokens：紅綠＝正負、白灰＝資料、藍＝可點。 */
 
 /* 進度列：五個圓點對齊下方分段控制的五格；完成＝打勾（實心）、下一步＝白框、其他＝灰框。不可點，所以不用藍色 */
-.rs-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: var(--s-4) 0 var(--s-2); padding: 0 var(--s-1); list-style: none; }
+.rs-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: var(--s-4) 0 var(--s-2); padding: 0 var(--s-1); list-style: none; }
 .rs-steps li { display: flex; justify-content: center; }
 .rs-dot {
   display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
@@ -76,3 +76,28 @@
 .pd-dot.own { width: 0.75rem; height: 0.75rem; background: var(--d-1); box-shadow: 0 0 0 2px var(--surface-1); }
 .pd-med { position: absolute; top: 0.25rem; bottom: 0.25rem; width: 0; border-left: 1.5px dashed var(--d-2); }
 .pd-axis { display: flex; justify-content: space-between; margin-top: var(--s-1); font-variant-numeric: tabular-nums; }
+
+/* 成長對不對得起價格：價格的三層（一條橫條三段）、三個成長率（同一把尺） */
+.g3-stack { display: flex; gap: var(--s-1); height: 2.5rem; margin: var(--s-3) 0; border-radius: var(--r-sm); overflow: hidden; }
+.g3-seg { display: flex; align-items: center; justify-content: center; min-width: 2px; flex-basis: 0; font-size: var(--fs-foot); line-height: 1; }
+.g3-seg b { font-weight: var(--fw-medium); }
+.g3-seg.s0 { background: var(--d-1); color: var(--on-data); }
+.g3-seg.s1 { background: var(--d-3); color: var(--text-1); }
+.g3-seg.s2 { background: var(--d-band); color: var(--text-1); box-shadow: inset 0 0 0 1px var(--d-3); }
+.g3 .g3-row { display: grid; grid-template-columns: 5.25em minmax(0, 1fr) 6.25em; column-gap: var(--row-gap); row-gap: var(--s-1); align-items: center; }
+.g3-name { white-space: nowrap; }
+.g3-v, .g3-v.ui-num { text-align: right; white-space: normal; }
+.g3-sub { grid-column: 1 / -1; }
+.g3-track { position: relative; display: block; height: 0.75rem; border-radius: var(--r-xs); background: var(--surface-2); overflow: hidden; }
+.g3-track i { position: absolute; top: 0; bottom: 0; }
+.g3-zero { width: 1px; background: var(--d-3); }
+.g3-fill { background: var(--d-1); }
+.g3-fill.neg { background: var(--d-3); }
+.g3-band { min-width: 0.25rem; background: var(--d-2); }
+.g3-band.open { background: linear-gradient(90deg, var(--d-2), transparent); }
+[data-testid='growth-pane'] .chips.wrap { flex-wrap: wrap; overflow: visible; }
+[data-testid='growth-pane'] .chip { min-height: var(--tap); padding: 0 var(--s-4); }
+[data-testid='growth-pane'] .field input.input, [data-testid='growth-pane'] textarea.input { width: 100%; }
+[data-testid='garp-rates'] > .ui-list + .ui-list, [data-testid='garp-rates'] details.tech { margin-top: var(--s-2); }
+[data-testid='growth-company'] > .ds-line:first-child { margin-top: var(--s-4); }
+[data-testid='growth-pane'] > .ui-list:first-child { margin-top: var(--s-3); }

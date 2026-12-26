@@ -5,7 +5,7 @@ import { Card, List, NavRow, PageTitle, Row, Section, Seg } from '../components/
 import { Interp, Term } from '../components/kit';
 import { useUser } from '../data/useUser';
 import { TERMS } from '../lib/glossary';
-import { CHART_KEY, MOVER_KEY, MOVER_OPTIONS, RANGE_BASIS_KEY, moverTh, readPref, writePref } from '../lib/prefs';
+import { CHART_KEY, CHART_SWIPE_KEY, MOVER_KEY, MOVER_OPTIONS, RANGE_BASIS_KEY, chartSwipeOn, moverTh, readPref, writePref } from '../lib/prefs';
 import { useDb, useInvestStyle } from '../hooks';
 import { STYLE_DESC, STYLE_NAME, setStyle } from '../lib/style';
 import { getSetting, setSetting } from '../db/db';
@@ -17,10 +17,13 @@ import { AlertExport } from '../components/AlertExport';
 import { AppVersion } from '../components/AppVersion';
 import { useWhaleTier } from '../components/Structure';
 import { BACKTEST_WHALE, WHALE_TIERS, setWhaleTier } from '../lib/holders';
+import { updateDesk, useDesk } from '../db/desk';
+import { DESK_CAP } from '../lib/desk/state';
 import { markOnboard } from '../lib/flowTrack';
 
 
 export default function Settings() {
+  const desk = useDesk();
   const stored = useDb(async () => ({
     weights: await getSetting<Weights>('weights', DEFAULT_WEIGHTS),
     costs: await getSetting<CostSettings>('costs', DEFAULT_COSTS),
@@ -37,6 +40,7 @@ export default function Settings() {
   const user = useUser();
   const read = new Set((user?.activity ?? []).filter((a) => a.type === 'term_read').map((a) => String(a.meta?.id ?? ''))).size;
   const [chart, setChart] = useState(() => readPref(CHART_KEY, ['candle', 'line'] as const, 'line'));
+  const [chartSwipe, setChartSwipe] = useState(chartSwipeOn);
   const [basis, setBasis] = useState(() => readPref(RANGE_BASIS_KEY, ['adj', 'raw'] as const, 'adj'));
   const [mover, setMover] = useState(() => readPref(MOVER_KEY, MOVER_OPTIONS.map(String), String(moverTh().price_pct)));
   useEffect(() => { if (stored) setWeights(stored.weights); }, [stored?.weights]);
@@ -58,6 +62,10 @@ export default function Settings() {
           <p class="ui-foot ui-muted set-l">價格基準（<Term id="adjusted_price">還原價</Term>）</p>
           <Seg options={[['adj', '還原價'], ['raw', '原始價']] as const} value={basis} onChange={(v) => { writePref(RANGE_BASIS_KEY, v); setBasis(v); }} label="價格基準" testid="basis-default" />
           <div class="switch-row st-notes">
+            <span class="ui-body">圖上滑動換股<span class="ui-foot ui-muted set-hint">關掉後，圖上只有按住查價與兩指區間</span></span>
+            <label class="switch"><input type="checkbox" role="switch" aria-label="圖上滑動換股" checked={chartSwipe} onChange={(e) => { const on = (e.target as HTMLInputElement).checked; writePref(CHART_SWIPE_KEY, on ? 'on' : 'off'); setChartSwipe(on); }} data-testid="chart-swipe" /><span /></label>
+          </div>
+          <div class="switch-row st-notes">
             <span class="ui-body">分頁列顯示文字</span>
             <label class="switch"><input type="checkbox" role="switch" aria-label="分頁列顯示文字" checked={stored.tabLabels} onChange={async (e) => { await setSetting('tabLabels', (e.target as HTMLInputElement).checked); applyAppearance(); }} /><span /></label>
           </div>
@@ -65,6 +73,8 @@ export default function Settings() {
             <span class="ui-body">流程的進度環、連續、等級與成就</span>
             <label class="switch"><input type="checkbox" role="switch" aria-label="遊戲化" checked={stored.gamification} onChange={(e) => setSetting('gamification', (e.target as HTMLInputElement).checked)} /><span /></label>
           </div>
+          <p class="ui-foot ui-muted set-l">同時研究幾家（公司研究；超過只提醒，不會擋）</p>
+          <Seg options={(['3', '5', '8', '10'] as const).map((v) => [v, `${v} 家`] as const)} value={String(desk?.cap ?? DESK_CAP) as '3' | '5' | '8' | '10'} onChange={(v) => { void updateDesk((d) => ({ ...d, cap: Number(v) })); }} label="同時研究幾家" testid="desk-cap" />
         </Card>
         <Interp>投資風格：{STYLE_NAME[style]}（{STYLE_DESC[style]}）</Interp>
         <Seg options={(['swing', 'long'] as const).map((v) => [v, STYLE_NAME[v]] as const)} value={style} onChange={(v) => setStyle(v)} label="投資風格" />

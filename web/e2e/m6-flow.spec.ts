@@ -23,7 +23,7 @@ const activities = (page: Page) => page.evaluate(() => new Promise<{ type: strin
 test('第 3 步看自選異動：開過清單後，依步驟卡逐一開啟異動的個股直到完成；開個股只記一次', async ({ page, request }) => {
   await fixTime(page, request);
   await seed(page, { watchlist: [{ code: '2330', group: '預設', addedAt: '2026-01-01' }, { code: '2317', group: '預設', addedAt: '2026-01-01' }, { code: '2454', group: '預設', addedAt: '2026-01-01' }] });
-  await page.goto('#/discipline');
+  await page.goto('#/discipline?more=1');
   await expect(page.getByTestId('step-movers')).toContainText('待辦');
   await page.goto('#/mine?seg=watch');
   await expect(page.getByTestId('watch-basis')).toBeVisible();
@@ -31,7 +31,7 @@ test('第 3 步看自選異動：開過清單後，依步驟卡逐一開啟異�
   await expect(page.locator('.srow').first()).toBeVisible();
   await page.waitForTimeout(300);
   for (let i = 0; i < 6; i++) {
-    await page.goto('#/discipline');
+    await page.goto('#/discipline?more=1');
     const card = page.getByTestId('step-movers');
     await expect(card).toBeVisible();
     if ((await card.textContent())?.includes('已完成')) break;
@@ -39,7 +39,7 @@ test('第 3 步看自選異動：開過清單後，依步驟卡逐一開啟異�
     await expect(page).toHaveURL(/#\/stock\//);
     await page.waitForTimeout(300);
   }
-  await page.goto('#/discipline');
+  await page.goto('#/discipline?more=1');
   await expect(page.getByTestId('step-movers')).toContainText('已完成');
   // 同一檔再開一次不重複記
   await page.goto('#/stock/2330');
@@ -62,7 +62,7 @@ test('新手導覽：看一個族群頁後該項完成，只記一次；名詞�
   await page.goto('#/stock/2330');
   await page.locator('.term').first().click();
   await expect(page.getByTestId('help-sheet')).toBeVisible();
-  await page.goto('#/discipline');
+  await page.goto('#/discipline?more=1');
   await page.getByTestId('onboard-more').click();
   await expect(page.getByTestId('onboard-group_page')).toContainText('已完成');
   await expect(page.getByTestId('onboard-term')).toContainText('已完成');
@@ -85,7 +85,7 @@ test('設定頁：顯示｜風險｜門檻｜資料｜名詞表｜關於；預�
 
 // 每頁隨機抽 5 個名詞（固定種子，結果可重現）都能點開說明；名詞少於 5 個的頁面全部點
 const PAGES = ['#/?seg=market', '#/?seg=money', '#/mine', '#/stock/2330', '#/stock/2330?seg=c', '#/stock/2330?seg=f', '#/explore/sectors', '#/explore/screener',
-  '#/explore/strategies', '#/explore/market', '#/explore/evidence', '#/explore/etf', '#/explore/disposition', '#/discipline', '#/discipline/stats', '#/me/settings'];
+  '#/explore/strategies', '#/explore/market', '#/explore/evidence', '#/explore/etf', '#/explore/disposition', '#/discipline?more=1', '#/discipline/stats', '#/me/settings'];
 const SCREEN = readFileSync(new URL('./fixtures/screen.json', import.meta.url), 'utf8');
 for (const hash of PAGES) {
   test(`名詞可點：${hash} 隨機 5 個`, async ({ page }) => {

@@ -55,7 +55,8 @@ export function onDataUpdate(fn: () => void): () => void {
   return () => versionListeners.delete(fn);
 }
 
-let summaryIndex: Promise<{ date: string; rows: StockRow[]; all: StockRow[]; esbDate: string | null; byCode: Map<string, StockRow> }> | null = null;
+let summaryIndex: Promise<SummaryIndex> | null = null;
+let coreIndex: Promise<SummaryIndex> | null = null;
 let lastCheck = 0;
 let checking: Promise<boolean> | null = null;
 /** 有新版資料並已切換 → true。minGapMs 內重複呼叫直接略過（回到前景常連續觸發）。 */
@@ -74,6 +75,7 @@ export function checkDataUpdate(minGapMs = 60_000, now = Date.now()): Promise<bo
       if (typeof caches !== 'undefined') await caches.delete(DATA_CACHE).catch(() => false);
       cache.clear(); // resolved 保留：個股頁換股時先顯示舊資料，新資料到了再換
       summaryIndex = null;
+      coreIndex = null;
       cache.set('meta.json', Promise.resolve(fresh));
       resolved.set('meta.json', fresh);
       dataVersion++;
@@ -104,20 +106,37 @@ export const loadAiSummary = () => loadMeta().then((m) => (m.ai_summary ? getJso
  * all＝上市櫃＋興櫃（搜尋、加入自選、截圖匯入用）；byCode 含興櫃（自選與持股找得到）。
  * 興櫃（esb.json；2026-11-14）另外輸出，meta.esb 有檔數才讀（避免 404）；沒有就只有上市櫃。
  */
-export function loadSummary() {
+export type SummaryIndex = Awaited<ReturnType<typeof readSummary>>;
+async function readSummary(name: 'summary' | 'summary_core', esbName: 'esb' | 'esb_core') {
+  const esbJson = loadMeta().then((m) => (m.esb?.stocks ? getJson<Summary>(`${esbName}.json`) : null)).catch(() => null);
+  const [s, e] = await Promise.all([getJson<Summary>(`${name}.json`), esbJson]);
+  const rows = rowsToObjects<StockRow>(s);
+  const listed = new Set(rows.map((r) => r.code));
+  const esb = e ? rowsToObjects<StockRow>(e).filter((r) => !listed.has(r.code)) : [];
+  const all = esb.length ? [...rows, ...esb] : rows;
+  return { date: s.date, rows, all, esbDate: e?.date ?? null, byCode: new Map(all.map((r) => [r.code, r])) };
+}
+export function loadSummary(): Promise<SummaryIndex> {
   if (!summaryIndex) {
-    const esbJson = loadMeta().then((m) => (m.esb?.stocks ? getJson<Summary>('esb.json') : null)).catch(() => null);
-    summaryIndex = Promise.all([getJson<Summary>('summary.json'), esbJson]).then(([s, e]) => {
-      const rows = rowsToObjects<StockRow>(s);
-      const listed = new Set(rows.map((r) => r.code));
-      const esb = e ? rowsToObjects<StockRow>(e).filter((r) => !listed.has(r.code)) : [];
-      const all = esb.length ? [...rows, ...esb] : rows;
-      return { date: s.date, rows, all, esbDate: e?.date ?? null, byCode: new Map(all.map((r) => [r.code, r])) };
-    });
+    summaryIndex = readSummary('summary', 'esb');
     summaryIndex.catch(() => (summaryIndex = null));
   }
   return summaryIndex;
 }
+/**
+ * 簡報與今日流程用的精簡清單（M10；pipeline/derive/light.CORE_COLUMNS）：約 110 KB，完整的約 290 KB。
+ * 已經讀過完整的就直接用；舊版部署沒有精簡檔時退回完整的。用到其他欄位的頁面一律用 loadSummary。
+ */
+export function loadSummaryCore(): Promise<SummaryIndex> {
+  if (summaryIndex) return summaryIndex;
+  if (!coreIndex) {
+    coreIndex = readSummary('summary_core', 'esb_core').catch(() => loadSummary());
+    coreIndex.catch(() => (coreIndex = null));
+  }
+  return coreIndex;
+}
+/** 只有分級與今日觸發的策略清單（簡報、探索）；舊版部署沒有時退回完整的 */
+export const loadStrategiesLite = () => getJson<import('../lib/strategies').StrategiesFile>('strategies_lite.json').catch(() => getJson<import('../lib/strategies').StrategiesFile>('strategies.json')).catch(() => null);
 
 const stockPath = (code: string) => `stocks/${encodeURIComponent(code)}.json`;
 export const loadStock = (code: string) => getJson<StockHistory>(stockPath(code));
@@ -161,6 +180,14 @@ export const loadAttrTags = () => getJson<import('./types').AttrTags>('attributi
 /** 研究流程第一階段（2026-12）：全市場的 QMV 原始數字；舊版部署沒有這個檔 → null */
 export const loadResearchMetrics = () => getJson<import('../lib/research/types').ResearchMetrics>('research/metrics.json').catch(() => null);
 /** 研究流程第一階段：診斷卡用的年度科目與同業；這一檔沒有檔案 → null */
+/** 第 6 則：成長對不對得起價格（全市場一份）；還沒有這個檔 → null */
+/** 公司研究的警訊（全市場一份） */
+/** 公司研究的每月名單（候選；挑選在 lib/desk/list） */
+export const loadShortlist = () => getJson<import('../lib/desk/list').ShortFile>('company/shortlist.json').catch(() => null);
+/** 每檔最新的月營收與季報（今天 3 件事用） */
+export const loadLatest = () => getJson<import('../lib/today3').LatestFile>('company/latest.json').catch(() => null);
+export const loadCompanyFlags = () => getJson<import('../lib/company/flags').FlagsFile>('company/flags.json').catch(() => null);
+export const loadGarp = () => getJson<import('../lib/research/garp').GarpFile>('research/garp.json').catch(() => null);
 export const loadResearchStock = (code: string) => getJson<import('../lib/research/types').ResearchStock>(`research/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
   if (isNotFound(e)) return null;
   throw e;

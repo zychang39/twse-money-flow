@@ -57,6 +57,15 @@ export const PAGES = [
   { id: 'evidence', hash: '#/explore/evidence' },
   { id: 'backtest', hash: '#/explore/backtest' },
   { id: 'flow', hash: '#/discipline' },
+  { id: 'flow-more', hash: '#/discipline?more=1' },
+  { id: 'margin', hash: '#/explore/margin' },
+  { id: 'company-list', hash: '#/explore/company?seg=list' },
+  { id: 'company-desk', hash: '#/explore/company?seg=desk' },
+  { id: 'company-end', hash: '#/company/2330?tab=end' },
+  { id: 'company-biz', hash: '#/company/2330?tab=biz' },
+  { id: 'company-price', hash: '#/company/2330?tab=price' },
+  { id: 'company-warn', hash: '#/company/2330?tab=warn' },
+  { id: 'company-mine', hash: '#/company/2330?tab=mine' },
   { id: 'settings', hash: '#/me/settings' },
 ].filter((p) => !ONLY || ONLY.split(',').includes(p.id));
 
@@ -69,6 +78,8 @@ function measure() {
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return false;
+    // 收合的 <details>：Chromium 仍給裡面的元素尺寸，但畫面上看不到
+    if (!el.checkVisibility()) return false;
     const cs = getComputedStyle(el);
     return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0;
   };
@@ -80,7 +91,7 @@ function measure() {
   const scrollY = window.scrollY;
   const page = document.querySelector('.page');
   if (!page) return [{ rule: 'page', msg: '找不到 .page' }];
-  const cardOf = (el) => el.closest('.ui-card, .ui-list, .card, .list, .ui-table, .sheet-body, .sum-card, .stale-note, .ex-tile, .ex-index, .flow-step');
+  const cardOf = (el) => el.closest('.ui-card, .ui-list, .card, .list, .ui-table, .sheet-body, .sum-card, .stale-note, .ex-tile, .ex-index, .co-cell, .flow-step');
 
   // ---------- 1. 左緣 ----------
   // 以「行內片段」為單位：每個文字節點的每一行（Range.getClientRects）與圖示（svg）、輸入框。
@@ -265,7 +276,7 @@ function bottomClear() {
   const page = document.querySelector('.page');
   if (!dock || !page) return [];
   const top = dock.getBoundingClientRect().top;
-  const els = [...page.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().height > 0 && e.textContent.trim());
+  const els = [...page.querySelectorAll('*')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 0 && e.textContent.trim());
   const bottom = Math.max(...els.map((e) => e.getBoundingClientRect().bottom));
   return bottom > top + 0.5 ? [{ rule: 'covered-by-tabbar', msg: `捲到底時內容底緣 ${bottom.toFixed(0)} 超過分頁列頂緣 ${top.toFixed(0)}` }] : [];
 }

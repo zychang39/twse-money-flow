@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from pipeline.core import config
+from pipeline.core.normalize import is_common_stock
 from pipeline.derive import adjust
 from pipeline.derive import indicators as ind
 from pipeline.derive.dataset import Dataset, industry_map, pivot, rows_of, shares_outstanding
@@ -397,6 +398,7 @@ def build_research(
             wind=ctx.get("wind"),
             baskets=ctx.get("baskets"),
             funds=ctx.get("funds"),
+            keep=ctx.setdefault("keep", {}),
         )
     except Exception as exc:
         log.exception("研究流程輸出失敗")
@@ -405,7 +407,6 @@ def build_research(
 
 def build_vincent(ds: Dataset, p: Panels, out: Path, ctx: dict[str, Any], codes: list[str]) -> dict[str, Any]:
     """Vincent 選股（vincent/screen.json、vincent/{代號}.json；2026-12）。失敗只記錄，不影響其他輸出。"""
-    from pipeline.core.normalize import is_common_stock
     from pipeline.derive import quality as qualitymod
     from pipeline.derive import stockdetail, vincent
 
@@ -424,6 +425,7 @@ def build_vincent(ds: Dataset, p: Panels, out: Path, ctx: dict[str, Any], codes:
             transfers=ds.table("insider_hist"),
             out=out,
             codes=codes,
+            keep=ctx.setdefault("keep", {}),
         )
     except Exception as exc:
         log.exception("Vincent 選股輸出失敗")
@@ -647,6 +649,46 @@ def output_modules(
     def vincent(out: Path) -> dict[str, Any]:
         return build_vincent(ds, p, out, research_ctx, commons)
 
+    def company(out: Path) -> dict[str, Any]:
+        from pipeline.derive import company as companymod
+        from pipeline.derive.extras import TAIEX_TR, index_series
+
+        return companymod.build(
+            p=p,
+            mp=mp,
+            funds=need(research_ctx.get("funds"), "財報科目表"),
+            keep=need(research_ctx.get("keep"), "研究流程與 Vincent 選股的指標"),
+            notes=ds.table("fin_notes"),
+            market=index_series(ds, TAIEX_TR, p.dates),
+            layers=need(c.sec_layers, "族群計算"),
+            out=out,
+            codes=[x for x in commons if is_common_stock(x)],
+        )
+
+    def latest(out: Path) -> dict[str, Any]:
+        from pipeline.derive import fundamentals
+        from pipeline.derive import latest as latestmod
+
+        return latestmod.build(
+            revenue=ds.revenue,
+            quarterly=fundamentals.quarterly(c.fin) if not c.fin.empty else c.fin,
+            codes=[x for x in commons if is_common_stock(x)],
+            date=p.dates[-1],
+            out=out,
+        )
+
+    def shortlist(out: Path) -> dict[str, Any]:
+        from pipeline.derive import shortlist as shortmod
+
+        wind = research_ctx.get("wind") or {}
+        return shortmod.build(
+            tailwind=wind.get("tailwind"),
+            tags=wind.get("tags") or [],
+            keep=need(research_ctx.get("keep"), "研究流程與 Vincent 選股的指標"),
+            out=out,
+            previous=c.previous,
+        )
+
     def disposition(out: Path) -> dict[str, Any]:
         write_json(out / "disposition.json", flagmod.disposition_watchlist(ds, p))
         return {}
@@ -673,6 +715,8 @@ def output_modules(
             Module("attribution", "風向與報酬拆解", attribution, ("attribution/*.json",)),
             Module("research", "研究流程（ROIC、排名）", research, ("research/*.json",)),
             Module("vincent", "Vincent 選股", vincent, ("vincent/*.json",)),
+            Module("company", "公司研究的警訊", company, ("company/flags.json",)),
+            Module("shortlist", "公司研究的名單", shortlist, ("company/shortlist.json",)),
         ],
         Module("backtests", "選股組合回測", lambda o: extras.preset_backtests(ds, p, mp, sc, o), ("backtests/*.json",)),
         Module("custom", "自訂條件回測資料", lambda o: extras.custom_panel(ds, p, mp, sc, o), ("bt/*",)),
@@ -710,6 +754,7 @@ def output_modules(
         Module("disposition", "處置與注意", disposition, ("disposition.json",)),
         Module("index", "大盤走勢", quiet(lambda o: extras.index_file(ds, p, o)), ("index.json",)),
         Module("intraday", "大盤分鐘走勢", quiet(lambda o: extras.intraday_file(ds, p, o)), ("intraday.json",)),
+        Module("latest", "最新營收與季報", latest, ("company/latest.json",)),
         Module("calendar", "行事曆", lambda o: {"calendar_events": extras.calendar_file(ds, p, o)}, ("calendar.json",)),
     ]
     return batches, other

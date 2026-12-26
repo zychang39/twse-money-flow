@@ -917,14 +917,6 @@ details.tech ul { margin: var(--s-1) 0 0; padding-left: var(--s-4); color: var(-
 .press:active, .btn:active, .chip:active, .tile:active, .index-card:active, .menu-item:active, a.list-item:active, button.list-item:active, a.card:active, .env-pill:active, .ring-btn:active, .tabbar a:active { transform: scale(0.92); }
 .fade-in { animation: fade-in var(--dur-base) var(--ease-out) both; }
 @keyframes fade-in { from { opacity: 0; transform: translateY(0.375rem); } to { opacity: 1; transform: none; } }
-/* 個股頁左右換股（StockPager）：主角區是一條「前一檔｜目前｜後一檔」的軌道，滿版寬度（走勢圖仍延伸到螢幕邊緣） */
-.pager { margin: 0 calc(-1 * var(--gutter)); overflow: hidden; touch-action: pan-y; }
-@supports (overflow: clip) { .pager { overflow-x: clip; overflow-y: visible; } }
-.pager-track { display: flex; align-items: flex-start; will-change: transform; }
-.pager-pane { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 0 var(--gutter); }
-.pager.dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
-.pager.dragging .chart-wrap { cursor: grabbing; }
-
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-base); animation-timing-function: var(--ease-out); }
 :root[data-nav='push']::view-transition-old(root) { animation-name: vt-out-left; }
 :root[data-nav='push']::view-transition-new(root) { animation-name: vt-in-right; }
@@ -970,8 +962,6 @@ p a, .meta-line a, li a { text-decoration: underline; text-decoration-thickness:
 /* M5：價格基準標示（主角數字旁）與換股手勢區域 */
 .hero-row { display: flex; align-items: baseline; gap: var(--s-2); }
 .basis-tag { flex: none; font-size: var(--fs-micro); line-height: var(--lh-micro); font-weight: var(--fw-medium); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 var(--s-2); transform: translateY(-0.35em); }
-.swipe-zone { touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
-.swipe-caption { display: inline-flex; }
 .pager-arrow { min-width: var(--tap); min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-section); }
 
 /* U-03：所有點擊區域至少 44pt（--tap）。選單與摺疊標題直接加高；

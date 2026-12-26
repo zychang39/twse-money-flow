@@ -82,7 +82,7 @@ test('S3 訊號追蹤：啟用日之後的觸發 → 等待進場／持有中／
   // 備份包含追蹤策略與紀錄
   const stores = await page.evaluate(() => new Promise<string[]>((res) => { const r = indexedDB.open('twse-money-flow'); r.onsuccess = () => res([...r.result.objectStoreNames]); }));
   expect(stores).toEqual(expect.arrayContaining(['strategies', 'tracked']));
-  await page.goto('#/discipline');
+  await page.goto('#/discipline?more=1');
   await expect(page.getByRole('link', { name: /訊號追蹤/ })).toBeVisible();
 });
 

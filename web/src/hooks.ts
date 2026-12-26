@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { loadState, registerState } from './lib/scrollRestore';
 import { type InvestStyle, getStyle } from './lib/style';
 import { getDataVersion, isStockFresh, loadStock, onDataUpdate, peekStock } from './data/api';
@@ -73,6 +73,13 @@ export function useHistories(codes: string[]): Map<string, StockHistory | null> 
 }
 
 /** 系統「減少動態效果」設定。 */
+/** 內容每次都用最新的、但函式本身不變：傳給 memo 過的元件時不會讓它重畫 */
+export function useStable<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...a: A) => ref.current(...a), []);
+}
+
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
@@ -88,7 +95,8 @@ export function useStockData(code: string): { data: StockHistory | null; error: 
   const version = useDataVersion();
   useEffect(() => {
     // 已讀過這一版：直接用；資料更新後（isStockFresh＝false）先顯示舊資料、背景重讀
-    if (peekStock(code) && isStockFresh(code)) return;
+    // 畫面畫好之後、這裡執行之前，別的元件已經把它讀回來：要重畫一次，不然會一直停在沒有資料的樣子
+    if (peekStock(code) && isStockFresh(code)) { if (!cached) bump((n) => n + 1); return; }
     let alive = true;
     loadStock(code).then(() => alive && bump((n) => n + 1), (error: Error) => alive && setErr({ code, error }));
     return () => { alive = false; };

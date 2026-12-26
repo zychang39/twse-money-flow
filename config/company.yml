@@ -1,0 +1,100 @@
+# 公司研究 › 警訊與「數字難看但值得看」（2026-12-27；DECISIONS #488、METHODOLOGY §4.21）。
+# 方法來源：Freddy《法人級選股實戰》第 6 則（分數高但會卻步的六種、分數不高但會有興趣的四種）、Vincent《商業解碼》治理與現金檢查；
+# 門檻是本站自行訂定的操作化定義。只排研究順序，不是策略訊號；亮了代表「先查這件事」，不代表公司有問題。
+# pipeline（derive/company.py）判定；前端（lib/company）讀同一份名稱與門檻。
+version: 1
+
+# 一種情況由幾個訊號組成：每個訊號 weight 相加 ≥ 1 才亮。沒有數字的訊號不算；可能會改變結論時，那一種標「資料不足」。
+# kind：pct（小數 → %）、x（倍）、pp（百分點）、yi（元 → 億元）、yi_m（百萬元 → 億元）、flag（是或否）
+warn:
+  - id: earnings
+    name: 獲利是會計或一次性撐的
+    ask: 賺的錢有沒有收回來？拿掉一次性項目剩多少？
+    signals:
+      - { id: cash,    name: 近 5 年營業現金流 ÷ 淨利, op: "<",  value: 0.8,  kind: pct, weight: 1 }
+      - { id: oneoff,  name: 匯兌、處分、評價利益 ÷ 稅前淨利, op: ">=", value: 0.3, kind: pct, weight: 1 }
+      - { id: rec_gap, name: 應收 3 年成長比營收快, op: ">",  value: 0.05, kind: pp, weight: 0.5 }
+      - { id: inv_gap, name: 存貨 3 年成長比營收快, op: ">",  value: 0.05, kind: pp, weight: 0.5 }
+  - id: cycle
+    name: 景氣循環的高點
+    ask: 現在的利潤率在自己歷史的哪裡？報價反轉時會剩多少？
+    signals:
+      - { id: swing,    name: 近 10 年營業利益率來回的幅度, op: ">=", value: 0.10, kind: pp, weight: 0.5 }
+      - { id: om_rank,  name: 近四季營業利益率在自己歷史的位置, op: ">=", value: 0.8, kind: pct, weight: 0.5 }
+  - id: moat
+    name: 護城河可能在鬆動
+    ask: 是價格戰、產品組合，還是客戶換人？
+    signals:
+      - { id: gm_drop,   name: 毛利率比前 3 年平均, op: "<=", value: -0.03, kind: pp, weight: 1 }
+      - { id: roic_peer, name: 3 年 ROIC 變動比同業中位數, op: "<=", value: -0.05, kind: pp, weight: 1 }
+  - id: governance
+    name: 治理與少數股東
+    ask: 錢有沒有流到大股東的其他事業？
+    signals:
+      - { id: pledge,     name: 董監質押比, op: ">=", value: 0.2,  kind: pct, weight: 1 }
+      - { id: transfer,   name: 近一年內部人申報轉讓 ÷ 股本, op: ">=", value: 0.01, kind: pct, weight: 1 }
+      - { id: lend,       name: 資金貸與＋背書保證 ÷ 權益, op: ">=", value: 1.0, kind: pct, weight: 0.5 }
+      - { id: related,    name: 關係人銷貨 ÷ 營收, op: ">=", value: 0.3, kind: pct, weight: 0.5 }
+      - { id: opinion,    name: 年報的會計師意見不是無保留, op: "is", value: 1, kind: flag, weight: 1 }
+      - { id: auditor,    name: 換了會計師事務所, op: "is", value: 1, kind: flag, weight: 1 }
+  - id: crowd
+    name: 可能很擁擠
+    ask: 大家都在追同一個題材嗎？反轉時誰會先走？
+    signals:
+      - { id: rel_rank,  name: 12 個月相對報酬在全市場的位置, op: ">=", value: 0.9, kind: pct, weight: 0.5 }
+      - { id: turnover,  name: 近 20 日成交值 ÷ 近 240 日, op: ">=", value: 2.0, kind: x, weight: 0.5 }
+      - { id: pe_rel,    name: 本益比 ÷ 自身 5 年中位數, op: ">=", value: 1.5, kind: x, weight: 0.5 }
+      - { id: margin_use, name: 融資使用率, op: ">=", value: 0.4, kind: pct, weight: 0.5 }
+  - id: liquidity
+    name: 市值小或成交少
+    ask: 價差與衝擊成本會吃掉多少報酬？
+    signals:
+      - { id: liq,  name: 近 60 日平均成交值, op: "<", value: 30000000, kind: yi, weight: 1 }
+      - { id: mcap, name: 市值, op: "<", value: 3000, kind: yi_m, weight: 0.5 }
+
+lean:
+  - id: turnaround
+    name: 轉機或重組
+    ask: 新管理層、產品線淘汰、單位成本止血，有沒有跡象？沒有的話先不要接。
+    signals:
+      - { id: loss_before, name: 前兩年最低的營業利益率, op: "<", value: 0.0, kind: pct, weight: 0.5 }
+      - { id: om_up,       name: 近四季營業利益率比上一年度, op: ">=", value: 0.03, kind: pp, weight: 0.5 }
+  - id: capex
+    name: 重大資本支出的陣痛
+    ask: 有明確訂單或市占邏輯，還是軍備競賽？
+    signals:
+      - { id: capex_rel, name: 資本支出占營收 ÷ 自身 5 年中位數, op: ">=", value: 1.5, kind: x, weight: 0.5 }
+      - { id: fcf_neg,   name: 近四季自由現金流 ÷ 市值, op: "<", value: 0.0, kind: pct, weight: 0.5 }
+  - id: shock
+    name: 股價跌了，獲利沒變
+    ask: 發生了什麼事（訴訟、罰款、供應鏈、客戶）？最壞的情況撐不撐得住？
+    signals:
+      - { id: rel_3m,   name: 近 60 日比大盤, op: "<=", value: -0.2, kind: pp, weight: 0.5 }
+      - { id: om_hold,  name: 近四季營業利益率比上一年度, op: ">=", value: -0.01, kind: pp, weight: 0.5 }
+  - id: blur
+    name: 模型看不準的生意
+    ask: 研發當成投資之後，ROIC 差多少？營收是一次性還是持續的？
+    signals:
+      - { id: rd_rev,  name: 研發費用 ÷ 營收, op: ">=", value: 0.08, kind: pct, weight: 0.5 }
+      - { id: rd_gap,  name: 研發資本化後 ROIC 差多少, op: "abs>=", value: 0.05, kind: pp, weight: 0.5 }
+
+# 網站答不出來的：列成待查，不假裝有答案
+unknown:
+  - 客戶換掉它，要付出多少代價？
+  - 前五大客戶占多少？去年有沒有換人？
+  - 管理層說過的事，後來做到幾成？
+
+# 公司研究 › 名單：每月第一個交易日的風向快照後產生一次，整個月不變（derive/shortlist.py → company/shortlist.json）。
+# 前端依「熟悉／不碰的類股」從候選裡挑：順風優先（熟悉的類股先取），不夠 size 家用中性的補；同一類股最多 per_sector 家。
+shortlist:
+  size: 10
+  per_sector: 3
+  liq_min: 30000000      # 近 60 日平均成交值（元）
+  weights: [40, 30, 30]  # QMV：品質、動能、估值；在全部符合資格的公司裡排名
+  # 先放一邊（寫原因、不藏起來）：Vincent 的兩項底線
+  gates:
+    - { id: roic, metric: roic3,     op: ">",  value: 0.10, text: 近 3 年 ROIC 沒有高於資金成本 }
+    - { id: cash, metric: cash_conv5, op: ">=", value: 0.8, text: 近 5 年現金沒有跟上獲利 }
+  keep: 60               # 順風、中性各留幾家候選
+  aside: 20              # 先放一邊的最多列幾家
+  fin: 10                # 金融保險另外列（照近 3 年 ROE）

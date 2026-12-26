@@ -59,8 +59,8 @@ test.describe('融資增減', () => {
 
   test('探索有融資增減入口', async ({ page }) => {
     await page.goto('#/explore');
-    await expect(page.getByTestId('ex-margin')).toContainText('資減');
-    await page.getByTestId('ex-margin').click();
+    await expect(page.getByTestId('ex-risk')).toContainText('資減');
+    await page.getByTestId('ex-risk').click();
     await expect(page.getByTestId('margin-page')).toBeVisible();
   });
 });

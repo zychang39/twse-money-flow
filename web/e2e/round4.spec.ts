@@ -120,10 +120,10 @@ test.describe('2. 個股頁左右換股', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('鴻海');
   });
 
-  test('拖曳時後一檔一起被帶出，頂列與下方內容不動；放開後換股，過程中沒有載入畫面', async ({ page }) => {
+  test('拖曳時後一檔一起被帶出，整頁（含下方內容）跟著手指、頂列不動；放開後換股，過程中沒有載入畫面', async ({ page }) => {
     await openInList(page, '2317');
     const top0 = (await page.locator('.topbar').boundingBox())!;
-    const low0 = (await page.locator('.stock-lower').boundingBox())!;
+    const low0 = (await page.locator('.pager-pane:not([inert]) .stock-lower').boundingBox())!;
     let busy = false;
     const y = await headY(page);
     await touchDrag(page, { x: 320, y }, { x: 140, y: y + 2 }, {
@@ -132,9 +132,11 @@ test.describe('2. 個股頁左右換股', () => {
         expect(next.x).toBeLessThan(393); // 後一檔已經進入畫面
         expect(next.x).toBeGreaterThan(0);
         const top1 = (await page.locator('.topbar').boundingBox())!;
-        const low1 = (await page.locator('.stock-lower').boundingBox())!;
+        const low1 = (await page.locator('.pager-pane:not([inert]) .stock-lower').boundingBox())!;
         expect(top1.x).toBe(top0.x);
-        expect(low1.x).toBe(low0.x); // 下方內容不動
+        const pane = (await page.locator('.pager-pane:not([inert])').boundingBox())!;
+        expect(low1.x - low0.x).toBeLessThan(-100); // 2026-12-27（M7）：下方內容跟主角區一起動
+        expect(Math.abs(low1.x - low0.x - pane.x)).toBeLessThan(1);
         expect(low1.y).toBe(low0.y);
       },
     });

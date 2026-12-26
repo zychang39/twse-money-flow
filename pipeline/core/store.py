@@ -11,6 +11,7 @@ from typing import Any
 
 import pandas as pd
 
+from pipeline.core.archive import Archive
 from pipeline.core.dates import TPE, parse_date
 from pipeline.core.framecache import FrameCache
 
@@ -45,13 +46,17 @@ TEXT_COLUMNS = {
     "description",
 }
 
+#: 影響讀出來的表的規則（進快取與封存的雜湊：規則變了就重讀）
+READ_RULES = ",".join(sorted(TEXT_COLUMNS))
+
 
 class DataStore:
-    def __init__(self, root: Path | str, frame_cache: Path | str | None = None):
+    def __init__(self, root: Path | str, frame_cache: Path | str | None = None, archive_dir: Path | str | None = None):
         self.root = Path(root)
         self.raw = self.root / "raw"
-        #: 過完的年度整年快取（部署加速；沒有設定就每個檔案都讀）
-        self.cache = FrameCache(frame_cache, ",".join(sorted(TEXT_COLUMNS))) if frame_cache else None
+        #: 過完的年度整年快取、封存（部署加速；都沒有設定就每個檔案都讀）
+        arch = Archive(archive_dir) if archive_dir else None
+        self.cache = FrameCache(frame_cache, READ_RULES, arch) if frame_cache or arch else None
 
     # ---------- 路徑 ----------
     def path(self, source: str, d: date) -> Path:
@@ -97,7 +102,7 @@ class DataStore:
     def read_range(self, source: str, start: date | None = None, end: date | None = None) -> pd.DataFrame:
         days = [d for d in self.dates(source) if not ((start and d < start) or (end and d > end))]
         if self.cache is None or start or end or not days:
-            return self._read_days(source, days)
+            return self.read_days(source, days)
         # 過完的年度一年一份、今年過完的月份一月一份；最後一個月的檔案每天都在變，直接讀
         last = days[-1]
         parts: dict[str, list[date]] = {}
@@ -106,15 +111,24 @@ class DataStore:
         frames = []
         for label, part in parts.items():
             if label == f"{last:%Y%m}":
-                df = self._read_days(source, part)
+                df = self.read_days(source, part)
             else:
                 files = [self.path(source, d) for d in part]
-                df = self.cache.load(source, label, files, lambda p=part: self._read_days(source, p))  # type: ignore[misc]
+                df = self.cache.load(source, label, files, lambda p=part: self.read_days(source, p))  # type: ignore[misc]
             if not df.empty:
                 frames.append(df)
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
-    def _read_days(self, source: str, days: list[date]) -> pd.DataFrame:
+    def past_years(self, source: str) -> dict[str, list[date]]:
+        """過完的年度（最後一個檔案所在的那一年之前）→ 日期。"""
+        days = self.dates(source)
+        out: dict[str, list[date]] = {}
+        for d in days:
+            if d.year < days[-1].year:
+                out.setdefault(f"{d:%Y}", []).append(d)
+        return out
+
+    def read_days(self, source: str, days: list[date]) -> pd.DataFrame:
         frames = [df for df in (self.read(source, d) for d in days) if df is not None and not df.empty]
         return share_strings(pd.concat(frames, ignore_index=True)) if frames else pd.DataFrame()
 

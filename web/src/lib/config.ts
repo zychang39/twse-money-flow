@@ -65,12 +65,12 @@ export interface UiConfig {
     loss_tolerance: number;
     deadline_hour: number;
     grace_days_per_month: number;
-    history_days: number;
+    history_days: number; today_items: number;
     min_group_sample: number;
     recent_trades: number;
     stop_respected_tolerance_pct: number;
-    xp: Record<'brief' | 'screener' | 'term' | 'onboard' | 'entry' | 'review' | 'plan_exit' | 'weekly_review' | 'backup' | 'backtest_own' | 'thesis' | 'thesis_review', number>;
-    caps: { entry_per_day: number; review_per_day: number; plan_exit_per_day: number; term_per_day: number; thesis_per_day: number; thesis_review_per_day: number };
+    xp: Record<'today' | 'brief' | 'screener' | 'term' | 'onboard' | 'entry' | 'review' | 'plan_exit' | 'weekly_review' | 'backup' | 'backtest_own' | 'thesis' | 'thesis_review', number>;
+    caps: { flow_per_day: number; entry_per_day: number; review_per_day: number; plan_exit_per_day: number; term_per_day: number; thesis_per_day: number; thesis_review_per_day: number };
     level_base: number;
     level_max: number;
     badges: BadgeConfig[];

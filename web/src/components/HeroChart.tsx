@@ -16,25 +16,25 @@
  *   觸控另可「按住約 0.45 秒不動、再拖曳」選出區間（單指）。
  * 價格基準（M5）：由頁面決定 win 是還原價或原始價，主角數字、走勢線、今日／期間漲跌、區間報酬全部用同一組數字；
  *   onBasis 存在時顯示「還原價／原始價」切換，主角數字旁標示目前的基準（basis）。
- * 手勢歸屬（M5）：圖表區域的觸控全部交給圖表（touch-action: pan-y＋pointer capture），外層換股只在頁首區域觸發。
+ * 手勢（M7）：判斷在 lib/chartGesture；holdToScrub 的頁面快速左右滑交給外層換股，按住才是查價。
  */
-import { type LabelBox, type Placed, type Rect, anchored, placeLabels, textWidth } from '../lib/chartLabels';
+import { textWidth } from '../lib/chartLabels';
+import { DATE_GUTTER, axisLabel, dateLabel, heroGeo, heroLabels, labelAnchor, multiDay, rangeCaption, rangeEndLabel, rangeLabelXs } from '../lib/heroGeometry';
+import { useChartGesture } from './useChartGesture';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PERIODS, PERIODS_FIT, PERIOD_LABEL, change, windowDayChange, type Dir, type Period, type Window } from '../lib/periods';
-import { areaD, extent, lerpPts, nearestIndex, points, resample, smoothD, springEase, yOf, type Frame } from '../lib/chartMath';
+import { areaD, lerpPts, nearestIndex, resample, smoothD, springEase, type Frame } from '../lib/chartMath';
 import { Term } from './kit';
 import { arrow, fmtNum, md } from '../lib/format';
 import { windowCoverageNote } from '../lib/series';
-import { RANGE_BASIS_NAME, RANGE_HOLD_MS, type RangeBasis, type RangeResult, countDatesBetween, rangeReturn, shortDate } from '../lib/rangeReturn';
+import { RANGE_BASIS_NAME, type RangeBasis, countDatesBetween, rangeReturn, shortDate } from '../lib/rangeReturn';
 import { makeCalendar } from '../lib/tradingCalendar';
 import { loadMeta } from '../data/api';
 import { useAsync } from '../hooks';
 import { markOnboard } from '../lib/flowTrack';
 
 const N = 160;
-/** 走勢圖下緣留給起訖日期標籤的高度（px；M1-9） */
-const DATE_GUTTER = 16;
 /** 圖內標籤（最高、最低、起訖日期）的字級：13px（Footnote）、淡色 */
 const LABEL_STYLE = { fontSize: 13, fill: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' } as const;
 const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -56,58 +56,6 @@ export function usePeriod(id: string, fallback: Period = '3M', allowed: Period[]
 
 export function dirColor(d: Dir): string {
   return d === 'up' ? 'var(--up)' : d === 'down' ? 'var(--down)' : 'var(--text-2)';
-}
-
-function dateLabel(iso: string): string {
-  // 盤中視窗（1D）的點是「日期T時:分」→ 顯示「10/2 09:01」
-  if (iso.length > 10) return `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))} ${iso.slice(11, 16)}`;
-  const d = new Date(`${iso}T12:00:00Z`);
-  return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}（${'日一二三四五六'[d.getUTCDay()]}）`;
-}
-/** 起始價標籤放在虛線哪一側：線一開始往上走（前 1/8 的平均高於起始價）就放在虛線下方，避免壓到線。 */
-function baseLabelBelow(win: Window): boolean {
-  const base = win.base ?? win.values[0];
-  const k = Math.max(2, Math.ceil(win.values.length / 8));
-  const head = win.values.slice(0, k);
-  return head.reduce((a, b) => a + b, 0) / head.length >= base;
-}
-/** 盤中資料跨多個交易日（1W） */
-function multiDay(dates: string[]): boolean {
-  return dates.length > 1 && dates[0].length > 10 && dates[0].slice(0, 10) !== dates[dates.length - 1].slice(0, 10);
-}
-/** 圖下方兩端的標籤：日資料 M/D；盤中資料 HH:MM */
-function axisLabel(iso: string): string {
-  return iso.length > 10 ? iso.slice(11, 16) : shortDate(iso);
-}
-
-/** 區間兩端的日期標籤：日資料 2026/5/8；盤中多日 10/8 09:05；盤中單日 09:05 */
-function rangeEndLabel(iso: string, dates: string[]): string {
-  if (iso.length <= 10) return shortDate(iso);
-  return multiDay(dates) ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))} ${iso.slice(11, 16)}` : iso.slice(11, 16);
-}
-
-/**
- * 區間兩端日期標籤的位置（文字中心 x）：各自在標線正下方；靠邊時往內收，兩個標籤太近時從中點左右推開。
- * 兩端是同一點時只回傳一個。
- */
-export function rangeLabelXs(x0: number, x1: number, w0: number, w1: number, left: number, right: number, gap = 6): number[] {
-  const clamp = (c: number, hw: number) => Math.max(left + hw, Math.min(right - hw, c));
-  if (Math.abs(x1 - x0) < 0.5) return [clamp(x0, w0 / 2)];
-  let a = clamp(x0, w0 / 2);
-  let b = clamp(x1, w1 / 2);
-  if (a + w0 / 2 + gap > b - w1 / 2) {
-    const mid = (x0 + x1) / 2;
-    a = mid - gap / 2 - w0 / 2;
-    b = mid + gap / 2 + w1 / 2;
-    if (a - w0 / 2 < left) { b += left - (a - w0 / 2); a = left + w0 / 2; }
-    if (b + w1 / 2 > right) { a -= b + w1 / 2 - right; b = right - w1 / 2; }
-  }
-  return [a, b];
-}
-
-/** 區間結果的說明文字：日資料「區間 88 個交易日」；盤中「區間」 */
-function rangeCaption(rr: RangeResult, intraday: boolean): string {
-  return intraday ? '區間' : `區間 ${rr.days} 個交易日`;
 }
 
 /**
@@ -194,10 +142,6 @@ function useRoll(to: number | null, from: number | null | undefined, format: (v:
   return shown === null ? '—' : format(shown);
 }
 
-const HOLD_MS = 200; // 按住多久開始查價（holdToScrub）
-const HOLD_SLOP = 8; // 這段時間內移動超過幾 px 就視為滑動
-const PRESS_RANGE_MS = 450; // 觸控：按住不動這麼久之後拖曳＝選區間（單指）
-
 export function HeroChart({
   label, win, period, onPeriod, format, formatDelta, seen, height = 176, area = false, caption, emptyText = '資料累積中', periodsLabel,
   periods = PERIODS, heroChange = 'period', holdToScrub = false, range: rangeOn = true, basis, onBasis, heroTestid, periodsTestid, fallback,
@@ -244,19 +188,7 @@ export function HeroChart({
   const areaRef = useRef<SVGPathElement>(null);
   const prevPts = useRef<[number, number][] | null>(null);
   const [w, setW] = useState(360);
-  const [scrub, setScrub] = useState<number | null>(null);
   const [drawn, setDrawn] = useState(false);
-  // 區間報酬：a／b 為兩端的索引；live＝手指（或滑鼠）還按著；fading＝放開 2 秒後淡出中
-  const [sel, setSel] = useState<{ a: number; b: number; live: boolean; fading: boolean } | null>(null);
-  const selRef = useRef(sel);
-  selRef.current = sel;
-  const touches = useRef(new Map<number, number>());
-  const mouseSel = useRef<{ a: number; moved: boolean } | null>(null);
-  const fadeTimers = useRef<number[]>([]);
-  // 單指按住不動 PRESS_RANGE_MS 後拖曳＝選區間；anchor＝按下位置的索引
-  const press = useRef<{ id: number; x: number; y: number; timer: number; anchor: number | null; ranging: boolean } | null>(null);
-  const clearPress = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
-
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -267,18 +199,18 @@ export function HeroChart({
   }, []);
 
   const frame: Frame = { w, h: height, padX: 12, padY: 14 };
-  const geo = useMemo(() => {
-    if (!win || !win.values.length) return null;
-    const range = extent(win.values, win.base ?? win.values[0]);
-    const pts = points(win.values, frame, range);
-    // M1-9：視窗內最高、最低點（第一個出現的）
-    let hi = 0, lo = 0;
-    for (let i = 1; i < win.values.length; i++) {
-      if (win.values[i] > win.values[hi]) hi = i;
-      if (win.values[i] < win.values[lo]) lo = i;
-    }
-    return { range, pts, baseY: yOf(win.base ?? win.values[0], frame, range), hi, lo };
-  }, [win, w, height]);
+  const geo = useMemo(() => heroGeo(win, frame), [win, w, height]);
+  const { scrub, setScrub, sel, reset, handlers } = useChartGesture({
+    wrapRef, hold: holdToScrub, range: rangeOn, onRange: () => markOnboard('range'),
+    idxAt: (clientX) => {
+      const el = wrapRef.current;
+      if (!el || !win) return null;
+      const r = el.getBoundingClientRect();
+      return nearestIndex(((clientX - r.left) / r.width) * w, frame, win.values.length);
+    },
+  });
+  // 期間或資料改變時清掉區間（win 物件每次渲染都會重建，只看起訖與長度）
+  useEffect(reset, [win?.dates[0], win?.dates[win.dates.length - 1], win?.values.length]);
   // M1-8：區間報酬的「相隔交易日數」：有日資料就數日資料的日期，否則用交易日曆（10Y／ALL 是週線取樣，索引差只是週數）
   const meta = useAsync(loadMeta, []);
   const calendar = useMemo(() => (meta.data ? makeCalendar(meta.data.calendar) : null), [meta.data]);
@@ -347,185 +279,6 @@ export function HeroChart({
   const dataDate = win ? (win.daily?.dates[win.daily.dates.length - 1] ?? win.dates[last]) : null;
   const seenDelta = seen !== null && seen !== undefined && latest !== null && Math.abs(latest - seen) > 1e-9 ? latest - seen : null;
 
-  function idxFromX(clientX: number): number | null {
-    const el = wrapRef.current;
-    if (!el || !win) return null;
-    const r = el.getBoundingClientRect();
-    return nearestIndex(((clientX - r.left) / r.width) * w, frame, win.values.length);
-  }
-  const idxFromEvent = (e: PointerEvent) => idxFromX(e.clientX);
-  // 按住查價（holdToScrub）：按下後 HOLD_MS 內移動超過 HOLD_SLOP 就放棄（交給換股或捲動），時間到才開始查價
-  const hold = useRef<{ id: number; x: number; y: number; timer: number; active: boolean } | null>(null);
-  const clearHold = () => {
-    if (hold.current) clearTimeout(hold.current.timer);
-    hold.current = null;
-  };
-  useEffect(() => {
-    // 查價或兩指選區間時阻止頁面上下捲動（touch-action: pan-y 允許捲動，需要在 touchmove 取消）
-    const el = wrapRef.current;
-    if (!el) return;
-    const block = (e: TouchEvent) => { if ((hold.current?.active || press.current?.ranging || e.touches.length >= 2 || selRef.current?.live) && e.cancelable) e.preventDefault(); };
-    el.addEventListener('touchmove', block, { passive: false });
-    return () => { el.removeEventListener('touchmove', block); clearHold(); };
-  }, [holdToScrub, rangeOn]);
-  useEffect(() => () => fadeTimers.current.forEach(clearTimeout), []);
-  // 期間或資料改變時清掉區間（win 物件每次渲染都會重建，只看起訖與長度）
-  useEffect(() => { setSel(null); }, [win?.dates[0], win?.dates[win.dates.length - 1], win?.values.length]);
-
-  const clearFade = () => { fadeTimers.current.forEach(clearTimeout); fadeTimers.current = []; };
-  const liveRange = (a: number | null, b: number | null) => {
-    if (a === null || b === null) return;
-    clearFade();
-    setScrub(null);
-    setSel({ a, b, live: true, fading: false });
-    markOnboard('range');
-  };
-  /** 放開：保留結果 2 秒再淡出（減少動態效果時直接消失） */
-  const releaseRange = () => {
-    if (!selRef.current) return;
-    setSel((r) => (r ? { ...r, live: false } : r));
-    clearFade();
-    fadeTimers.current.push(window.setTimeout(() => {
-      if (reduceMotion()) { setSel(null); return; }
-      setSel((r) => (r && !r.live ? { ...r, fading: true } : r));
-      fadeTimers.current.push(window.setTimeout(() => setSel((r) => (r && !r.live ? null : r)), 320));
-    }, RANGE_HOLD_MS));
-  };
-  const touchRange = () => {
-    const xs = [...touches.current.values()];
-    if (xs.length >= 2) liveRange(idxFromX(xs[0]), idxFromX(xs[1]));
-  };
-  /** 觸控：記錄每一指的位置；第二指落下即進入區間模式（取消按住查價，不讓外層換股接手）。回傳是否已處理。 */
-  const rangeDown = (e: PointerEvent): boolean => {
-    if (!rangeOn || !win) return false;
-    if (e.pointerType === 'mouse') {
-      if (e.button === 0) mouseSel.current = { a: idxFromX(e.clientX) ?? 0, moved: false };
-      return false;
-    }
-    touches.current.set(e.pointerId, e.clientX);
-    if (touches.current.size < 2) return false;
-    clearHold();
-    const target = e.currentTarget as HTMLElement;
-    for (const id of touches.current.keys()) { try { target.setPointerCapture(id); } catch { /* 手指已離開 */ } }
-    e.stopPropagation();
-    touchRange();
-    return true;
-  };
-  const rangeMove = (e: PointerEvent): boolean => {
-    if (!rangeOn) return false;
-    if (e.pointerType === 'mouse') {
-      const m = mouseSel.current;
-      if (!m || !(e.buttons & 1)) return false;
-      const b = idxFromX(e.clientX);
-      if (b === null) return true;
-      if (!m.moved && b === m.a) return false;
-      m.moved = true;
-      liveRange(m.a, b);
-      return true;
-    }
-    if (!touches.current.has(e.pointerId)) return false;
-    touches.current.set(e.pointerId, e.clientX);
-    if (touches.current.size >= 2) { e.stopPropagation(); touchRange(); return true; }
-    return !!selRef.current?.live;
-  };
-  const rangeUp = (e: PointerEvent): boolean => {
-    if (!rangeOn) return false;
-    if (e.pointerType === 'mouse') {
-      const m = mouseSel.current;
-      mouseSel.current = null;
-      if (m?.moved) { releaseRange(); return true; }
-      return false;
-    }
-    const had = touches.current.delete(e.pointerId);
-    if (press.current?.id === e.pointerId && press.current.ranging) {
-      clearPress();
-      e.stopPropagation();
-      releaseRange();
-      return true;
-    }
-    if (had && selRef.current?.live) {
-      e.stopPropagation();
-      if (touches.current.size < 2) releaseRange();
-      return true;
-    }
-    return false;
-  };
-  const onMove = (e: PointerEvent) => {
-    const pr = press.current;
-    if (pr && pr.id === e.pointerId && e.pointerType !== 'mouse') {
-      if (pr.ranging) {
-        e.stopPropagation();
-        liveRange(pr.anchor, idxFromEvent(e));
-        return;
-      }
-      if (Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > HOLD_SLOP) clearPress();
-    }
-    if (rangeMove(e)) return;
-    if (holdToScrub && e.pointerType !== 'mouse') {
-      const h = hold.current;
-      if (!h || h.id !== e.pointerId) return;
-      if (!h.active) {
-        if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > HOLD_SLOP) clearHold();
-        return;
-      }
-      e.stopPropagation(); // 查價中：不讓外層的換股手勢接手
-      setScrub(idxFromEvent(e));
-      return;
-    }
-    // 外層正在左右換股（StockPager 拖曳中）：不查價
-    if (wrapRef.current?.closest('.dragging')) { if (scrub !== null) setScrub(null); return; }
-    if (e.pointerType === 'mouse' || e.buttons || (e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) setScrub(idxFromEvent(e));
-  };
-  const onDown = (e: PointerEvent) => {
-    if (rangeDown(e)) { clearPress(); return; }
-    // 單指按住再拖曳＝區間：只在沒有「長按查價」時（holdToScrub 的頁面長按是查價，區間用兩指；D4）
-    if (rangeOn && !holdToScrub && e.pointerType !== 'mouse' && touches.current.size === 1) {
-      clearPress();
-      const id = e.pointerId;
-      const anchor = idxFromEvent(e);
-      press.current = {
-        id, x: e.clientX, y: e.clientY, anchor, ranging: false,
-        timer: window.setTimeout(() => {
-          if (!press.current || press.current.id !== id) return;
-          press.current.ranging = true;
-          if (navigator.vibrate) navigator.vibrate(8);
-          liveRange(anchor, anchor);
-        }, PRESS_RANGE_MS),
-      };
-    }
-    if (holdToScrub && e.pointerType !== 'mouse') {
-      clearHold();
-      const target = e.currentTarget as HTMLElement;
-      const id = e.pointerId;
-      const x = e.clientX;
-      hold.current = {
-        id, x, y: e.clientY, active: false,
-        timer: window.setTimeout(() => {
-          if (!hold.current || hold.current.id !== id) return;
-          hold.current.active = true;
-          try { target.setPointerCapture(id); } catch { /* 手指已離開 */ }
-          setScrub(idxFromX(x));
-        }, HOLD_MS),
-      };
-      return;
-    }
-    if (e.pointerType !== 'mouse') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setScrub(idxFromEvent(e));
-  };
-  const end = (e?: PointerEvent) => {
-    if (e && hold.current?.active) e.stopPropagation();
-    clearHold();
-    setScrub(null);
-  };
-  const onUp = (e: PointerEvent) => {
-    if (rangeUp(e)) { clearHold(); return; }
-    if (e.pointerType !== 'mouse') end(e);
-  };
-  const onCancelPointer = (e: PointerEvent) => {
-    if (press.current?.id === e.pointerId) clearPress();
-    if (touches.current.delete(e.pointerId) && selRef.current?.live && touches.current.size < 2) releaseRange();
-    end();
-  };
   const onKey = (e: KeyboardEvent) => {
     if (!win) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -549,47 +302,13 @@ export function HeroChart({
   const rangeCap = rr ? <span class="caption" data-testid="range-caption">{rangeCaption(rr, intraday)}</span> : null;
   const scrubPt = geo && scrub !== null ? geo.pts[scrub] : null;
   const endPt = geo ? geo.pts[geo.pts.length - 1] : null;
-  // M1-9：圖內的最高／最低數值標籤（靠近該點；靠邊時改變對齊方向，不超出圖外）與起訖日期（下緣）
-  const labelAnchor = (x: number): 'start' | 'middle' | 'end' => (x < 56 ? 'start' : x > w - 56 ? 'end' : 'middle');
+  // M1-9：圖內的最高／最低數值標籤與起訖日期（下緣）；位置與避讓在 lib/heroGeometry
   const hiPt = geo ? geo.pts[geo.hi] : null;
   const loPt = geo ? geo.pts[geo.lo] : null;
   const showHiLo = !!geo && win && win.values.length >= 2 && geo.hi !== geo.lo;
-  // 起始價標籤在左端：最高／最低點就是起點附近、數值又和起始價一樣時，只留起始價標籤（不重疊）
-  const baseV = win ? (win.base ?? win.values[0]) : 0;
-  const nearBase = (i: number) => !!geo && !!win && geo.pts[i][0] < 140 && Math.abs(win.values[i] - baseV) <= Math.abs(baseV) * 0.003;
   const svgH = height + DATE_GUTTER;
-  // M3（2026-10-06）：註記標籤的碰撞處理——最高、最低優先；起始價／昨收被擋到時往上下推開，推不開才隱藏；
-  // 所有標籤都不壓到線的兩個端點與 X 軸日期（lib/chartLabels）
   const showBase = !!geo && !!win && scrub === null && !rr;
-  const labels = (() => {
-    if (!geo || !win) return null;
-    const items: LabelBox[] = [];
-    if (showHiLo && hiPt && !nearBase(geo.hi)) {
-      const t = `最高 ${format(win.values[geo.hi])}`;
-      const tw = textWidth(t, 13);
-      items.push({ id: 'hi', x: anchored(hiPt[0], tw, labelAnchor(hiPt[0])), y: Math.max(10, hiPt[1] - 6) - 11, w: tw, h: 15, priority: 2 });
-    }
-    if (showHiLo && loPt && !nearBase(geo.lo)) {
-      const t = `最低 ${format(win.values[geo.lo])}`;
-      const tw = textWidth(t, 13);
-      items.push({ id: 'lo', x: anchored(loPt[0], tw, labelAnchor(loPt[0])), y: Math.min(height - 2, loPt[1] + 13) - 11, w: tw, h: 15, priority: 2 });
-    }
-    if (showBase) {
-      const t = `${period === '1D' ? '昨收' : '起始價'} ${format(win.base ?? win.values[0])}`;
-      const below = Math.min(height - 18, geo.baseY + 4);
-      const above = Math.max(0, geo.baseY - 22);
-      const first = baseLabelBelow(win) ? below : above;
-      items.push({ id: 'base', x: 16, y: first, alts: [first === below ? above : below], w: textWidth(t, 13) + 4, h: 18, priority: 1 });
-    }
-    const p0 = geo.pts[0];
-    const pN = geo.pts[geo.pts.length - 1];
-    const obstacles: Rect[] = [
-      { x: p0[0] - 6, y: p0[1] - 6, w: 12, h: 12 },
-      { x: pN[0] - 10, y: pN[1] - 10, w: 20, h: 20 },
-      ...(win.dates.length >= 2 ? [{ x: frame.padX, y: svgH - 15, w: 64, h: 15 }, { x: w - frame.padX - 64, y: svgH - 15, w: 64, h: 15 }] : []),
-    ];
-    return Object.fromEntries(placeLabels(items, obstacles, { top: 0, bottom: height }).map((pl) => [pl.id, pl])) as Record<string, Placed | undefined>;
-  })();
+  const labels = heroLabels(win, geo, { frame, period, format, showHiLo: !!showHiLo, showBase });
   const summary = win && latest !== null && chg
     ? `${typeof label === 'string' ? label : ''}${PERIOD_LABEL[period]}走勢：${dateLabel(win.dates[0])}到${dateLabel(win.dates[last])}，最新 ${format(latest)}，${dir === 'up' ? '上漲' : dir === 'down' ? '下跌' : '持平'} ${fd(Math.abs(fromBase(last)?.abs ?? 0))}`
     : '走勢圖資料不足';
@@ -647,11 +366,9 @@ export function HeroChart({
           )}
         </div>
       ) : null}
-      <div ref={wrapRef} class="chart-wrap bleed" style={{ height: `${svgH / 16}rem` }} data-points={win?.values.length ?? 0} data-from={win?.dates[0]}
+      <div ref={wrapRef} class="chart-wrap bleed" style={{ height: `${svgH / 16}rem` }} data-hold={holdToScrub ? '' : undefined} data-points={win?.values.length ?? 0} data-from={win?.dates[0]}
         tabIndex={win ? 0 : -1} role="img" aria-label={`${summary}。可用左右鍵查看每日數值。`}
-        onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancelPointer}
-        onPointerLeave={(e) => { if (e.pointerType !== 'mouse') return; if (mouseSel.current?.moved) { mouseSel.current = null; releaseRange(); } end(); }}
-        onKeyDown={onKey} onBlur={() => end()}>
+        {...handlers} onKeyDown={onKey} onBlur={() => setScrub(null)}>
         {geo ? (
           <svg class={`chart ${drawn ? '' : 'draw'}`} viewBox={`0 0 ${w} ${svgH}`} height={svgH} preserveAspectRatio="none" aria-hidden="true" style={{ ['--len' as string]: 1 }}>
             <defs>
@@ -669,8 +386,8 @@ export function HeroChart({
             <path ref={lineRef} class="chart-line" stroke={color} pathLength={1} />
             {showHiLo && hiPt && loPt && win ? (
               <g class="chart-hilo" data-testid="chart-hilo" style={LABEL_STYLE}>
-                {!labels?.hi || labels.hi.hidden ? null : <text x={hiPt[0]} y={labels.hi.y + 11} text-anchor={labelAnchor(hiPt[0])}>最高 {format(win.values[geo!.hi])}</text>}
-                {!labels?.lo || labels.lo.hidden ? null : <text x={loPt[0]} y={labels.lo.y + 11} text-anchor={labelAnchor(loPt[0])}>最低 {format(win.values[geo!.lo])}</text>}
+                {!labels?.hi || labels.hi.hidden ? null : <text x={hiPt[0]} y={labels.hi.y + 11} text-anchor={labelAnchor(hiPt[0], w)}>最高 {format(win.values[geo!.hi])}</text>}
+                {!labels?.lo || labels.lo.hidden ? null : <text x={loPt[0]} y={labels.lo.y + 11} text-anchor={labelAnchor(loPt[0], w)}>最低 {format(win.values[geo!.lo])}</text>}
               </g>
             ) : null}
             {win && win.dates.length >= 2 ? (

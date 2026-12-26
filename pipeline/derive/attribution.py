@@ -815,6 +815,8 @@ def build(
         )
         write_json(base / f"{c}.json", rep)
         n += 1
+    if extras is not None:
+        extras["tags"] = tags
     write_json(base / "tags.json", {"date": dates[-1], "columns": list(TAG_COLUMNS), "rows": tags})
     log.info("報酬拆解：%d 檔、%d 個月（%s～%s）", n, len(fs.labels), fs.labels[0], fs.labels[-1])
     return {

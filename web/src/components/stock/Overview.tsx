@@ -56,7 +56,7 @@ export function OverviewPane({ h, row, onSeg }: { h: StockHistory; row?: StockRo
       <Section title="分數" testid="stock-scores"
         info={<>
           <p>四個環是籌碼、動能、基本面、估值四類因子的分數（0–100），全市場用同一把尺算的絕對分數；點一個環看那一類的明細。</p>
-          <p>它不是 QMV。QMV（品質、動能、估值）是「自己的優勢池」裡的 0–10 排名分數，沒有籌碼這一項，換一份名單分數就不同；在探索 › 研究流程 › ③ 排名。這檔在優勢池裡時，環的下方會多一列它在名單內的名次。</p>
+          <p>它不是 QMV。QMV（品質、動能、估值）是「自己的優勢池」裡的 0–10 排名分數，沒有籌碼這一項，換一份名單分數就不同；在探索 › Freddy 選股 › ③ 排名。這檔在優勢池裡時，環的下方會多一列它在名單內的名次。</p>
         </>}>
         <Conclusion testid="score-concl">{ringsConclusion(CATEGORY_IDS.map((id) => [categoryName(id), scoreOf(id)]))}</Conclusion>
         <div class="rings" data-testid="score-rings">

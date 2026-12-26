@@ -3,15 +3,16 @@
  *   導覽列（返回｜自選分頁器｜★｜⋯）→ 代號・市場・族群路徑（可點）→ 名稱（大標題）→ 收盤價（還原）→ 主角數字 56
  *   → 當日漲跌、所選期間漲跌 → 走勢圖（預設發光折線，⋯ 可改 K 線並記住）→ 期間膠囊 1D～ALL（一律顯示）→ 資料時間
  *   → 狀態標籤 → 黏性分段「總覽｜動能｜籌碼｜基本面｜事件」（存在網址 ?seg=，並記住上次選擇）。
- * 環境光跟著主角的當日漲跌。換股：頁首區域左右滑動、頂列 ‹ ›、電腦版左右方向鍵；走勢圖區域只給圖表手勢（D4）。
+ * 環境光跟著主角的當日漲跌。換股（M7，2026-12-27）：整頁左右滑動（components/StockDeck，停在同一個分段與高度）、頂列 ‹ ›、電腦版左右方向鍵；
+ * 走勢圖上快滑＝換股、按住＝查價、兩指＝區間（設定可以關掉圖上換股）。
  * 1D／1W：個股 5 分 K。當日無成交（no_trade）、來源缺資料（missing）、尚未涵蓋（不在分 K 清單）各自說明原因，不留白（F 節）。
  */
-import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { memo } from 'preact/compat';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { TopBar } from '../components/Chrome';
 import { Banner, ErrorState, Loading } from '../components/DataStatus';
 import { HeroChart } from '../components/HeroChart';
-import { type PagerApi, StockPager } from '../components/StockPager';
+import { type DeckApi, DeckCaption, type Depth, StockDeck, useDeckKeys } from '../components/StockDeck';
 import { StockChart } from '../components/StockChart';
 import { EventsPanel, FundamentalPanel, mdw } from '../components/StockPanels';
 import { ChipsPane } from '../components/stock/Chips';
@@ -23,7 +24,7 @@ import { Sheet } from '../components/Sheet';
 import { StaleNote, Term } from '../components/kit';
 import { List, Row, Seg, Tag } from '../components/ui';
 import { IconCloudOff, IconMore, IconStar, IconStarFill } from '../components/Icons';
-import { useAsync, useDb, useInvestStyle, useSegParam, useStockData } from '../hooks';
+import { useAsync, useDb, useInvestStyle, useSegParam, useStable, useStockData } from '../hooks';
 import { STYLE_PERIOD } from '../lib/style';
 import { useScoredSummary } from '../data/useSummary';
 import { addWatch, isWatched, removeWatch } from '../db/db';
@@ -45,10 +46,10 @@ import { navigate } from '../router';
 import { evaluate, tally, title as bbTitle } from '../lib/bullbear';
 import { PAGE_SOURCES, affectedFor } from '../lib/health';
 import { moodOf, useAmbient } from '../lib/ambient';
-import type { StockHistory } from '../data/types';
+import type { StockHistory, StockRow } from '../data/types';
 import '../styles/stock.css';
 import { markOnboard, trackStock } from '../lib/flowTrack';
-import { CHART_KEY, readPref, writePref } from '../lib/prefs';
+import { CHART_KEY, chartSwipeOn, readPref, writePref } from '../lib/prefs';
 
 const SEGS = [['o', '總覽'], ['m', '動能'], ['c', '籌碼'], ['f', '基本面'], ['e', '事件']] as const;
 const SEG_IDS = SEGS.map((s) => s[0]) as StockSeg[];
@@ -73,8 +74,8 @@ function Crumb({ code, h, market, industry }: { code: string; h: StockHistory | 
   );
 }
 
-/** 主角區（路徑、名稱、價格、走勢圖）：左右換股時前一檔／目前／後一檔各一份。 */
-function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPeriod, basis, candle, swipe = false }: {
+/** 主角區（路徑、名稱、價格、走勢圖） */
+function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPeriod, basis, candle }: {
   code: string;
   fallbackName?: string | null;
   fallbackIndustry?: string | null;
@@ -83,7 +84,6 @@ function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPer
   onPeriod: (p: Period) => void;
   basis: RangeBasis;
   candle: boolean;
-  swipe?: boolean;
 }) {
   const { data: h, error } = useStockData(code);
   const inactive = useAsync(() => (error && isNotFound(error) ? loadInactive().then((m) => m.get(code) ?? null) : Promise.resolve(null)), [code, !!error]);
@@ -118,7 +118,7 @@ function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPer
   const name = h?.name ?? fallbackName ?? inactive.data?.name ?? code;
   return (
     <>
-      <div class={swipe ? 'swipe-zone' : ''} data-swipe={swipe ? '' : undefined}>
+      <div class="swipe-zone" data-swipe="">
         <Crumb code={code} h={h ?? null} market={market} industry={industry} />
         <header class="ui-head stock-head">
           <h1 class="ui-large">{name}</h1>
@@ -140,25 +140,6 @@ function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPer
         )
       ) : error ? null : <Loading hero />}
     </>
-  );
-}
-
-/** 頂列「自選 1/5」也可以左右滑動換股（≥ 40px 且以水平為主）。 */
-function SwipeCaption({ children, onStep }: { children: ComponentChildren; onStep: (step: 1 | -1) => void }) {
-  const g = useRef<{ id: number; x: number; y: number } | null>(null);
-  return (
-    <span class="swipe-caption swipe-zone" data-testid="swipe-caption"
-      onPointerDown={(e) => { g.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; }}
-      onPointerUp={(e) => {
-        const s = g.current;
-        g.current = null;
-        if (!s || s.id !== e.pointerId) return;
-        const dx = e.clientX - s.x, dy = e.clientY - s.y;
-        if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) onStep(dx < 0 ? 1 : -1);
-      }}
-      onPointerCancel={() => { g.current = null; }}>
-      {children}
-    </span>
   );
 }
 
@@ -187,6 +168,43 @@ function StatusTags({ h, today, cal }: { h: StockHistory; today: string; cal: Re
   return <div class="sk-tags" role="group" aria-label="狀態" data-testid="status-tags">{tags.map((t) => <Tag key={t} tone="risk">{t}</Tag>)}</div>;
 }
 
+type Cal = ReturnType<typeof makeCalendar>;
+type Asof = (d: string | null, key?: FreshKey) => string;
+
+/** 一檔的整頁內容（頂列以外）：左右換股時前一檔／目前／後一檔各一份；不傳「是不是目前這一檔」，換過去時才不用重畫。depth＝hero 時只畫上半部 */
+const StockPane = memo(function StockPane({ code, depth, row, period, onPeriod, basis, candle, seg, onSeg, staleText, today, cal, asof }: {
+  code: string; depth: Depth; row: StockRow | undefined; period: Period; onPeriod: (p: Period) => void; basis: RangeBasis; candle: boolean;
+  seg: StockSeg; onSeg: (s: StockSeg) => void; staleText: string | null; today: string; cal: Cal; asof: Asof;
+}) {
+  const hist = useStockData(code);
+  const h = hist.data;
+  return (
+    <>
+      <StockHero code={code} fallbackName={row?.name as string | undefined} fallbackIndustry={row?.industry as string | undefined}
+        status={tradeStatusNote(row, h?.d[h.d.length - 1])} period={period} onPeriod={onPeriod} basis={basis} candle={candle} />
+      {hist.error ? (isNotFound(hist.error) ? <NotFound code={code} /> : <ErrorState error={hist.error} title="這檔股票的資料暫時無法取得" />) : null}
+      {h && depth === 'full' ? (
+        <div class="stock-lower">
+          {staleText ? <StaleNote lead="資料落後" testid="stock-stale">{staleText}</StaleNote> : null}
+          <StatusTags h={h} today={today} cal={cal} />
+          {isEsb(h) ? <EsbPane h={h} /> : (
+            <>
+              <div class="sk-seg">
+                <Seg options={SEGS} value={seg} onChange={onSeg} label="個股分段" sticky testid="stock-seg" />
+              </div>
+              {seg === 'o' ? <OverviewPane h={h} row={row} onSeg={onSeg} /> : null}
+              {seg === 'm' ? <MomentumPane h={h} /> : null}
+              {seg === 'c' ? <ChipsPane h={h} asof={asof} /> : null}
+              {seg === 'f' ? <FundamentalPanel h={h} asof={asof} /> : null}
+              {seg === 'e' ? <EventsPanel h={h} today={today} cal={cal} /> : null}
+            </>
+          )}
+        </div>
+      ) : null}
+    </>
+  );
+});
+
 export default function Stock({ code }: { code: string }) {
   // 同選股頁：用版面效果，很快離開也會記到
   useLayoutEffect(() => trackStock(code), [code]);
@@ -196,15 +214,14 @@ export default function Stock({ code }: { code: string }) {
   // 投資風格（設定）只決定預設期間（波段 1Y、長期 5Y）與第一次開啟的分段（長期＝基本面）；各自記住
   const style = useInvestStyle();
   const [period, setPeriod] = usePeriod(`stock-v5-${style}`, STYLE_PERIOD[style], STOCK_CHART_PERIODS);
-  const pickPeriod = (p: typeof period) => { if (p === '1D') markOnboard('period_1d'); setPeriod(p); };
+  const pickPeriod = useStable((p: Period) => { if (p === '1D') markOnboard('period_1d'); setPeriod(p); });
   const [basis, setBasisState] = useState<RangeBasis>(getRangeBasis);
   const pickBasis = (b: RangeBasis) => { setBasisState(b); setRangeBasis(b); };
   const [candle, setCandle] = useState(() => read(CHART_KEY, ['candle', 'line'] as const, 'line') === 'candle');
-  const [seg, setSeg] = useSegParam<StockSeg>(SEG_IDS, style === 'long' ? 'f' : 'o', 'seg', 'stock');
+  const [seg, setSegNow] = useSegParam<StockSeg>(SEG_IDS, style === 'long' ? 'f' : 'o', 'seg', 'stock');
+  const setSeg = useStable(setSegNow);
   const [menu, setMenu] = useState(false);
-  const pagerRef = useRef<PagerApi>(null);
-  const firstCode = useRef(code);
-  const row = summary.data?.byCode.get(code);
+  const deckRef = useRef<DeckApi>(null);
   const h = hist.data;
   const ctx = getListContext(code);
   const meta = useAsync(loadMeta, []);
@@ -223,116 +240,36 @@ export default function Stock({ code }: { code: string }) {
     return parts.length ? parts.join('・') : null;
   })();
   // 各區塊的資料日：預期公布時間未到 →「尚未公布」；已過但沒有資料 →「尚未更新」（lib/freshness）
-  const asof = (d: string | null, key: FreshKey = 'quotes') => asofLabel(d, key, cal, tpeClock(), marketDate);
+  const asof = useCallback<Asof>((d, key = 'quotes') => asofLabel(d, key, cal, tpeClock(), marketDate), [cal, marketDate]);
 
   useEffect(() => { setMenu(false); }, [code]);
 
   // 換股時保留網址上的分段（沒有 ?seg= 時分段由記住的值決定，網址保持乾淨）
   const segQuery = typeof location !== 'undefined' && /[?&]seg=/.test(location.hash) ? `?seg=${seg}` : '';
-  function go(step: 1 | -1) {
-    if (!ctx) return;
-    if (pagerRef.current) { pagerRef.current.go(step); return; }
-    const next = ctx.codes[ctx.index + step];
-    if (next) { markOnboard('swipe'); navigate(`/stock/${next}${segQuery}`, true, step > 0 ? 'push' : 'pop'); }
-  }
-  useEffect(() => {
-    if (!ctx) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest?.('.chart-wrap, .chart-box, input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"], [role="group"]')) return;
-      if (menu) return;
-      e.preventDefault();
-      go(e.key === 'ArrowRight' ? 1 : -1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-  // 分段列以下的內容區也可左右滑動換股：水平位移 > 12px 且 |dx| > 2|dy| 才鎖定；超過 30% 寬或速度夠快才換；
-  // 排除圖表、分段列、期間膠囊、可橫向捲動的元素、螢幕左右 20px（M3）
-  const sw = useRef<{ id: number; x: number; y: number; t: number; lock: boolean | null } | null>(null);
-  const NOSWIPE = '.chart-wrap, .sc2-plot, .ib-plot, .sc-wrap, .ui-seg, .segmented, .periods, .chips, .heat, input, textarea, select, [data-noswipe], [role="slider"]';
-  const lowerSwipe = ctx ? {
-    onPointerDown: (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest(NOSWIPE) || e.clientX < 20 || e.clientX > window.innerWidth - 20) return;
-      // 可橫向捲動的祖先（例：寬表格）
-      for (let el = t; el && el !== e.currentTarget; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible') return;
-      sw.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lock: null };
-    },
-    onPointerMove: (e: PointerEvent) => {
-      const g = sw.current;
-      if (!g || g.id !== e.pointerId || g.lock !== null) return;
-      const dx = e.clientX - g.x, dy = e.clientY - g.y;
-      if (Math.abs(dx) > 12 && Math.abs(dx) > 2 * Math.abs(dy)) g.lock = true;
-      else if (Math.abs(dy) > 12) g.lock = false;
-    },
-    onPointerUp: (e: PointerEvent) => {
-      const g = sw.current;
-      sw.current = null;
-      if (!g || g.id !== e.pointerId || !g.lock) return;
-      const dx = e.clientX - g.x;
-      const v = Math.abs(dx) / Math.max(1, performance.now() - g.t);
-      if (Math.abs(dx) > window.innerWidth * 0.3 || (v > 0.6 && Math.abs(dx) > 40)) go(dx < 0 ? 1 : -1);
-    },
-    onPointerCancel: () => { sw.current = null; },
-  } : {};
-  const nameOf = (c: string) => (summary.data?.byCode.get(c)?.name as string | undefined) ?? null;
-  const statusOf = (c: string) => tradeStatusNote(summary.data?.byCode.get(c));
-  const industryOf = (c: string) => (summary.data?.byCode.get(c)?.industry as string | undefined) ?? null;
-
+  const go = (step: 1 | -1) => deckRef.current?.go(step);
+  useDeckKeys(!!ctx && !menu, go);
   return (
     <div class="page stock-page">
-      <TopBar back="/mine" avatar={false}
-        caption={ctx ? (
-          <SwipeCaption onStep={go}>
-            <span class="sk-pager ui-foot">
-              <button type="button" class="sk-pager-arrow" disabled={ctx.index === 0} onClick={() => go(-1)} aria-label="上一檔">‹</button>
-              <span data-testid="list-position">{ctx.name} {ctx.index + 1}/{ctx.codes.length}</span>
-              <button type="button" class="sk-pager-arrow" disabled={ctx.index === ctx.codes.length - 1} onClick={() => go(1)} aria-label="下一檔">›</button>
-            </span>
-          </SwipeCaption>
-        ) : null}
-        actions={
-          <>
-            <button class="icon-btn" aria-pressed={!!watched} aria-label={watched ? '從自選移除' : '加入自選'} onClick={() => (watched ? removeWatch(code) : addWatch(code))}>
-              {watched ? <IconStarFill /> : <IconStar />}
-            </button>
-            <button class="icon-btn" aria-label="更多" aria-haspopup="dialog" onClick={() => setMenu(true)} data-testid="stock-more"><IconMore /></button>
-          </>
-        } />
-      {ctx ? (
-        <StockPager apiRef={pagerRef} codes={ctx.codes} index={ctx.index}
-          onCommit={(step) => { markOnboard('swipe'); navigate(`/stock/${ctx.codes[ctx.index + step]}${segQuery}`, true, 'none'); }}
-          renderPane={(c) => (
-            <StockHero code={c} fallbackName={nameOf(c)} fallbackIndustry={industryOf(c)} status={statusOf(c)} period={period} onPeriod={pickPeriod} basis={basis} candle={candle} swipe />
-          )} />
-      ) : (
-        <StockHero code={code} fallbackName={row?.name as string | undefined} fallbackIndustry={row?.industry as string | undefined}
-          status={tradeStatusNote(row, h?.d[h.d.length - 1])} period={period} onPeriod={pickPeriod} basis={basis} candle={candle} />
-      )}
-      {hist.error ? (isNotFound(hist.error) ? <NotFound code={code} /> : <ErrorState error={hist.error} title="這檔股票的資料暫時無法取得" />) : null}
-
-      {h ? (
-        <div key={code} class={`stock-lower ${code !== firstCode.current ? 'fade-in' : ''}`} {...lowerSwipe}>
-          {staleText ? <StaleNote lead="資料落後" testid="stock-stale">{staleText}</StaleNote> : null}
-          <StatusTags h={h} today={today} cal={cal} />
-          {isEsb(h) ? <EsbPane h={h} /> : (
-            <>
-              <div class="sk-seg">
-                <Seg options={SEGS} value={seg} onChange={setSeg} label="個股分段" sticky testid="stock-seg" />
-              </div>
-              {seg === 'o' ? <OverviewPane h={h} row={row} onSeg={setSeg} /> : null}
-              {seg === 'm' ? <MomentumPane h={h} /> : null}
-              {seg === 'c' ? <ChipsPane h={h} asof={asof} /> : null}
-              {seg === 'f' ? <FundamentalPanel h={h} asof={asof} /> : null}
-              {seg === 'e' ? <EventsPanel h={h} today={today} cal={cal} /> : null}
-            </>
-          )}
-        </div>
-      ) : null}
+      <StockDeck apiRef={deckRef} codes={ctx?.codes ?? [code]} index={ctx?.index ?? 0} chartSwipe={chartSwipeOn()}
+        onCommit={(step) => { if (ctx) { markOnboard('swipe'); navigate(`/stock/${ctx.codes[ctx.index + step]}${segQuery}`, true, 'none'); } }}
+        header={
+          <TopBar back="/mine" avatar={false}
+            caption={ctx ? (
+              <DeckCaption label={ctx.name} index={ctx.index} count={ctx.codes.length} go={go} />
+            ) : null}
+            actions={
+              <>
+                <button class="icon-btn" aria-pressed={!!watched} aria-label={watched ? '從自選移除' : '加入自選'} onClick={() => (watched ? removeWatch(code) : addWatch(code))}>
+                  {watched ? <IconStarFill /> : <IconStar />}
+                </button>
+                <button class="icon-btn" aria-label="更多" aria-haspopup="dialog" onClick={() => setMenu(true)} data-testid="stock-more"><IconMore /></button>
+              </>
+            } />
+        }
+        renderPane={(c, depth) => (
+          <StockPane code={c} depth={depth} row={summary.data?.byCode.get(c)} period={period} onPeriod={pickPeriod} basis={basis} candle={candle}
+            seg={seg} onSeg={setSeg} staleText={staleText} today={today} cal={cal} asof={asof} />
+        )} />
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="顯示">
         <div class="sk-menu">
@@ -347,7 +284,7 @@ export default function Stock({ code }: { code: string }) {
           </List>
           <div class="ui-prose">
             <p>還原價：除權息、分割、減資前的價格乘上還原因子，報酬含股利再投入；原始價：官方收盤價，只看價差。</p>
-            <p>走勢圖手勢：長按查價（主角數字跟著變）；兩指（桌機：按住拖曳）看兩點間的區間報酬，放開後保留 2 秒。1D／1W 為 5 分 K（非官方來源），虛線為前一交易日收盤。K 線：1M／3M 日 K、6M／YTD／1Y 週 K、2Y 以上月 K。期間列可以左右拖動。</p>
+            <p>走勢圖手勢：快速左右滑換股（設定可以關掉）；按住 0.2 秒再移動是查價（主角數字跟著變）；兩指（桌機：按住拖曳）看兩點間的區間報酬，放開後保留 2 秒。1D／1W 為 5 分 K（非官方來源），虛線為前一交易日收盤。K 線：1M／3M 日 K、6M／YTD／1Y 週 K、2Y 以上月 K。期間列可以左右拖動。</p>
           </div>
         </div>
       </Sheet>

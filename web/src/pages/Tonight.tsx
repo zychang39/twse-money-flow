@@ -9,14 +9,15 @@ import { List, Num, PageTitle, Row, Section, Seg, Signed, Tag } from '../compone
 import { Conclusion, DataState, Term } from '../components/kit';
 import { IconChevronDown } from '../components/Icons';
 import { ThesisReminders } from '../components/ThesisReminders';
-import { useAsync, useHistories, useRestoredState, useSegParam } from '../hooks';
+import { Today3Card } from '../components/Today3';
+import { useAsync, useDb, useHistories, useRestoredState, useSegParam } from '../hooks';
 import { useScoredSummary } from '../data/useSummary';
 import { useUser } from '../data/useUser';
 import { useFlow } from '../data/useFlow';
-import { loadIndex, loadIntraday, loadJson, loadMarket, loadMeta, loadSectors } from '../data/api';
+import { loadIndex, loadIntraday, loadMarket, loadMeta, loadSectors, loadStrategiesLite } from '../data/api';
 import type { StockRow } from '../data/types';
 import { TAIEX } from '../data/types';
-import { logActivityOnce } from '../db/db';
+import { listTheses, logActivityOnce } from '../db/db';
 import { makeSnapshot, type Snapshot } from '../lib/changes';
 import { WATCH_SCOPE, snapshotRows, watchRows as watchRowsOf, watchSub, watchSummary } from '../lib/watchChanges';
 import { holdingAlerts } from '../lib/holdings';
@@ -40,12 +41,14 @@ function NameCode({ row }: { row: StockRow }) {
 }
 
 export default function Tonight() {
-  const summary = useScoredSummary();
+  // 研究筆記的推翻條件可以用任何欄位：有筆記的人才讀完整的清單
+  const theses = useDb(async () => (await listTheses()).length);
+  const summary = useScoredSummary(theses === null ? null : theses === 0);
   const market = useAsync(loadMarket, []);
   const index = useAsync(loadIndex, []);
   const intraday = useAsync(() => loadIntraday().then((d) => ({ d, failed: false })).catch(() => ({ d: null, failed: true })), []);
   const meta = useAsync(loadMeta, []);
-  const strategies = useAsync(() => loadJson<StrategiesLite>('strategies.json').catch(() => null), []);
+  const strategies = useAsync<StrategiesLite | null>(loadStrategiesLite, []);
   const sectors = useAsync(() => loadSectors().catch(() => null), []);
   const user = useUser();
   const flow = useFlow();
@@ -113,9 +116,11 @@ export default function Tonight() {
 
   const overviewRows = (
     <>
-      <Row label="今日流程" testid="flow-brief-row" href="#/discipline"
-        value={flow ? <Num v={flow.steps.score} /> : undefined}
-        sub={flow ? (flow.steps.complete ? '今日已完成' : nextStep ? `下一步：${nextStep.n} ${nextStep.title}` : undefined) : undefined} />
+      {/* 最上面已經有「今天 3 件事」；遊戲化關閉時才列這一列 */}
+      {flow && !flow.gamification ? (
+        <Row label="今日流程" testid="flow-brief-row" href="#/discipline"
+          value={<Num v={flow.steps.score} />} sub={flow.steps.complete ? '今日已完成' : nextStep ? `下一步：${nextStep.n} ${nextStep.title}` : undefined} />
+      ) : null}
       <Row label="新觸發" testid="new-triggers" href="#/explore/screener?view=new"
         value={trig ? <Num v={trig.stocks} unit="檔" /> : '—'} sub={trig?.date ? `${md(trig.date)}・${trig.strategies} 個策略` : undefined} />
       <Row label="自選異動" testid="watch-changes-row" onClick={() => setSeg('mine')}
@@ -155,6 +160,8 @@ export default function Tonight() {
       <TopBar />
       <PageTitle title="盤後簡報" sub={<BriefStatus meta={meta.data ?? null} />} />
       <BriefWarn meta={meta.data ?? null} />
+      {/* 今天 3 件事：跟流程頁同一張卡，做完收成一列；遊戲化關閉時只在流程頁顯示 */}
+      {!user || user.gamification ? <Today3Card flow={flow} brief /> : null}
       <DataState phase={index.loading ? 'loading' : index.error ? 'error' : 'ok'} reason="加權指數資料暫時無法取得" onRetry={() => location.reload()}>
         <IndexHero index={index.data ?? null} intraday={intraday.data?.d ?? null} intradayFailed={!!intraday.data?.failed}
           period={period} onPeriod={setPeriod} seen={seen ?? null} isTradingToday={isTradingToday} />

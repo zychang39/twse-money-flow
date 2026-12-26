@@ -2,7 +2,7 @@
  * 個股頁走勢圖（SPEC §5.2、§5.4，stock 2026-10）：主角價格（Title2）＋當日漲跌＋所選區間漲跌一行＋圖＋區間 8 格。
  * - 1M 以上：日 K（或週 K）＋ 20／60 日均線＋下方成交量；可切換折線（頁面 ⋯ 選單）。1D／1W：5 分 K 收盤折線＋成交量＋前收虛線。
  * - Y 軸依資料範圍自動縮放、整數刻度，標籤在圖右側的軸欄（不壓線）；X 軸只標起訖日期。
- * - 手勢：觸控長按（0.3 秒）顯示十字線讀值（開高低收、量），手指移動跟著走；兩指＝區間報酬（兩點的漲跌與報酬率）。
+ * - 手勢：觸控長按（0.2 秒）顯示十字線讀值（開高低收、量），手指移動跟著走；兩指＝區間報酬（兩點的漲跌與報酬率）。
  *   滑鼠：移動＝十字線；按住拖曳＝區間報酬。鍵盤：左右鍵逐根、Esc 恢復。放開後區間結果保留 2 秒再淡出。
  *   2026-10-10：區間結果不用浮框，寫在「所選期間漲跌」那一列（1D 沒有這一列 → 當日漲跌列），兩端日期標在標線下方（與折線圖一致）。
  * - prefers-reduced-motion：不做任何動畫（本元件本來就沒有路徑變形動畫）。
@@ -12,10 +12,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import type { Period } from '../lib/periods';
 import { PERIOD_LABEL } from '../lib/periods';
 import { type ChartSeries, barChange, niceTicks, periodChangeAt, priceExtent } from '../lib/stockChart';
-import { RANGE_HOLD_MS, countDatesBetween, rangeReturn, shortDate } from '../lib/rangeReturn';
+import { countDatesBetween, rangeReturn, shortDate } from '../lib/rangeReturn';
 import { fmtLotsUnit, fmtPrice, md, numberFormat } from '../lib/format';
 import { Signed } from './ui';
-import { PeriodSelector, rangeLabelXs } from './HeroChart';
+import { PeriodSelector } from './HeroChart';
+import { rangeLabelXs } from '../lib/heroGeometry';
+import { useChartGesture } from './useChartGesture';
 import { textWidth } from '../lib/chartLabels';
 import { makeCalendar } from '../lib/tradingCalendar';
 import { loadMeta } from '../data/api';
@@ -27,9 +29,6 @@ const GAP = 8;
 const VOL_H = 40;
 const DATE_H = 16;
 const AXIS_W = 44;
-const LONG_PRESS_MS = 300;
-const SLOP = 8;
-const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** 價差的小數位數依價位（升降單位）：50 元以下 2 位、500 元以下 1 位、以上整數。 */
 export function priceDigits(p: number): number {
@@ -66,15 +65,6 @@ export function StockChart({ series, candle, period, onPeriod, periods, adjLabel
   const meta = useAsync(loadMeta, []);
   const calendar = useMemo(() => (meta.data ? makeCalendar(meta.data.calendar) : null), [meta.data]);
   const [w, setW] = useState(370);
-  const [scrub, setScrub] = useState<number | null>(null);
-  const [sel, setSel] = useState<{ a: number; b: number; live: boolean; fading: boolean } | null>(null);
-  const selRef = useRef(sel);
-  selRef.current = sel;
-  const touches = useRef(new Map<number, number>());
-  const press = useRef<{ id: number; x: number; y: number; timer: number; active: boolean } | null>(null);
-  const mouse = useRef<{ a: number; moved: boolean } | null>(null);
-  const timers = useRef<number[]>([]);
-
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -83,11 +73,18 @@ export function StockChart({ series, candle, period, onPeriod, periods, adjLabel
     setW(Math.max(200, Math.round(el.getBoundingClientRect().width)));
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { setScrub(null); setSel(null); }, [series]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-
   const n = series?.bars.length ?? 0;
   const plotW = w - AXIS_W;
+  const { scrub, setScrub, sel, reset, handlers } = useChartGesture({
+    wrapRef, hold: true,
+    idxAt: (clientX) => {
+      const el = wrapRef.current;
+      if (!el || !n) return null;
+      const r = el.getBoundingClientRect();
+      return Math.max(0, Math.min(n - 1, Math.floor((((clientX - r.left) / r.width) * w) / (plotW / n))));
+    },
+  });
+  useEffect(reset, [series]);
   const showVol = !!series?.hasVolume;
   const svgH = PRICE_H + (showVol ? GAP + VOL_H : 0) + DATE_H;
   const useCandle = candle && !!series?.ohlc && series.kind !== 'intraday';
@@ -115,106 +112,6 @@ export function StockChart({ series, candle, period, onPeriod, periods, adjLabel
   const lineDir: 'up' | 'down' | 'flat' = series && n ? (series.bars[last].c > series.base ? 'up' : series.bars[last].c < series.base ? 'down' : 'flat') : 'flat';
   const lineColor = lineDir === 'up' ? 'var(--up)' : lineDir === 'down' ? 'var(--down)' : 'var(--text-2)';
 
-  // ---------- 手勢
-  const idxAt = (clientX: number): number | null => {
-    const el = wrapRef.current;
-    if (!el || !n) return null;
-    const r = el.getBoundingClientRect();
-    const px = ((clientX - r.left) / r.width) * w;
-    return Math.max(0, Math.min(n - 1, Math.floor(px / (plotW / n))));
-  };
-  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
-  const live = (a: number | null, b: number | null) => { if (a === null || b === null) return; clearTimers(); setScrub(null); setSel({ a, b, live: true, fading: false }); };
-  const release = () => {
-    if (!selRef.current) return;
-    setSel((s) => (s ? { ...s, live: false } : s));
-    clearTimers();
-    timers.current.push(window.setTimeout(() => {
-      if (reduceMotion()) { setSel(null); return; }
-      setSel((s) => (s && !s.live ? { ...s, fading: true } : s));
-      timers.current.push(window.setTimeout(() => setSel((s) => (s && !s.live ? null : s)), 320));
-    }, RANGE_HOLD_MS));
-  };
-  const cancelPress = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const block = (e: TouchEvent) => { if ((press.current?.active || e.touches.length >= 2 || selRef.current?.live) && e.cancelable) e.preventDefault(); };
-    el.addEventListener('touchmove', block, { passive: false });
-    return () => el.removeEventListener('touchmove', block);
-  }, []);
-
-  const onDown = (e: PointerEvent) => {
-    if (!n) return;
-    if (e.pointerType === 'mouse') {
-      if (e.button === 0) mouse.current = { a: idxAt(e.clientX) ?? 0, moved: false };
-      return;
-    }
-    touches.current.set(e.pointerId, e.clientX);
-    const target = e.currentTarget as HTMLElement;
-    if (touches.current.size >= 2) {
-      cancelPress();
-      for (const id of touches.current.keys()) { try { target.setPointerCapture(id); } catch { /* 手指已離開 */ } }
-      const xs = [...touches.current.values()];
-      live(idxAt(xs[0]), idxAt(xs[1]));
-      return;
-    }
-    cancelPress();
-    const id = e.pointerId;
-    const x = e.clientX;
-    press.current = {
-      id, x, y: e.clientY, active: false,
-      timer: window.setTimeout(() => {
-        if (!press.current || press.current.id !== id) return;
-        press.current.active = true;
-        try { target.setPointerCapture(id); } catch { /* 手指已離開 */ }
-        if (navigator.vibrate) navigator.vibrate(8);
-        setScrub(idxAt(x));
-      }, LONG_PRESS_MS),
-    };
-  };
-  const onMove = (e: PointerEvent) => {
-    if (!n) return;
-    if (e.pointerType === 'mouse') {
-      const m = mouse.current;
-      if (m && e.buttons & 1) {
-        const b = idxAt(e.clientX);
-        if (b !== null && (m.moved || b !== m.a)) { m.moved = true; live(m.a, b); }
-        return;
-      }
-      if (!selRef.current?.live) setScrub(idxAt(e.clientX));
-      return;
-    }
-    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, e.clientX);
-    if (touches.current.size >= 2) {
-      const xs = [...touches.current.values()];
-      live(idxAt(xs[0]), idxAt(xs[1]));
-      return;
-    }
-    const p = press.current;
-    if (!p || p.id !== e.pointerId) return;
-    if (!p.active) {
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLOP) cancelPress();
-      return;
-    }
-    setScrub(idxAt(e.clientX));
-  };
-  const onUp = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse') {
-      const m = mouse.current;
-      mouse.current = null;
-      if (m?.moved) release();
-      return;
-    }
-    touches.current.delete(e.pointerId);
-    if (selRef.current?.live && touches.current.size < 2) release();
-    if (press.current?.id === e.pointerId) { cancelPress(); setScrub(null); }
-  };
-  const onLeave = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse') return;
-    if (mouse.current?.moved) { mouse.current = null; release(); }
-    setScrub(null);
-  };
   const onKey = (e: KeyboardEvent) => {
     if (!n) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -265,9 +162,9 @@ export function StockChart({ series, candle, period, onPeriod, periods, adjLabel
           </>
         )}
       </div>}
-      <div ref={wrapRef} class="sc-wrap chart-wrap" style={{ height: `${svgH / 16}rem` }} tabIndex={n ? 0 : -1} role="img"
+      <div ref={wrapRef} class="sc-wrap chart-wrap" data-hold="" style={{ height: `${svgH / 16}rem` }} tabIndex={n ? 0 : -1} role="img"
         aria-label={`${summary}。長按或用左右鍵查看每根的開高低收。`} data-points={n} data-from={series?.bars[0]?.t}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave} onKeyDown={onKey} onBlur={() => setScrub(null)}>
+        {...handlers} onKeyDown={onKey} onBlur={() => setScrub(null)}>
         {series && geo && n ? (
           <svg viewBox={`0 0 ${w} ${svgH}`} width={w} height={svgH} aria-hidden="true" class="sc-svg">
             {geo.ticks.map((t) => (

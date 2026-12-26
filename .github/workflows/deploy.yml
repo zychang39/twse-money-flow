@@ -117,10 +117,19 @@ jobs:
       - run: mkdir -p prev && if [ -f prev-pack/site-data.tar.zst ]; then tar -I 'zstd -T0' -xf prev-pack/site-data.tar.zst -C prev; fi; ls prev | wc -l
       # 每日檔讀取的快取（內容雜湊比對，不同就重讀；pipeline/core/framecache.py）
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: frames
         with:
           path: .frame-cache
           key: frames-v1-${{ github.run_id }}
           restore-keys: frames-v1-
+      # 沒有快取（7 天沒用、超過容量被清掉）：改用舊年度封存；抓不到就照舊讀 csv（config/storage.yml 可切回只讀 csv）
+      - name: 取回舊年度封存
+        if: steps.frames.outputs.cache-matched-key == '' && needs.plan.outputs.data == 'build'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download data-archive --dir .archive --pattern '*.parquet' && ls .archive | wc -l
       - name: Build derived data
         if: needs.plan.outputs.data == 'build'
         env:
@@ -128,7 +137,7 @@ jobs:
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m pipeline build-web --data-dir data --out web/public/data --previous prev --frame-cache .frame-cache
+        run: python -m pipeline build-web --data-dir data --out web/public/data --previous prev --frame-cache .frame-cache --archive .archive
       - name: 只重算融資增減（其餘沿用上一份）
         if: needs.plan.outputs.data == 'margin'
         run: |

@@ -1,22 +1,24 @@
 /**
- * 流程頁（M6，2026-10）：大標題「今日流程」＋「已完成 n/m」→ 一個進度環（旁邊連續、等級、經驗值；下方近 20 個交易日小點）→
- * 新手導覽（一次性任務，完成後收合）→ 每日步驟 1–6 → 每週步驟 → 名詞圖鑑「已讀 n／N」→ 工具列表。
- * 步驟完成由系統自動判定（lib/ritual.ts daySteps），下一步高亮。只獎勵流程，不獎勵損益、交易次數；沒有扣分、不催促。
- * 遊戲化關閉時不畫環、不顯示連續與經驗值，只留文字狀態。
+ * 流程頁（M8，2026-12-27 改版）：今天 3 件事 → 連續天數 → 研究地圖，一個畫面看完；
+ * 「更多」展開原本的內容：進度與等級、新手導覽、每日步驟 1–6、每週步驟、研究節奏、名詞圖鑑、工具（計算規則與紀錄不變）。
+ * 只獎勵流程與研究，不獎勵損益、交易次數；沒有扣分、不催促。遊戲化關閉時只留今天 3 件事（不出猜一題）與文字狀態。
  */
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { TopBar } from '../components/Chrome';
 import { Loading } from '../components/DataStatus';
+import { DeskDue } from '../components/DeskDue';
 import { ResearchCadence } from '../components/ResearchCadence';
+import { ResearchMap } from '../components/ResearchMap';
+import { Today3Card } from '../components/Today3';
 import { Card, List, NavRow, PageTitle, Row, Section, Table } from '../components/ui';
 import { Conclusion, Interp, RollNum, Term, reduceMotion } from '../components/kit';
 import { FlowDots, useRingAnimation } from '../components/Ritual';
 import { mdw } from '../components/Brief';
-import { IconBars, IconBooks, IconClipboard, IconDoc, IconMedal, IconNotebook, IconPaper, IconPulse } from '../components/Icons';
+import { IconBars, IconChevronDown, IconBooks, IconClipboard, IconDoc, IconMedal, IconNotebook, IconPaper, IconPulse } from '../components/Icons';
 import { FLOW_PROGRESS_KEY, useFlow, type FlowProgress, type FlowState } from '../data/useFlow';
 import { listTheses, setSetting } from '../db/db';
-import { useDb } from '../hooks';
+import { useDb, useSegParam } from '../hooks';
 import { completionRate, hasReview, weekOf, xpTable, type Step } from '../lib/ritual';
 import { markOnboard } from '../lib/flowTrack';
 import { weeklyFlow } from '../lib/flowStats';
@@ -188,7 +190,40 @@ export default function Discipline() {
   const banner = useProgressBanner(flow);
   useRingAnimation(flow && flow.gamification ? `page:${flow.day}:${flow.steps.score}` : null);
   const notes = useDb(async () => (await listTheses()).length);
+  // 「更多」記在網址上：重新整理、返回時停在同一個樣子，也可以直接連結
+  const [moreQ, setMoreQ] = useSegParam(['0', '1'], '0', 'more');
+  const more = moreQ === '1';
+  const setMore = (v: boolean) => setMoreQ(v ? '1' : '0');
   if (!flow) return <div class="page"><TopBar /><PageTitle title="今日流程" /><Loading /></div>;
+  const { streak, gamification, isTradingDay, day } = flow;
+  return (
+    <div class="page flow-page">
+      <TopBar />
+      <PageTitle title="今日流程" sub={isTradingDay ? mdw(day) : `休市・顯示上一交易日 ${mdw(day)}`} />
+      {banner ? <div class="ui-sec"><Card testid="flow-banner"><p class="ui-foot" role="status">{banner}</p></Card></div> : null}
+
+      <Today3Card flow={flow} />
+      {gamification ? (
+        <>
+          <div class="flow-streak-row" data-testid="flow-streak">
+            <p class="flow-line"><strong>連續 {streak.current} 天</strong><span class="ui-foot ui-muted">最佳 {streak.best} 天・本月寬限剩 {streak.graceLeft}</span></p>
+            <FlowDots days={streak.days} />
+          </div>
+          <ResearchMap />
+        </>
+      ) : null}
+
+      <div class="ui-sec">
+        <List><Row label="更多" sub="進度與等級・每日與每週步驟・研究節奏・日誌與工具" noChev expanded={more} onClick={() => setMore(!more)} testid="flow-more"
+          value={<span class="ui-row-toggle" aria-hidden="true"><IconChevronDown /></span>} /></List>
+      </div>
+      {more ? <More flow={flow} notes={notes} /> : null}
+    </div>
+  );
+}
+
+/** 更多（原本直接列在頁面上的內容；計算規則與紀錄都沒有變） */
+function More({ flow, notes }: { flow: FlowState; notes: number | null }) {
   const { steps, streak, badges, gamification, isTradingDay, day, user, input } = flow;
   const open = user.trades.filter((t) => t.status === 'open');
   const closed = user.trades.filter((t) => t.status === 'closed');
@@ -199,16 +234,11 @@ export default function Discipline() {
   const next = steps.steps.find((x) => x.status === 'todo' && !x.optional) ?? null;
   const weekDone = user.activity.some((a) => a.type === 'weekly_review' && weekOf(a.day) === weekOf(day));
   return (
-    <div class="page flow-page">
-      <TopBar />
-      <PageTitle title="今日流程" sub={<>已完成 {steps.score}・{isTradingDay ? mdw(day) : `休市・顯示上一交易日 ${mdw(day)}`}</>} />
-      {banner ? <div class="ui-sec"><Card testid="flow-banner"><p class="ui-foot" role="status">{banner}</p></Card></div> : null}
-
-      <Section title="進度" info={gamification ? <XpInfo /> : undefined} infoTitle="經驗值與等級" testid="flow-progress">
+    <>
+      <Section title="進度" aside={`已完成 ${steps.score}`} info={gamification ? <XpInfo /> : undefined} infoTitle="經驗值與等級" testid="flow-progress">
         <Hero flow={flow}>
           {gamification ? (
-            <div data-testid="flow-streak">
-              <FlowDots days={streak.days} />
+            <div>
               <p class="ui-foot ui-muted flow-streak-t">{streak.text}・近 {streak.days.length} 日完成 {recent.done}／{recent.total}</p>
             </div>
           ) : null}
@@ -239,6 +269,7 @@ export default function Discipline() {
       </Section>
 
       {/* 2026-12：研究節奏（每月風向、每季排名與診斷卡、年度檢查、事件）；只描述該看什麼 */}
+      <DeskDue />
       <ResearchCadence badge={(done, n) => <StepBadge done={done} n={n} />} />
 
       <div class="ui-sec">
@@ -258,6 +289,6 @@ export default function Discipline() {
           <NavRow icon={<IconPulse />} title="訊號追蹤" sub="新觸發・紙上交易" href="#/discipline/tracking" />
         </List>
       </Section>
-    </div>
+    </>
   );
 }

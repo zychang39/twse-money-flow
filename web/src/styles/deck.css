@@ -1,0 +1,25 @@
+/* 整頁左右換一家（components/StockDeck）：目前這一家在正常版面裡，前後兩家貼在左右兩側（高度跟著目前這一家）；滿版寬度 */
+.deck { touch-action: pan-y; }
+.pager { margin: 0 calc(-1 * var(--gutter)); overflow: hidden; }
+@supports (overflow: clip) { .pager { overflow-x: clip; overflow-y: visible; } }
+.pager-track { position: relative; }
+.pager-pane { min-width: 0; box-sizing: border-box; padding: 0 var(--gutter); }
+.pager-in { display: flow-root; } /* 內容的外距不外溢：目前與前後兩家的起點才會一樣高 */
+.pager-pane.prev, .pager-pane.next { position: absolute; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.pager-pane.prev { right: 100%; }
+.pager-pane.next { left: 100%; }
+.deck.dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.deck.dragging .pager-track { will-change: transform; }
+.deck.dragging .chart-wrap { cursor: grabbing; }
+
+/* 可以開始滑的地方 */
+.swipe-zone { touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+.swipe-caption { display: inline-flex; }
+
+/* ---------- 頂列分頁器（自選股異動 1/5） ---------- */
+.sk-pager { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); color: var(--text-2); white-space: nowrap; }
+.sk-pager-arrow {
+  width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--brand); font-size: var(--fs-headline); line-height: var(--lh-headline);
+}
+.sk-pager-arrow:disabled { color: var(--text-3); cursor: default; }

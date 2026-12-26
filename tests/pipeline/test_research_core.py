@@ -154,3 +154,11 @@ def test_tax_fallback_series_and_missing_accounts():
     y = year(2025, equity=100, debt=20, rev=500, cash=30)
     assert R.excess_cash(y) is None and R.invested_capital(y) is None  # 流動金融資產沒有數字
     assert R.enterprise_value(1000, 200, None, 50) == 1150 and R.enterprise_value(1000, None, 5, 50) is None
+
+
+def test_wind_rule_matches_shared_numbers():
+    """順風規則的共用驗收數字（2026-12-27 起前端只讀結果，規則只在 pipeline 算一次）。"""
+    for c in G["wind"]:
+        assert T.state_of(c["r"], c["m"]) == c["state"]
+        assert T.rel_strong(c["r"], c["m"]) == c["rel_strong"]
+    assert T.state_of(None, 0.1) is None

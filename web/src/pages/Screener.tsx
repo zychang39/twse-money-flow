@@ -6,8 +6,9 @@
  */
 import { useLayoutEffect, useMemo } from 'preact/hooks';
 import { TopBar } from '../components/Chrome';
+import { PairHead } from '../components/PairTabs';
 import { Conclusion, DataState, Interp, Term } from '../components/kit';
-import { List, NavRow, PageTitle, Section, Seg } from '../components/ui';
+import { List, NavRow, Section, Seg } from '../components/ui';
 import { ScreenList } from '../components/ScreenList';
 import { useAsync, useSegParam } from '../hooks';
 import { isNotFound, loadJson } from '../data/api';
@@ -41,7 +42,7 @@ export default function Screener() {
   return (
     <div class="page">
       <TopBar back="/explore" />
-      <PageTitle title="選股" sub={date ? `資料至 ${md(date)}・依規則產生，非推薦` : '依規則產生，非推薦'} />
+      <PairHead pair="screen" path="/explore/screener" sub={date ? `資料至 ${md(date)}・依規則產生，非推薦` : '依規則產生，非推薦'} />
       <PageStale />
       <div class="chips scr-chips wrap" role="group" aria-label="策略" data-testid="strategy-chips">
         {ids.map((id) => {
@@ -62,7 +63,6 @@ export default function Screener() {
         <List chev>
           {/* 2026-11-19：回測從探索首頁移到這裡——回測的對象就是選股條件（內建組合與自訂條件） */}
           <NavRow title="回測" sub="內建組合與自訂條件的歷史統計" href="#/explore/backtest" testid="to-backtest" />
-          <NavRow title="策略庫" sub="分級、判定卡、各期間績效" href="#/explore/strategies" />
           <NavRow title="自訂條件" sub="自己組條件篩選、一鍵回測、設為追蹤" href="#/explore/screener/custom" testid="to-custom" />
         </List>
       </Section>

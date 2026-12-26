@@ -2,14 +2,6 @@
  * 個股頁（2026-10 改版）：走勢圖（components/StockChart.tsx）與頁面零件。數值全部取自 tokens.css；間距 4 的倍數。
  */
 
-/* ---------- 頂列分頁器（自選股異動 1/5） ---------- */
-.sk-pager { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); color: var(--text-2); white-space: nowrap; }
-.sk-pager-arrow {
-  width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; cursor: pointer;
-  color: var(--brand); font-size: var(--fs-headline); line-height: var(--lh-headline);
-}
-.sk-pager-arrow:disabled { color: var(--text-3); cursor: default; }
-
 /* ---------- 價格與漲跌 ---------- */
 .sc { position: relative; }
 

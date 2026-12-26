@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pandas as pd
 
 from pipeline.core import config
+from pipeline.core.normalize import strip_tags
 from pipeline.derive.export import text
 from pipeline.derive.metrics import MetricPanels
+
+
+def plain(raw: Any) -> str:
+    """官方說明裡的換行標籤 → 分號，其餘標籤拿掉。"""
+    return strip_tags(re.sub(r"<br\s*/?>", "；", str(raw)))
 
 
 def attention_counts(attention: pd.DataFrame, dates: list[str]) -> pd.DataFrame:
@@ -113,7 +120,7 @@ def build_flags(
     in_disp = set(disposition_active(ds.disposition, last)["code"]) if not ds.disposition.empty else set()
     for code in sorted(official - in_disp):
         sit = ds.attention_accum[ds.attention_accum["code"] == code]["situation"].iloc[0]
-        add(code, "disposition_risk", "warn", f"官方公布：{sit}")
+        add(code, "disposition_risk", "warn", f"官方公布：{plain(sit)}")
     # 週轉率、當沖、融資使用率
     turnover = mp.get("turnover")
     t5 = turnover.iloc[max(0, n - 4) : n + 1].mean()
@@ -207,7 +214,7 @@ def disposition_watchlist(ds: Any, p: Any) -> dict[str, Any]:
         for _, r in active.iterrows()
     ]
     off = [
-        {"code": r["code"], "name": p.names.get(r["code"], r["code"]), "situation": r["situation"]}
+        {"code": r["code"], "name": p.names.get(r["code"], r["code"]), "situation": plain(r["situation"])}
         for _, r in official.iterrows()
     ]
     return {"date": last, "watch": rows[:200], "disposition": disp, "official": off}

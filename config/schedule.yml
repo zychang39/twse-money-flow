@@ -1,3 +1,8 @@
+# 排程的處理方式（M6，2026-12-27；pipeline/jobs.py、METHODOLOGY §12.2）
+# jobs＝單一工作清單：不管哪一個排程叫醒，都依序處理現在還欠的每日、週、月、季工作與延後的回補，漏掉的會補上
+# relay＝原本的流程：每個排程各管各的（退回用，改這一行就好）
+runner: jobs
+
 # 分段更新（M3.4；METHODOLOGY §12、DATA_SOURCES「公布時間實測」）
 # 2026-10-06：排程改為依資料新鮮度補抓（下方 freshness.catchup）；這三段保留給手動觸發（task=stage）與狀態列的標籤，
 # time＝補抓排程的台北時間。官方還沒公布時每 5 分鐘重試，最多 60 分鐘（只在手動 task=stage 時）。

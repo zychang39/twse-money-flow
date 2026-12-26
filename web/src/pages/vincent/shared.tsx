@@ -14,13 +14,14 @@ import { completeness } from '../../lib/thesis';
 export const RULE_NOTE = '依規則產生，只排研究順序';
 
 export interface ScreenData { file: VScreenFile; rows: VRow[]; byCode: Map<string, VRow> }
-export function useScreen() {
+/** on＝false：不下載 */
+export function useScreen(on = true) {
   return useAsync(async (): Promise<ScreenData | null> => {
-    const file = await loadVincentScreen();
+    const file = on ? await loadVincentScreen() : null;
     if (!file) return null;
     const rows = decodeRows(file);
     return { file, rows, byCode: new Map(rows.map((r) => [r.code, r])) };
-  }, []);
+  }, [on]);
 }
 
 // ---------------------------------------------------------------- 手填資料（研究筆記 + vincent 欄位）

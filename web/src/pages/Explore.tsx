@@ -3,23 +3,25 @@
  * 2026-11-19：12 格 → 10 格。第一格是最常用的「研究流程」（2026-12 改名，原「順風選股」「報酬拆解」；副標是第一階段的進度）；
  * 「回測」移到選股 › 更多、「指標效度表」移到策略庫 › 依據（網址不變；DECISIONS #475）。
  * 2026-12-24：加入「Vincent 選股」（11 格，放在研究流程旁；DECISIONS #477）。
+ * 2026-12-27（M9）：10 格。加入「公司研究」；「研究流程」改名「Freddy 選股」（網址不變）；策略庫併進「選股」、處置與注意跟融資增減合成「融資與處置」（components/PairTabs，兩邊網址都不變）。
  * 數值一律來自同一個來源（策略數＝strategies.json 的分級、ETF 涵蓋＝market.json、族群＝sectors.json）。
  */
 import type { ComponentChildren } from 'preact';
 import { TopBar } from '../components/Chrome';
 import { PageTitle, Signed } from '../components/ui';
-import { IconAlert, IconBooks, IconBriefcase, IconCalendar, IconFilter, IconLayers, IconMargin, IconThermo, IconAttribution, IconDecode } from '../components/Icons';
+import { IconAlert, IconBriefcase, IconCalendar, IconFilter, IconLayers, IconThermo, IconAttribution, IconDecode, IconDoc } from '../components/Icons';
 import { useAsync, useDb } from '../hooks';
 import { listTheses } from '../db/db';
-import { loadAttrTailwind, loadIndex, loadJson, loadMarginIndex, loadMarket, loadSectors } from '../data/api';
+import { loadAttrTailwind, loadIndex, loadJson, loadMarginIndex, loadMarket, loadSectors, loadShortlist, loadStrategiesLite } from '../data/api';
 import type { MarginIndex } from '../data/types';
 import { TAIEX, TAIEX_TR, TPEX } from '../data/types';
 import { envCounts, envInfo } from '../lib/envState';
 import type { EvidenceFile } from '../lib/evidence';
 import { labStatus } from '../lib/labStatus';
-import type { StrategiesFile } from '../lib/strategies';
 import { fmtNum } from '../lib/format';
+import { useDesk } from '../db/desk';
 import { useResearch } from '../db/research';
+import { countOf } from '../lib/desk/state';
 import { type ResearchState, monthOf } from '../lib/research/state';
 import { moodOf, useAmbient } from '../lib/ambient';
 import { todayTpe } from '../lib/dates';
@@ -53,7 +55,7 @@ function Tile({ icon, title, value, href, testid }: { icon: ComponentChildren; t
   );
 }
 
-/** 研究流程卡片（原「順風選股」）：副標顯示第一階段目前的進度——下一步是哪一步 */
+/** Freddy 選股卡片（原「研究流程」）：副標顯示第一階段目前的進度——下一步是哪一步 */
 function researchTile(r: ResearchState | null, tw: import('../data/types').Tailwind | null, loading: boolean): string {
   if (!r || !tw) return loading ? '載入中' : '風向到診斷';
   const month = monthOf(tw.snapshot_date ?? tw.date);
@@ -61,14 +63,14 @@ function researchTile(r: ResearchState | null, tw: import('../data/types').Tailw
   if (r.pool.length < 5) return `② 優勢池 ${r.pool.length} 家`;
   if (r.picks.codes.length < 2) return '③ 排名待圈選';
   const cards = r.picks.codes.filter((c) => r.cards[c]?.breaker?.confirmedAt).length;
-  return cards < r.picks.codes.length ? `④ 診斷 ${cards}／${r.picks.codes.length}` : '①–④ 都完成';
+  return cards < r.picks.codes.length ? `④ 診斷 ${cards}／${r.picks.codes.length}` : '①–④ 完成・看 ⑥ 成長';
 }
 
-/** 融資增減卡片：最新一天的資減／資增家數 */
-function marginTile(m: { data: MarginIndex | null; loading: boolean }): string {
+/** 融資與處置卡片：最新一天的資減家數、處置中檔數（一行放得下） */
+function riskTile(m: { data: MarginIndex | null; loading: boolean }, disposed: number | undefined): string {
   const d = m.data?.days[m.data.days.length - 1];
-  if (d) return `資減 ${fmtNum(d.down, 0)}・資增 ${fmtNum(d.up, 0)}`;
-  return m.loading ? '載入中' : '資料累積中';
+  const parts = [d ? `資減 ${fmtNum(d.down, 0)}` : '', disposed === undefined ? '' : `處置 ${disposed}`].filter(Boolean);
+  return parts.length ? parts.join('・') : m.loading ? '載入中' : '資料累積中';
 }
 
 export default function Explore() {
@@ -77,12 +79,15 @@ export default function Explore() {
   const sectors = useAsync(() => loadSectors().catch(() => null), []);
   const disp = useAsync(() => loadJson<{ disposition: unknown[]; watch: { in10: number }[] }>('disposition.json'), []);
   const ev = useAsync(() => loadJson<EvidenceFile>('evidence.json').catch(() => null), []);
-  const st = useAsync(() => loadJson<StrategiesFile>('strategies.json').catch(() => null), []);
+  const st = useAsync(loadStrategiesLite, []);
   const cal = useAsync(() => loadJson<{ events?: { date: string }[] }>('calendar.json').catch(() => null), []);
   const mf = useAsync(() => loadMomentumSummary().catch(() => null), []);
   const margin = useAsync(loadMarginIndex, []);
   const attr = useAsync(loadAttrTailwind, []);
   const research = useResearch();
+  const short = useAsync(loadShortlist, []);
+  const desk = useDesk();
+  const active = desk ? countOf(desk, 'active') : 0;
   const theses = useDb(listTheses);
   const followed = (theses ?? []).filter((t) => t.vincent?.follow).length;
   const lab = labStatus(ev.data ?? null, st.data?.strategies ?? null);
@@ -107,17 +112,16 @@ export default function Explore() {
         <IndexTile name="加權報酬指數" short="報酬指數" values={index.data?.series[TAIEX_TR]} pending={index.data ? undefined : pending(index)} />
       </div>
       <nav class="ex-grid" aria-label="功能">
-        <Tile icon={<IconAttribution />} title="研究流程" href="#/explore/attribution" testid="ex-attribution" value={researchTile(research, attr.data ?? null, attr.loading)} />
+        <Tile icon={<IconDoc />} title="公司研究" href="#/explore/company" testid="ex-company" value={active ? `研究中 ${active} 家` : short.data ? `${Number(short.data.month.slice(5))} 月名單 ${short.data.size} 家` : '名單・結論・交接單'} />
+        <Tile icon={<IconAttribution />} title="Freddy 選股" href="#/explore/attribution" testid="ex-attribution" value={researchTile(research, attr.data ?? null, attr.loading)} />
         <Tile icon={<IconDecode />} title="Vincent 選股" href="#/explore/vincent" testid="ex-vincent" value={followed ? `追蹤 ${followed} 家` : '生意・持續性・治理'} />
         <Tile icon={<IconFilter />} title="選股" href="#/explore/screener" testid="ex-screener" value={lab ? `今日新觸發 ${lab.today} 檔` : pending(st)} />
-        <Tile icon={<IconBooks />} title="策略庫" href="#/explore/strategies" testid="ex-strategies" value={lab ? `有效 ${lab.grades.valid}・觀察 ${lab.grades.watch}` : pending(st)} />
+        <Tile icon={<IconMomentum />} title="動能流程" href="#/explore/momentum" testid="ex-momentum" value={mf.loading ? pending(mf) : mf.data ?? '—'} />
         <Tile icon={<IconThermo />} title="市場溫度" href="#/explore/market" testid="ex-market" value={market.data ? envCounts(env) : pending(market)} />
         <Tile icon={<IconLayers />} title="族群輪動" href="#/explore/sectors" testid="ex-sectors" value={lead ? `第 1 名 ${lead.name}` : pending(sectors)} />
         <Tile icon={<IconBriefcase />} title="主動式 ETF" href="#/explore/etf" testid="ex-etf" value={rk?.total !== undefined ? `${rk.covered ?? 0}/${rk.total} 檔有持股` : market.data?.active_etfs ? `${market.data.active_etfs.length} 檔` : pending(market)} />
+        <Tile icon={<IconAlert />} title="融資與處置" href="#/explore/margin" testid="ex-risk" value={riskTile(margin, disp.data?.disposition.length)} />
         <Tile icon={<IconCalendar />} title="行事曆" href="#/explore/calendar" testid="ex-calendar" value={cal.data ? `即將 ${upcoming} 件` : '除權息・營收・法說'} />
-        <Tile icon={<IconAlert />} title="處置與注意" href="#/explore/disposition" testid="ex-disposition" value={disp.data ? `處置 ${disp.data.disposition.length}・注意 ${disp.data.watch.filter((w) => w.in10 > 0).length}` : pending(disp)} />
-        <Tile icon={<IconMargin />} title="融資增減" href="#/explore/margin" testid="ex-margin" value={marginTile(margin)} />
-        <Tile icon={<IconMomentum />} title="動能流程" href="#/explore/momentum" testid="ex-momentum" value={mf.loading ? pending(mf) : mf.data ?? '—'} />
       </nav>
     </div>
   );

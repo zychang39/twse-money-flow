@@ -7,9 +7,7 @@ import { diffRow, makeSnapshot, sinceLabel } from './changes';
 import { holdingAlerts } from './holdings';
 import { levelFor, stopRespected } from './ritual';
 import { badges } from './achievements';
-import { impulseFacts } from './impulse';
 import { holdingsSeries } from './portfolioSeries';
-import { holdConclusion, mineConclusion, tonightConclusion } from './conclusion';
 import { uiConfig } from './config';
 
 const L = (id: string, state: Light['state']): Light => ({ id, label: id, state, value: '', basis: '' });
@@ -100,50 +98,14 @@ describe('流程（遊戲化只獎勵流程）', () => {
   });
 });
 
-describe('衝動攔截', () => {
-  it('資金環境保守、高於 20 日均線過多、短期漲幅過大時列出事實', () => {
-    const env = envInfo([L('ma240', 'red')]);
-    const facts = impulseFacts(row({ ma20_gap: 14.8, price_change_5d: 17.4 }), env);
-    expect(facts).toHaveLength(3);
-    expect(impulseFacts(row({ ma20_gap: 2 }), envInfo([L('a', 'yellow')]))).toEqual([]);
-  });
-});
-
-describe('持股組合走勢與結論句', () => {
+describe('持股組合走勢', () => {
   it('以現有股數 × 還原價計算，最新一日等於市值', () => {
     const h = { code: '2330', d: ['a', 'b'], c: [100, 50], af: [0.5, 1] } as never;
     const s = holdingsSeries([trade({ shares: 10 })], [h])!;
     expect(s.values).toEqual([500, 500]);
   });
-  it('結論句不含交易建議字眼', () => {
-    const text = tonightConclusion({ holdings: 3, alerts: 2, env: 'conservative', watchChanges: 1 });
-    expect(text).toBe('持股\u00a02\u00a0檔需要注意，資金環境偏保守。');
-    expect(text).not.toMatch(/買進|賣出/);
-  });
-  it('我的股票頁首副資訊以數字陳述（2026-10-03：不寫敘事句）', () => {
-    expect(mineConclusion({ watchCount: 8, watchChanges: 2, holdings: 0, alerts: 0 })).toBe('自選\u00a08\u00a0檔・異動\u00a02\u00a0檔');
-    expect(mineConclusion({ watchCount: 8, watchChanges: 2, holdings: 3, alerts: 1 })).toBe('自選\u00a08\u00a0檔・異動\u00a02\u00a0檔・持倉\u00a03\u00a0檔・警示\u00a01\u00a0檔');
-    expect(mineConclusion({ watchCount: 0, watchChanges: 0, holdings: 0, alerts: 0 })).toBe('無自選股');
-    expect(holdConclusion({ holdings: 2, alerts: 0, dir: 'up', periodName: '近 3 個月' })).toBe('持倉\u00a02\u00a0檔・近 3 個月上漲・警示\u00a00\u00a0檔');
-    expect(holdConclusion({ holdings: 0, alerts: 0, dir: 'flat', periodName: '' })).toBe('無持倉');
-  });
-  it('結論句每個子句不超過 12 個全形字寬（手機寬度最多兩行）', () => {
-    const width = (s: string) => [...s].reduce((w, ch) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.55), 0);
-    const all = [
-      tonightConclusion({ holdings: 3, alerts: 12, env: 'conservative', watchChanges: 1 }),
-      tonightConclusion({ holdings: 0, alerts: 0, env: 'unknown', watchChanges: 12 }),
-    ];
-    // 我的股票的副資訊是一行 Footnote（寬約 27 個全形字）
-    for (const s of [mineConclusion({ watchCount: 88, watchChanges: 12, holdings: 3, alerts: 12 })]) expect(width(s)).toBeLessThanOrEqual(27);
-    for (const s of all) {
-      const clauses = s.split(/(?<=[，。])/);
-      expect(clauses.length).toBeLessThanOrEqual(2);
-      for (const c of clauses) expect(width(c)).toBeLessThanOrEqual(12.5);
-    }
-  });
 });
 
-/** 2026-10-02 手機版面健檢：共用樣式的規則（詳細的像素驗收在 e2e/layout.spec.ts；這裡守住 CSS 不被改回去）。 */
 describe('共用版面樣式（styles/*.css）', () => {
   const css = (name: string) => readFileSync(new URL(`../styles/${name}`, import.meta.url), 'utf8');
   const tokens = css('tokens.css'), global = css('global.css'), evidence = css('evidence.css'), tools = css('tools.css');

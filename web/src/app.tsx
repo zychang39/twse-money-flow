@@ -6,7 +6,6 @@ import { AmbientLayer, Dock } from './components/Chrome';
 import { Footer } from './components/Footer';
 import { HelpHost } from './components/kit';
 import { lazy } from './lazy';
-import Tonight from './pages/Tonight';
 import Placeholder from './pages/Placeholder';
 import { subscribe } from './db/db';
 import { BackupReminder } from './components/BackupReminder';
@@ -15,6 +14,8 @@ import { getUpdater, subscribeUpdate, updateState, type UpdateState } from './li
 import { onTermRead } from './components/kit';
 import { trackTerm } from './lib/flowTrack';
 
+// M10：首頁也延後執行：先畫外框，首頁的程式在下一個工作才跑（build/page-preload 讓它跟主程式同時下載）
+const Tonight = lazy(() => import('./pages/Tonight'));
 const Mine = lazy(() => import('./pages/Mine'));
 const Stock = lazy(() => import('./pages/Stock'));
 const Explore = lazy(() => import('./pages/Explore'));
@@ -59,6 +60,8 @@ const Glossary = lazy(() => import('./pages/Glossary'));
 const Gallery = lazy(() => import('./pages/Gallery'));
 const MomentumFlow = lazy(() => import('./momentum/pages/MomentumFlow'));
 const VincentScreen = lazy(() => import('./pages/vincent/Screen'));
+const Company = lazy(() => import('./pages/company/Company'));
+const CompanyHome = lazy(() => import('./pages/company/Home'));
 const VincentCompany = lazy(() => import('./pages/vincent/Company'));
 
 function Page({ parts }: { parts: string[] }) {
@@ -87,6 +90,8 @@ function Page({ parts }: { parts: string[] }) {
         default: return <Placeholder title="找不到頁面" back={`/stock/${b}`} />;
       }
     }
+    // 公司研究的一家公司（2026-12-27）：從公司研究的名單、個股頁進入
+    case 'company': return b ? <Company code={normCode(b)} /> : <Placeholder title="找不到頁面" back="/explore" />;
     case 'explore':
       switch (b) {
         case undefined: return <Explore />;
@@ -98,6 +103,7 @@ function Page({ parts }: { parts: string[] }) {
         case 'calendar': return <CalendarPage />;
         case 'disposition': return <Disposition />;
         case 'margin': return <MarginFlow />;
+        case 'company': return <CompanyHome />;
         case 'attribution': return <Attribution />;
         case 'evidence': return <Evidence />;
         case 'strategies': return <Strategies id={c} />;

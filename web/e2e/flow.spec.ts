@@ -3,16 +3,17 @@ import { seed } from './helpers';
 
 const CK = { market: '中性', trend: '多頭（年線、季線之上）', revenue: '成長', valuation: '合理', reason: '投信連買' };
 
+// 2026-12-27（M8）：進度、導覽、六步、每週、工具收進「更多」，內容與判定不變；今天 3 件事在 today3.spec.ts
 test.describe('流程頁（§8）', () => {
   test('今日流程：已完成 n/m、進度環（連續、等級、經驗值）、新手導覽、每日 6 步、每週、名詞圖鑑、工具列表', async ({ page }) => {
-    await page.goto('#/discipline');
+    await page.goto('#/discipline?more=1');
     await expect(page.getByRole('heading', { level: 1, name: '今日流程' })).toBeVisible();
-    await expect(page.locator('.ui-head-sub')).toContainText(/已完成 \d+\/\d+/);
+    await expect(page.getByTestId('flow-progress')).toContainText(/已完成 \d+\/\d+/);
     await expect(page.getByTestId('flow-ring')).toBeVisible();
     for (const id of ['market', 'holdings', 'movers', 'screener', 'entry', 'review']) await expect(page.getByTestId(`step-${id}`)).toBeVisible();
     await expect(page.getByTestId('step-entry')).toContainText('今日不適用');
     await expect(page.getByTestId('step-screener')).toContainText('選做');
-    await expect(page.getByTestId('flow-streak')).toContainText(/連續 \d+ 日・最佳 \d+ 日・本月寬限剩 \d/);
+    await expect(page.getByTestId('flow-progress')).toContainText(/連續 \d+ 日・最佳 \d+ 日・本月寬限剩 \d/);
     await expect(page.getByTestId('flow-xp')).toContainText(/\d+ \/ \d+/);
     await expect(page.getByTestId('flow-onboard')).toBeVisible();
     await expect(page.getByTestId('step-weekly')).toBeVisible();
@@ -27,7 +28,7 @@ test.describe('流程頁（§8）', () => {
     const { date } = await (await request.get('data/summary.json')).json() as { date: string };
     await page.clock.setFixedTime(new Date(`${date}T20:00:00+08:00`));
     await seed(page, { trades: [{ id: 'ns', code: '2330', name: '台積電', status: 'open', openedAt: date, entry: 100, shares: 1000, stop: 0, target: 120, reasonType: '籌碼', checklist: CK }] });
-    await page.goto('#/discipline');
+    await page.goto('#/discipline?more=1');
     await expect(page.getByTestId('step-entry')).toContainText('待辦');
     await page.goto('#/discipline/stats');
     const v = page.getByTestId('stats-violations');

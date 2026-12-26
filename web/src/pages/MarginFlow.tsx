@@ -1,5 +1,5 @@
 /**
- * 探索 › 融資增減（2026-10-20；#/explore/margin?d=&p=&k=）：每天的資減／資增排行，可回看（前後一個交易日）。
+ * 探索 › 融資與處置 › 融資增減（2026-10-20；#/explore/margin?d=&p=&k=）：每天的資減／資增排行，可回看（前後一個交易日）。
  * 期間：當日、5 日、20 日（期末融資餘額 − 期初前一日餘額）；排序：張數或增減幅。定義見 METHODOLOGY §4.7.8。
  * 依公開資料排序，非推薦。
  */
@@ -7,8 +7,9 @@ import { TopBar } from '../components/Chrome';
 import { ErrorState } from '../components/DataStatus';
 import { IconBack, IconChevron } from '../components/Icons';
 import { Conclusion } from '../components/kit';
+import { PairHead } from '../components/PairTabs';
 import { mdw } from '../components/StockPanels';
-import { List, Num, PageTitle, Row, Section, Seg, Signed } from '../components/ui';
+import { List, Num, Row, Section, Seg, Signed } from '../components/ui';
 import { loadMarginDay, loadMarginIndex } from '../data/api';
 import { useAsync, useSegParam } from '../hooks';
 import { fmtLotsUnit, fmtNum, md } from '../lib/format';
@@ -51,7 +52,7 @@ export default function MarginFlow() {
     return (
       <div class="page">
         <TopBar back="/explore" />
-        <PageTitle title="融資增減" />
+        <PairHead pair="risk" path="/explore/margin" />
         <p class="ds-line">資料累積中</p>
       </div>
     );
@@ -59,7 +60,7 @@ export default function MarginFlow() {
   return (
     <div class="page" data-testid="margin-page">
       <TopBar back="/explore" />
-      <PageTitle title="融資增減"
+      <PairHead pair="risk" path="/explore/margin"
         sub={counts ? `資減 ${fmtNum(counts.down, 0)}・資增 ${fmtNum(counts.up, 0)}・持平 ${fmtNum(counts.flat, 0)} 檔・可回看 ${dates.length} 個交易日` : ' '} />
       <div class="mg-step" role="group" aria-label="資料日">
         <button type="button" class="icon-btn" aria-label="前一個交易日" disabled={i <= 0} onClick={() => go(i - 1)} data-testid="margin-prev"><IconBack /></button>

@@ -10,6 +10,7 @@ import {
   impliedGrowth, incremental, industryWide, latestPoint, mergerYears, misuseChecks, peerPosition, reverseThreshold, roicSeries, verdictDirection,
   verdictExpansion, verdictLevel, versionRange, yearlySplit,
 } from './roic';
+import { p1, span1 } from './text';
 import type { CardState, Rules } from './state';
 import type { ResearchStock } from './types';
 
@@ -169,9 +170,8 @@ export function expectSentence(m: DiagModel): string | null {
   const gs = m.growth.map((x) => x.g).filter(ok);
   if (!gs.length) return null;
   const lo = Math.min(...gs); const hi = Math.max(...gs);
-  const p = (v: number) => `${(v * 100).toFixed(1)}%`;
-  const range = Math.abs(hi - lo) < 0.0005 ? p(lo) : `${p(lo)}–${p(hi)}`;
-  return `現在的價格大約對應 ${range} 的長期成長${ok(m.revCagr3) ? `；近三年營收成長是 ${p(m.revCagr3)}` : ''}。`;
+  const range = Math.abs(hi - lo) < 0.0005 ? p1(lo) : span1(lo, hi);
+  return `現在的價格大約對應 ${range} 的長期成長${ok(m.revCagr3) ? `；近三年營收成長是 ${p1(m.revCagr3)}` : ''}。`;
 }
 
 /**

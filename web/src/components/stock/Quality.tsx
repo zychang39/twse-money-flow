@@ -14,7 +14,8 @@ import { useAsync } from '../../hooks';
 import { fmtNum, glueNumbers } from '../../lib/format';
 import { cashSentence, marketHeat, payoutText, pendingText, qualityOf } from '../../lib/quality';
 import { ok } from '../../lib/research/score';
-import { PeerDots, diagSummary } from '../../pages/research/Diag';
+import { diagSummary } from '../../pages/research/Diag';
+import { PeerDots } from '../research/Roic';
 import { Conclusion, Interp, ProgressBar, Term } from '../kit';
 import { EmptyRow, List, Num, Row, Section, Table } from '../ui';
 import type { StockSeg } from './Overview';
@@ -72,6 +73,7 @@ export function QualitySection({ h }: { h: StockHistory }) {
         <Row label="能賺多久" sub={!m.bad.min ? '年度資料不足' : m.bad.n < m.span ? `資料不足：觀察期 ${m.span} 年，只有 ${m.bad.n} 個年度有數字（最低 ${m.bad.min.y} 年 ${p1(m.bad.min.roic)}）` : `近 ${m.bad.n} 年平均 ${p1(m.bad.mean)}・最低 ${m.bad.min.y} 年 ${p1(m.bad.min.roic)}`} subWide href={`${roic}?dv=bad`} testid="quality-last" />
         <Row label="賺的錢去哪" sub={glueNumbers(pay ?? '配息資料累積中')} subWide href={pay ? `#/stock/${h.code}/q` : undefined} testid="quality-pay" />
         <Row label="ROIC 診斷卡" sub="四個問題、三項規則判定與推翻條件" href={roic} testid="quality-card" />
+        <Row label="公司研究" sub="一頁看結論、價格、警訊與自己的假設" href={`#/company/${h.code}`} testid="quality-company" />
       </List>
       <p class="ds-line" data-testid="quality-note">依規則產生，只排研究順序。{ok(q.pct) ? `全市場第 ${fmtNum(q.pct, 0)} 百分位（跨產業，只供參考）。` : ''}</p>
     </Section>

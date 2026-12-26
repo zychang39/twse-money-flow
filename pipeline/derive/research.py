@@ -976,6 +976,24 @@ def sector_relative(
     return out, by_basket
 
 
+def garp_input(
+    code: str, info: dict[str, Any], mcap: pd.Series, layers: Any, peer_rows: dict[str, dict[str, Any]], min_n: int
+) -> dict[str, Any]:
+    """garp.table 的一列輸入：年度科目、最新一季的資產負債、市值（百萬元）、同業（不含自己）的三年資本成長。"""
+    f = info["fund"]
+    good = f["status"] == "ok" and not info["fin"]
+    cap = mcap.get(code)
+    peers = peers_for(code, layers, peer_rows, f["fy"], min_n) if good else None
+    return {
+        "code": code,
+        "fin": info["fin"],
+        "years": f["years"] if good else [],
+        "bs": f["ttm"] if good else None,
+        "mcap": float(cap) / 1e6 if cap is not None and np.isfinite(cap) else None,
+        "peers": [r["ic3g"] for r in (peers or {}).get("rows", []) if r["code"] != code and r["ic3g"] is not None],
+    }
+
+
 def build(
     *,
     p: Any,
@@ -991,12 +1009,14 @@ def build(
     baskets: Baskets | None = None,
     funds: FundCache | None = None,
     cfg: dict[str, Any] | None = None,
+    keep: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """寫出 research/metrics.json 與 research/{代號}.json（普通股），回傳覆蓋率與缺資料的原因統計。
 
     p：build.Panels；detail／fin：fin_detail 與彙總表；market：發行量加權股價報酬指數（與 p.dates 對齊）；layers：sectors.Layers；
     codes：要寫個股檔的代號（預設全部普通股）；pe_full：完整歷史的每日本益比（交易日 × 代號；沒有就用 p.pe）；
     wind：attribution.build 帶回的溫度計與順風檢查（沒有 → 類股相對報酬是空值）；out＝None 只算不寫（research-coverage）。
+    keep：把算好的原始數字帶回給後面的模組（公司研究的警訊用）：metrics（代號 → 指標）、peer_rows（代號 → 同業一列）。
     """
     from pipeline.core.normalize import is_common_stock
     from pipeline.derive import tailwind
@@ -1117,9 +1137,12 @@ def build(
                 bool(f["no_lease"]) and not fin_sector,
             ]
         )
-        per_code[code] = {"fund": f, "fin": fin_sector, "why": why}
+        per_code[code] = {"fund": f, "fin": fin_sector, "why": why, "v": v}
         if not fin_sector and f["status"] == "ok":
             peer_rows[code] = peer_row(code, p.names.get(code, code), f)
+    if keep is not None:
+        keep["metrics"] = {c: {"v": i["v"], "why": i["why"]} for c, i in per_code.items()}
+        keep["peer_rows"] = peer_rows
     periods = sorted({r[3] for r in rows if r[3]})
     basket_note = "、".join(
         f"{k} {sorted(by_basket)}" for k, by_basket in (("改用排除最大權值股的等權籃子", sec_basket),) if by_basket
@@ -1166,6 +1189,13 @@ def build(
         for old in base.glob("*.json"):
             old.unlink()
     write_json(base / "metrics.json", metrics)
+    # ---- 第 6 則：成長對不對得起價格（全市場一份；單檔頁由前端用同一套公式即時算）
+    from pipeline.derive import garp
+
+    n_peers = int(c["peers_min"])
+    gt = garp.table([garp_input(x, per_code[x], mcap, layers, peer_rows, n_peers) for x in commons], dates[-1])
+    write_json(base / "garp.json", gt)
+    report["garp"] = gt["coverage"]
     # ---- 個股檔
     wk = (
         pd.Series(range(len(idx)), index=idx).groupby(idx.to_period("W-FRI")).max().to_numpy()[-int(c["price_weeks"]) :]

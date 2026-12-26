@@ -78,7 +78,6 @@ export const IconBriefcase = () => base(<><rect x="3.5" y="7.5" width="17" heigh
 export const IconNotebook = () => base(<><path d="M6.5 3.8h11a1.5 1.5 0 0 1 1.5 1.5v13.4a1.5 1.5 0 0 1-1.5 1.5h-11Z" /><path d="M6.5 3.8v16.4M4.5 8h4M4.5 12h4M4.5 16h4M11 8.5h5" /></>);
 export const IconClipboard = () => base(<><path d="M8.5 5H7a1.5 1.5 0 0 0-1.5 1.5v12.5A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6.5A1.5 1.5 0 0 0 17 5h-1.5" /><rect x="8.5" y="3.5" width="7" height="3" rx="1" /><path d="m9 13.2 2.2 2.2 4-4.4" /></>);
 /** 融資增減（2026-10-20）：三條橫線＋向下箭頭 */
-export const IconMargin = () => base(<><path d="M3.6 7.5h9.2M3.6 12h9.2M3.6 16.5h9.2" /><path d="M17.8 4.6v13.6M14.6 15.2l3.2 3.2 3.2-3.2" /></>);
 /** 報酬拆解（2026-10-27）：三層堆疊（市場、因子與產業、Alpha） */
 export const IconAttribution = () => base(<><path d="M4 19.5h16" /><rect x="4.5" y="13" width="15" height="3.6" rx="1" /><rect x="4.5" y="8" width="10" height="3.6" rx="1" /><rect x="4.5" y="3" width="5" height="3.6" rx="1" /></>);
 /** Vincent 選股：放大鏡裡三根高低不同的柱（拆開來看一家公司） */
