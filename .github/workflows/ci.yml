@@ -70,6 +70,8 @@ jobs:
           cache-dependency-path: pipeline/requirements.txt
       - run: pip install -r pipeline/requirements.txt
       - run: python -m pipeline demo-data --out web/public/data
+      - name: 輸出格式與 schema 相符（前後端共用一份）
+        run: python -m pipeline check-schema --out web/public/data
       - uses: ./.github/actions/setup-web
       - name: 衍生資料可嚴格解析（E-01）
         run: npm run check-json -- public/data

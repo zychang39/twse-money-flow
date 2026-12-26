@@ -82,6 +82,9 @@ permissions:
 concurrency:
   group: ${{ (github.event.schedule == '*/15 1-5 * * 1-5' || inputs.task == 'alerts') && 'alerts' || (inputs.task == 'backfill' && (inputs.source == 'fin_detail' && 'data-backfill' || 'data-backfill-other') || (inputs.task == 'holders_backfill' && format('holders-backfill-{0}', inputs.source) || (inputs.task == 'probe' && 'publish-probe' || ((github.event.schedule == '45 6 * * 1-5' || inputs.task == 'kbar') && 'kbar' || ((inputs.task == 'catchup' && inputs.not_before != '') && 'data-retry' || 'data-pipeline'))))) }}
   cancel-in-progress: false
+  # 2026-12-27（M6）：等待中的最多排 100 個、依先後執行，不再「只留最新一個」。以前每日任務會被後來的回補擠掉，才需要分這麼多群組；
+  # 群組先照舊保留（長時間的回補不該擋住每日任務）。https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+  queue: max
 
 jobs:
   alerts:
