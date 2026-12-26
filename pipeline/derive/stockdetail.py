@@ -10,6 +10,7 @@ import pandas as pd
 
 from pipeline.core import config
 from pipeline.derive import indicators as ind
+from pipeline.derive.dataset import rows_of
 from pipeline.derive.export import arr, num_text, text, text_or_none
 
 
@@ -46,7 +47,8 @@ def events_for(ds: Any, code: str, since: str) -> list[dict[str, Any]]:
     def pick(df: pd.DataFrame, col: str = "date") -> pd.DataFrame:
         if df is None or df.empty or "code" not in df.columns:
             return pd.DataFrame()
-        return df[(df["code"] == code) & (df[col].astype(str) >= since)]
+        part = rows_of(df, code)
+        return part[part[col].astype(str) >= since]
 
     for _, r in pick(ds.exright).iterrows():
         cash = r.get("cash_dividend")
@@ -314,17 +316,27 @@ def holders_block(src: dict[str, pd.DataFrame], code: str) -> dict[str, Any] | N
     weeks = int(config.ui().get("holders", {}).get("weeks", 52))
     dates = sorted(part["date"].astype(str).unique())[-weeks:]
 
-    def grid(col: str) -> pd.DataFrame:
-        g = part.pivot_table(index="date", columns="level", values=col, aggfunc="last")
-        return g.reindex(index=dates, columns=[*TDCC_LEVELS, TDCC_TOTAL])
+    at_date = {d: i for i, d in enumerate(dates)}
+    levels = {lv: j for j, lv in enumerate([*TDCC_LEVELS, TDCC_TOTAL])}
+    row = np.array([at_date.get(str(d), -1) for d in part["date"]], dtype=int)
+    col = np.array([levels.get(int(lv), -1) for lv in part["level"]], dtype=int)
+
+    def grid(name: str) -> np.ndarray:
+        """週 × 分級；同一格有多筆時取最後一筆有值的。"""
+        g = np.full((len(dates), len(levels)), np.nan)
+        v = part[name].to_numpy(dtype=float)
+        ok = (row >= 0) & (col >= 0) & np.isfinite(v)
+        g[row[ok], col[ok]] = v[ok]
+        return g
 
     holders, pct, shares = grid("holders"), grid("pct"), grid("shares")
+    n = len(TDCC_LEVELS)
     return {
         "d": dates,
-        "n": [arr(holders[lv].to_numpy(), 0) for lv in TDCC_LEVELS],
-        "p": [arr(pct[lv].to_numpy(), 2) for lv in TDCC_LEVELS],
-        "ts": arr(shares[TDCC_TOTAL].to_numpy(), 0),
-        "th": arr(holders[TDCC_TOTAL].to_numpy(), 0),
+        "n": [arr(holders[:, j], 0) for j in range(n)],
+        "p": [arr(pct[:, j], 2) for j in range(n)],
+        "ts": arr(shares[:, n], 0),
+        "th": arr(holders[:, n], 0),
     }
 
 
@@ -405,8 +417,8 @@ def dividends_for(ds: Any, code: str) -> list[dict[str, Any]]:
     """
     if ds.exright.empty:
         return []
-    ex = ds.exright[ds.exright["code"] == code]
-    notice = ds.exright_notice[ds.exright_notice["code"] == code] if not ds.exright_notice.empty else pd.DataFrame()
+    ex = rows_of(ds.exright, code)
+    notice = rows_of(ds.exright_notice, code) if not ds.exright_notice.empty else pd.DataFrame()
     out = []
     for _, r in ex.iterrows():
         pre, ref, kind = r.get("pre_close"), r.get("ref_price"), text(r.get("kind"))

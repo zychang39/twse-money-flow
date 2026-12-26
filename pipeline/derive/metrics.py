@@ -56,25 +56,22 @@ def as_of_panel(
 
     max_age：超過這麼多個交易日沒有更新就視為缺值（週資料停更時不無限期沿用舊值）。
     """
-    out = pd.DataFrame(np.nan, index=dates, columns=codes)
     if records.empty:
-        return out
-    idx = pd.Index(dates)
-    for code, part in records.sort_values("effective").groupby("code"):
-        if code not in out.columns:
-            continue
-        pos = idx.searchsorted(part["effective"].to_numpy(), side="left")
-        series = pd.Series(np.nan, index=range(len(dates)))
-        updated = pd.Series(np.nan, index=range(len(dates)))
-        for p, v in zip(pos, part[value_col].to_numpy(dtype=float), strict=True):
-            if p < len(dates):
-                series.iloc[p] = v
-                updated.iloc[p] = p
-        filled = series.ffill().to_numpy()
-        if max_age is not None:
-            age = np.arange(len(dates)) - updated.ffill().to_numpy()
-            filled = np.where(age > max_age, np.nan, filled)
-        out[code] = filled
+        return pd.DataFrame(np.nan, index=dates, columns=codes)
+    rec = records.sort_values("effective")
+    row = pd.Index(dates).searchsorted(rec["effective"].to_numpy(), side="left")
+    col = pd.Index(codes).get_indexer(rec["code"])
+    ok = (col >= 0) & (row < len(dates))
+    row, col, val = row[ok], col[ok], rec[value_col].to_numpy(dtype=float)[ok]
+    # 同一格有多筆時留最後一筆（numpy 依序寫入）
+    grid = np.full((len(dates), len(codes)), np.nan)
+    grid[row, col] = val
+    out = pd.DataFrame(grid, index=dates, columns=codes).ffill()
+    if max_age is not None:
+        seen = np.full_like(grid, np.nan)
+        seen[row, col] = row
+        age = np.arange(len(dates))[:, None] - pd.DataFrame(seen).ffill().to_numpy()
+        out = out.mask(age > max_age)
     return out
 
 

@@ -722,7 +722,7 @@ def notify_verdict_changes(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def run_and_write(ev: EvData, out: Any = None, doc: Any = None) -> dict[str, Any]:
-    from pipeline.derive.export import write_json
+    from pipeline.derive.export import write_json, write_json_sized
     from pipeline.evidence import judge, report, strategies
 
     res = evaluate(ev)
@@ -797,7 +797,7 @@ def run_and_write(ev: EvData, out: Any = None, doc: Any = None) -> dict[str, Any
         write_json(out / "screen.json", {"strategies": screen_rows})
         for sid, det in sw["details"].items():
             write_json(out / "evidence" / f"{sid}.json", det)
-        rep["strategies_bytes"] = write_json(out / "strategies.json", lib)
+        rep["strategies_bytes"] = write_json_sized(out / "strategies.json", lib)
     rep["strategies"] = sum(1 for s in lib["strategies"] if s.get("enabled"))
     verdicts: dict[str, int] = {}
     for r in res["rows"]:

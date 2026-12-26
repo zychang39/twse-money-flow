@@ -98,22 +98,25 @@ class DataStore:
         days = [d for d in self.dates(source) if not ((start and d < start) or (end and d > end))]
         if self.cache is None or start or end or not days:
             return self._read_days(source, days)
+        # 過完的年度一年一份、今年過完的月份一月一份；最後一個月的檔案每天都在變，直接讀
+        last = days[-1]
+        parts: dict[str, list[date]] = {}
+        for d in days:
+            parts.setdefault(f"{d:%Y}" if d.year < last.year else f"{d:%Y%m}", []).append(d)
         frames = []
-        last = days[-1].year
-        for year in sorted({d.year for d in days}):
-            part = [d for d in days if d.year == year]
-            if year == last:  # 今年的檔案每天都在變：直接讀
+        for label, part in parts.items():
+            if label == f"{last:%Y%m}":
                 df = self._read_days(source, part)
             else:
                 files = [self.path(source, d) for d in part]
-                df = self.cache.load(source, str(year), files, lambda p=part: self._read_days(source, p))  # type: ignore[misc]
+                df = self.cache.load(source, label, files, lambda p=part: self._read_days(source, p))  # type: ignore[misc]
             if not df.empty:
                 frames.append(df)
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     def _read_days(self, source: str, days: list[date]) -> pd.DataFrame:
         frames = [df for df in (self.read(source, d) for d in days) if df is not None and not df.empty]
-        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+        return share_strings(pd.concat(frames, ignore_index=True)) if frames else pd.DataFrame()
 
     def upsert(self, source: str, d: date, df: pd.DataFrame, keys: Iterable[str]) -> pd.DataFrame:
         """合併寫入（月／年檔）：以 keys 為鍵，新資料覆蓋舊資料。"""
@@ -144,6 +147,15 @@ class DataStore:
         manifest["updated_at"] = datetime.now(TPE).isoformat(timespec="seconds")
         text = json.dumps(manifest, ensure_ascii=False, indent=1, sort_keys=True)
         self.manifest_path.write_text(text + "\n", encoding="utf-8")
+
+
+def share_strings(df: pd.DataFrame) -> pd.DataFrame:
+    """相同的文字共用同一個物件（代號、名稱每天重複），內容不變；十年的行情因此少用一半記憶體。"""
+    for c in df.columns:
+        if isinstance(df[c].dtype, pd.StringDtype):
+            codes, uniques = pd.factorize(df[c])
+            df[c] = uniques.array.take(codes, allow_fill=True)
+    return df
 
 
 def read_csv_gz(path: Path) -> pd.DataFrame:

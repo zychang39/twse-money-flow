@@ -23,19 +23,22 @@ def whale_panels(tdcc: pd.DataFrame, dates: list[str], codes: list[str]) -> dict
     if tdcc.empty:
         return {}
     ind = config.thresholds()["indicators"]["whale"]
-    rows = []
-    for (d, code), part in tdcc.groupby(["date", "code"]):
-        lv = part.set_index("level")["pct"]
-        rows.append(
-            {
-                "date": d,
-                "code": code,
-                "whale_pct": float(lv.reindex(ind["level_1000"]).sum()),
-                "whale400_pct": float(lv.reindex(ind["level_400"]).sum()),
-                "whale800_pct": float(lv.reindex(ind.get("level_800", [14, 15])).sum()),
-            }
-        )
-    w = pd.DataFrame(rows).sort_values(["code", "date"])
+    levels = {
+        "whale_pct": ind["level_1000"],
+        "whale400_pct": ind["level_400"],
+        "whale800_pct": ind.get("level_800", [14, 15]),
+    }
+    keys = pd.MultiIndex.from_frame(tdcc[["date", "code"]].drop_duplicates())
+    need = tdcc[tdcc["level"].isin({lv for lvs in levels.values() for lv in lvs})]
+    wide = need.set_index(["date", "code", "level"])["pct"].unstack("level").reindex(keys).fillna(0.0)
+    w = keys.to_frame(index=False)
+    for col, lvs in levels.items():
+        total = np.zeros(len(w))
+        for lv in lvs:  # 缺的分級當 0
+            if lv in wide.columns:
+                total = total + wide[lv].to_numpy(dtype=float)
+        w[col] = total
+    w = w.sort_values(["code", "date"])
     w["whale_change"] = w.groupby("code")["whale_pct"].diff()
     # M3：顯示層的 400／800 張門檻也預先算好（回測與選股固定用 1,000 張）
     w["whale400_change"] = w.groupby("code")["whale400_pct"].diff()
@@ -43,7 +46,7 @@ def whale_panels(tdcc: pd.DataFrame, dates: list[str], codes: list[str]) -> dict
     # v3 M0-2：與指標效度評估共用同一個生效日定義（訊號日只引用上週以前已公布的週）
     from pipeline.evidence.data import whale_usable_from
 
-    w["effective"] = [whale_usable_from(str(d)) for d in w["date"]]
+    w["effective"] = w["date"].map({d: whale_usable_from(str(d)) for d in w["date"].unique()})
     max_age = int(config.thresholds()["backtest"].get("weekly_max_age_days", 7))
     out = {}
     for col in ("whale_pct", "whale400_pct", "whale800_pct", "whale_change", "whale400_change", "whale800_change"):

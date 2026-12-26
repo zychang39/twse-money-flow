@@ -13,10 +13,11 @@ import gzip
 import json
 import logging
 import math
+import multiprocessing
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -27,6 +28,9 @@ from pipeline.core.normalize import is_common_stock, is_etf
 from pipeline.core.store import DataStore
 from pipeline.derive import dataset as dsmod
 from pipeline.derive.dataset import Dataset
+
+if TYPE_CHECKING:
+    from pipeline.derive.modules import Module, Runner
 
 log = logging.getLogger(__name__)
 SUMMARY_LIMIT_BYTES = 800 * 1024
@@ -50,6 +54,18 @@ def clean(value: Any, digits: int = 4) -> Any:
 
 
 def arr(values: Any, digits: int = 4) -> list[Any]:
+    """clean() 套到每個元素。浮點數陣列（個股檔有上千萬個值）走快速路徑，結果相同。"""
+    if isinstance(values, np.ndarray) and values.dtype == np.float64:
+        isfinite = math.isfinite
+        out: list[Any] = []
+        append = out.append
+        for v in values.tolist():
+            if not isfinite(v):
+                append(None)
+                continue
+            r = round(v, digits)
+            append(int(r) if r.is_integer() and -1e15 < r < 1e15 else r)
+        return out
     return [clean(v, digits) for v in values]
 
 
@@ -153,11 +169,20 @@ def sanitize(obj: Any) -> Any:
     return _sanitize_slow(obj)
 
 
-def write_json(path: Path, obj: Any) -> int:
+def write_json(path: Path, obj: Any) -> None:
+    _write(path, obj)
+
+
+def write_json_sized(path: Path, obj: Any) -> int:
+    """寫檔並回傳壓縮後的大小（壓縮很花時間，只有要用到大小的地方才用這個）。"""
+    return len(gzip.compress(_write(path, obj).encode("utf-8")))
+
+
+def _write(path: Path, obj: Any) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(sanitize(obj), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     path.write_text(payload, encoding="utf-8")
-    return len(gzip.compress(payload.encode("utf-8")))
+    return payload
 
 
 MAX_GZIP = 300 * 1024
@@ -170,7 +195,7 @@ def write_json_split(path: Path, obj: Any, row_keys: list[str] | None = None, li
     for f in path.parent.glob(f"{path.stem}-*.json"):
         if f.stem[len(path.stem) + 1 :].isdigit():
             f.unlink()
-    size = write_json(path, obj)
+    size = write_json_sized(path, obj)
     if size <= limit:
         return size
     data: dict[str, Any] = {ROWS: obj} if isinstance(obj, list) else dict(obj)
@@ -184,9 +209,9 @@ def write_json_split(path: Path, obj: Any, row_keys: list[str] | None = None, li
     base = {key: v for key, v in data.items() if key not in keys}
     base["parts"] = k
     base["part_keys"] = keys
-    total = write_json(path, base)
+    total = write_json_sized(path, base)
     for i in range(k):
-        total += write_json(
+        total += write_json_sized(
             path.parent / f"{path.stem}-{i}.json", {key: data[key][i * step : (i + 1) * step] for key in keys}
         )
     return total
@@ -296,26 +321,59 @@ def publish_summary(rows: list[dict[str, str]], last: int = 20) -> dict[str, Any
 
 # ------------------------------------------------------------------ 主流程
 def build_web(
-    data_dir: Path, out: Path, *, demo: bool = False, previous: Path | None = None, frame_cache: Path | None = None
+    data_dir: Path,
+    out: Path,
+    *,
+    demo: bool = False,
+    previous: Path | None = None,
+    frame_cache: Path | None = None,
+    workers: int = 0,
 ) -> dict[str, Any]:
-    """previous：上一份算好的資料（deploy.yml 取回）；沒變的沿用、某個模組失敗時沿用它的上一版。沒有就全部重算。"""
+    """previous：上一份算好的資料（deploy.yml 取回）；沒變的沿用、某個模組失敗時沿用它的上一版。沒有就全部重算。
+
+    workers：同時算幾個模組（0＝依處理器數量，最多 4；1＝不另開行程）。
+    """
+    from pipeline.derive.modules import Runner
+
     store = DataStore(data_dir, frame_cache)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
+    runner = Runner(out, previous, workers)
     ds = dsmod.load(store)
+    runner.mark("讀檔")
     market_date = ds.last_date
-    generated = datetime.now(TPE).isoformat(timespec="seconds")
     health = build_health(ds, market_date)
     write_json(out / "health.json", health)
+    meta = base_meta(ds, health, market_date, demo)
+    if not market_date:
+        write_json(out / "meta.json", meta)
+        log.warning("沒有收盤行情資料：只輸出 meta 與 health")
+        return {"status": "no_data"}
+
+    from pipeline.derive import history
+    from pipeline.derive.build import build_all
+
+    # M1：指標效度評估用全期間資料，所以在截衍生計算視窗之前開始；跟後面的計算同時進行
+    runner.start(evidence_module(ds, runner.previous))
+    # v3：衍生計算只用最近一段（約 4.5 年）；更早的收盤另存長歷史檔（stocks/{code}.hist.json）
+    full_quotes = history.trim_window(ds)
+    runner.mark("截取視窗")
+    built = build_all(ds, out, runner, full_quotes)
+    report = finish(ds, out, runner, built, meta, demo)
+    runner.close()
+    return report
+
+
+def base_meta(ds: Dataset, health: dict[str, Any], market_date: str | None, demo: bool) -> dict[str, Any]:
     from pipeline.core.calendar import TradingCalendar
 
-    meta: dict[str, Any] = {
-        "generated_at": generated,
+    return {
+        "generated_at": datetime.now(TPE).isoformat(timespec="seconds"),
         "market_date": market_date,
         "demo": demo,
         # E-02：前端與 pipeline 共用同一份交易日曆（證交所休市日曆＋臨時休市日）
-        "calendar": TradingCalendar.from_store(store, ds.manifest).to_json(),
+        "calendar": TradingCalendar.from_store(ds.store, ds.manifest).to_json(),
         "status": "ok" if market_date else "no_data",
         "sources_failed": [s["id"] for s in health["sources"] if s["last_status"] == "failed"],
         # 影響最新資料的異常來源（頁首「N 個資料源異常」只依這份清單與該頁用到的來源判斷）
@@ -326,64 +384,78 @@ def build_web(
         # 2026-10-02 健檢：各資料集最新資料日（前端每個區塊標自己的資料日）
         "asof": health["asof"],
     }
-    if not market_date:
-        write_json(out / "meta.json", meta)
-        log.warning("沒有收盤行情資料：只輸出 meta 與 health")
-        return {"status": "no_data"}
 
-    from pipeline.derive import history
-    from pipeline.derive.build import build_all
 
-    # M1：指標效度評估用全期間資料（在截衍生計算視窗之前）；每次部署重算，資料補齊後自動移除「樣本範圍受限」
-    evidence = build_evidence(ds, out, previous)
-    # v3：衍生計算只用最近一段（約 4.5 年）；更早的收盤另存長歷史檔（stocks/{code}.hist.json）
-    full_quotes = history.trim_window(ds)
-    report = build_all(ds, out, meta)
-    lab = evidence.pop("_signals", None)
-    from pipeline.derive.signals import merge_strategy_signals
-
-    evidence["lab_signals"] = merge_strategy_signals(
-        out, lab, dict(zip(ds.quotes["code"], ds.quotes["name"], strict=True))
-    )
-    report["evidence"] = evidence
-    # M1.2：族群「今日新觸發」檔數（需要 evidence_today.json）
+def finish(
+    ds: Dataset, out: Path, runner: Runner, built: dict[str, Any], meta: dict[str, Any], demo: bool
+) -> dict[str, Any]:
+    """各模組都寫完之後：要用到兩個以上模組輸出的收尾，與 meta.json。"""
     from pipeline.derive.sectors import add_triggers
+    from pipeline.derive.signals import merge_strategy_signals, previous_strategy_signals
 
-    report["sector_triggers"] = add_triggers(out)
+    reports = runner.reports
+    meta.update(built.pop("meta"))
+    lab = reports["evidence"].pop("_signals", None) if "evidence" in reports else None
+    if lab is None and "signals" in reports:  # 評估失敗：策略的歷次觸發沿用前一版
+        lab = previous_strategy_signals(runner.read_previous("signals.json"))
+    if "signals" in reports:
+        names = dict(zip(ds.quotes["code"], ds.quotes["name"], strict=True))
+        reports["signals"]["lab_signals"] = merge_strategy_signals(out, lab, names)
+    # M1.2：族群「今日新觸發」檔數（需要 evidence_today.json）
+    built["sector_triggers"] = add_triggers(out)
     # 2026-10-20：融資增減（每天一個排行檔，可回看；快速部署 build-margin 只重算這一段）
-    from pipeline.derive import margin
-
-    report["margin"] = margin.build(store, out)
-    meta["margin_date"] = report["margin"].get("date")
-    meta.update(report.get("meta", {}))
-    codes = sorted(p.stem for p in (out / "stocks").glob("*.json") if not p.stem.endswith(".hist"))
-    report["long_history"] = history.write_long_history(full_quotes, ds, out, codes)
-    meta["long_history"] = {k: v for k, v in report["long_history"].items() if k in ("files", "first_date")}
+    meta["margin_date"] = runner.meta_or_previous("margin", "margin_date", reports.get("margin", {}).get("date"))
+    long = {k: v for k, v in reports.get("history", {}).items() if k in ("files", "first_date")}
+    meta["long_history"] = runner.meta_or_previous("history", "long_history", long)
     if not demo:
         from pipeline.derive import ai_summary
 
         meta["ai_summary"] = ai_summary.generate(out) is not None
+    if runner.failed:  # 資料健康頁：哪一塊沿用前一版、從哪天起
+        meta["modules"] = runner.failed
+        # 頁首「N 個資料源異常」：用到那一塊的頁面也要提示（前端 lib/health.PAGE_SOURCES）
+        meta["sources_affected"] = [*meta["sources_affected"], *(f"module:{m['id']}" for m in runner.failed)]
     write_json(out / "meta.json", meta)
-    summary_path = out / "summary.json"
-    size = len(gzip.compress(summary_path.read_bytes())) if summary_path.exists() else 0
-    report["summary_gzip_bytes"] = size
+    runner.mark("收尾")
+    size = len(gzip.compress((out / "summary.json").read_bytes()))
     if size > SUMMARY_LIMIT_BYTES:
         log.warning("summary.json gzip %d bytes 超過 800KB", size)
-    return {k: v for k, v in report.items() if k != "meta"}
+    return {
+        **built,
+        "long_history": reports.pop("history", {}),
+        "modules": reports,
+        "failed": runner.failed,
+        "seconds": runner.seconds,
+        "summary_gzip_bytes": size,
+    }
 
 
-def build_evidence(ds: Dataset, out: Path, previous: Path | None = None) -> dict[str, Any]:
+EVIDENCE_OUTPUTS = (
+    "evidence.json",
+    "evidence_today.json",
+    "strategies.json",
+    "screen.json",
+    "evidence_state.json",
+    "evidence/*.json",
+    "strategy/*.json",
+)
+
+
+def evidence_module(ds: Dataset, previous: Path | None = None) -> Module:
     """指標效度評估（M1）→ evidence.json、evidence/{id}.json、strategies.json、screen.json、evidence_today.json。
 
     2026-12-27（M5）：完整評估每週一次（週六起的第一次部署，或評估的程式、設定有變）；平日沿用統計與分級，只重算今天的訊號。
-    完整評估失敗時沿用上一次的統計；連上一次都沒有才寫出空表並記錄原因。
     """
+    from pipeline.derive.modules import Module
     from pipeline.evidence import daily
-    from pipeline.evidence import data as evdata
 
-    today, rules = daily.today_tpe(), daily.rules_fingerprint()
-    try:
+    def run(out: Path) -> dict[str, Any]:
+        from pipeline.evidence import data as evdata
+
+        today, rules = daily.today_tpe(), daily.rules_fingerprint()
         ev = evdata.from_dataset(ds)
+        if multiprocessing.parent_process() is not None:
+            ds.release()
         why = daily.full_reason(previous, today, rules)
         if why is None and previous is not None:
             return daily.refresh(ev, previous, out)
@@ -393,10 +465,8 @@ def build_evidence(ds: Dataset, out: Path, previous: Path | None = None) -> dict
         res = run_and_write(ev, out, None)
         daily.write_state(out, today, rules)
         return {**res, "mode": "full", "why": why}
-    except Exception as exc:  # 評估失敗不影響其他頁面
-        log.exception("指標效度評估失敗")
-        write_json(out / "evidence.json", {"meta": {"error": f"{type(exc).__name__}: {exc}"[:300]}, "rows": []})
-        return {"error": str(exc)[:300]}
+
+    return Module("evidence", "指標效度與策略庫", run, EVIDENCE_OUTPUTS)
 
 
 def is_listed_security(code: str) -> bool:
@@ -414,4 +484,5 @@ __all__ = [
     "text",
     "text_or_none",
     "write_json",
+    "write_json_sized",
 ]

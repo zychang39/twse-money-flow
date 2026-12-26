@@ -332,7 +332,7 @@ def allocation(
     if rm is None or not w:
         return None
     tot = 0.0
-    for k in set(w) | set(wm):
+    for k in sorted(set(w) | set(wm)):
         rs = sector_r.get(k)
         if rs is None:
             continue
@@ -631,7 +631,7 @@ def build(
                         "wm": _r(wm.get(k, 0.0), 1),
                         "d": _r(w.get(k, 0.0) - wm.get(k, 0.0), 1),
                     }
-                    for k in set(w) | set(wm)
+                    for k in sorted(set(w) | set(wm))
                 ),
                 key=lambda x: -float(x["d"] or 0),
             )

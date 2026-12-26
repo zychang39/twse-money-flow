@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pipeline.derive.export import sanitize, write_json
+from pipeline.derive.export import sanitize, write_json, write_json_sized
 
 HEAD = "# 指標效度評估（INDICATOR_EVIDENCE）"
 REF = {"120"}  # 只做參考、不進判定的持有天數（config/evidence.yml horizons_ref）
@@ -377,7 +377,7 @@ def write(res: dict[str, Any], out: Path | None, doc: Path | None) -> dict[str, 
     if out is not None:
         (out / "evidence").mkdir(parents=True, exist_ok=True)
         rows = res["rows"]
-        report["evidence_bytes"] = write_json(out / "evidence.json", {"meta": res["meta"], "rows": rows})
+        report["evidence_bytes"] = write_json_sized(out / "evidence.json", {"meta": res["meta"], "rows": rows})
         for tid, d in res["details"].items():
             write_json(out / "evidence" / f"{tid}.json", sanitize(d))
         if res.get("today"):

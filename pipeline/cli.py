@@ -499,8 +499,17 @@ def cmd_keepalive(args: argparse.Namespace) -> int:
 def cmd_build_web(args: argparse.Namespace) -> int:
     from pipeline.derive.export import build_web
 
-    cache = getattr(args, "evidence_cache", None)
-    report = build_web(Path(args.data_dir), Path(args.out), evidence_cache=Path(cache) if cache else None)
+    report = build_web(
+        Path(args.data_dir),
+        Path(args.out),
+        previous=Path(args.previous) if args.previous else None,
+        frame_cache=Path(args.frame_cache) if args.frame_cache else None,
+        workers=args.workers,
+    )
+    for m in report.get("failed", []):  # GitHub Actions 的執行摘要會顯示
+        print(
+            f"::warning::{m['label']}算不出來，{'沿用前一版' if m['status'] == 'stale' else '沒有資料'}：{m['error']}"
+        )
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0
 
@@ -754,12 +763,9 @@ def build_parser() -> argparse.ArgumentParser:
     web = sub.add_parser("build-web", help="產生前端用衍生資料")
     web.add_argument("--data-dir", default="data")
     web.add_argument("--out", default="web/public/data")
-    web.add_argument(
-        "--evidence-cache",
-        dest="evidence_cache",
-        default="",
-        help="指標效度評估的快取目錄（輸入、程式、設定都沒變就沿用；deploy.yml 以 actions/cache 保存）",
-    )
+    web.add_argument("--previous", default="", help="上一份算好的資料：沒變的沿用，某個模組失敗時沿用它的前一版")
+    web.add_argument("--frame-cache", default="", help="每日檔讀取的快取目錄（只影響速度）")
+    web.add_argument("--workers", type=int, default=0, help="同時算幾個模組（0＝依處理器數量，最多 4）")
     web.set_defaults(func=cmd_build_web)
 
     bm = sub.add_parser("build-margin", help="快速部署：只重算融資增減（margin/*.json）並更新 meta.json")

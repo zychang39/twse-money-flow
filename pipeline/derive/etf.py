@@ -354,8 +354,8 @@ def _pair(etf: str, prev: pd.DataFrame | None, cur: pd.DataFrame, d0: str | None
     )
 
 
-def pair_changes(h: pd.DataFrame) -> pd.DataFrame:
-    """每檔 ETF 每兩次相鄰揭露的變動列（全部歷史；驗證與近 5 日彙總用）。"""
+def pair_changes(h: pd.DataFrame, since: str = "") -> pd.DataFrame:
+    """每檔 ETF 每兩次相鄰揭露的變動列（預設全部歷史，驗證用；since＝只要這天起的揭露，近 5 日彙總用）。"""
     if h is None or h.empty:
         return pd.DataFrame(columns=CHANGE_COLS)
     h = _norm(h)
@@ -364,7 +364,8 @@ def pair_changes(h: pd.DataFrame) -> pd.DataFrame:
         by = {d: g.drop_duplicates("code").set_index("code") for d, g in part.groupby("date")}
         dates = sorted(by)
         for d0, d1 in pairwise(dates):
-            frames.append(_pair(str(etf), by[d0], by[d1], d0, d1))
+            if str(d1) >= since:
+                frames.append(_pair(str(etf), by[d0], by[d1], d0, d1))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=CHANGE_COLS)
 
 
@@ -687,16 +688,15 @@ def stock_summary(h: pd.DataFrame, p: Any, days: int = 5) -> dict[str, dict[str,
     if h is None or h.empty:
         return {}
     mk = Market(p)
-    allp = pair_changes(h)
     latest = holdings_changes(h)
     latest, d_star, _ = latest_changes(latest, mk)
     if d_star is None:
         return {}
     hold = latest[latest["shares"] > 0].groupby("code")["etf"].nunique()
     i_star = mk.row(d_star)
-    recent = allp
+    start = mk.dates[max(0, i_star - days + 1)] if i_star is not None else ""
+    recent = allp = pair_changes(h, start)
     if i_star is not None and not allp.empty:
-        start = mk.dates[max(0, i_star - days + 1)]
         recent = allp[(allp["date"] >= start) & (allp["date"] <= d_star) & allp["kind"].isin(ACTIVE_KINDS)]
     net: dict[str, float] = {}
     for r in recent.itertuples():
@@ -705,7 +705,7 @@ def stock_summary(h: pd.DataFrame, p: Any, days: int = 5) -> dict[str, dict[str,
             continue
         net[str(r.code)] = net.get(str(r.code), 0.0) + float(r.trade_shares) * px
     out: dict[str, dict[str, Any]] = {}
-    for code in set(hold.index.astype(str)) | set(net):
+    for code in sorted(set(hold.index.astype(str)) | set(net)):
         v = net.get(code, 0.0)
         avg = mk.avg_value(code, d_star)
         out[code] = {

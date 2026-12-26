@@ -14,7 +14,7 @@ from pipeline.core import config
 from pipeline.core.normalize import is_common_stock, is_etf
 from pipeline.derive import backtest as bt
 from pipeline.derive import envhist
-from pipeline.derive.export import clean, text, write_json, write_json_split
+from pipeline.derive.export import arr, clean, text, write_json, write_json_split
 
 log = logging.getLogger(__name__)
 
@@ -185,7 +185,7 @@ def preset_backtests(ds: Any, p: Any, mp: Any, sc: dict[str, pd.DataFrame], out:
 
 
 def _round(a: np.ndarray, digits: int) -> list[Any]:
-    return [[clean(v, digits) for v in row] for row in a]
+    return [arr(row, digits) for row in a]
 
 
 def custom_panel(

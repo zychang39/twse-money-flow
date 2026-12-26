@@ -130,6 +130,7 @@ def test_workflows_keep_every_check_and_pin_actions():
     shards = ci["jobs"]["e2e"]["strategy"]["matrix"]["shard"]
     assert shards == list(range(1, len(shards) + 1)) and f"/{len(shards)}" in runs  # 每一份都有跑
     assert set(ci["jobs"]["mark"]["needs"]) == {"python", "site", "web", "e2e", "audit"}  # 全部通過才做記號
-    for name in ("ci.yml", "deploy.yml"):
-        for ref in re.findall(r"uses: (actions/\S+)", (WORKFLOWS / name).read_text(encoding="utf-8")):
+    setup = WORKFLOWS.parent / "actions" / "setup-web" / "action.yml"
+    for path in (WORKFLOWS / "ci.yml", WORKFLOWS / "deploy.yml", WORKFLOWS / "data.yml", setup):
+        for ref in re.findall(r"uses: (actions/\S+)", path.read_text(encoding="utf-8")):
             assert re.search(r"@[0-9a-f]{40}$", ref), ref

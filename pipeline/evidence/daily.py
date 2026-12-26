@@ -94,7 +94,7 @@ def _read(path: Path) -> Any:
 
 def refresh(ev: EvData, prev: Path, out: Path) -> dict[str, Any]:
     """沿用 prev 的統計與分級，重算今天的訊號，寫到 out。回傳與完整評估相同形狀的摘要（含訊號追蹤用的 _signals）。"""
-    from pipeline.derive.export import write_json
+    from pipeline.derive.export import write_json, write_json_sized
 
     t0 = time.monotonic()
     copy_previous(prev, out)
@@ -108,7 +108,7 @@ def refresh(ev: EvData, prev: Path, out: Path) -> dict[str, Any]:
     H = int(c["primary_horizon"])
     j = judge.jcfg(c)
     today_tests = _today_tests(tests, rows, ev, uni, H)
-    masks = _strategy_masks(lib, tests, ev, f, uni, mk, c)
+    masks = _strategy_masks(lib, tests, rows, ev, f, uni, mk, c)
     signals = _refresh_library(lib, masks, {k: t.basis for k, t in tests.items()}, ev, mk, uni)
     listed = [s for s in lib["strategies"] if s.get("enabled")]
     window = int(j["trigger_window"])
@@ -134,7 +134,7 @@ def refresh(ev: EvData, prev: Path, out: Path) -> dict[str, Any]:
         if row["id"] in masks:
             row.update(periods.screen_now(ctx, masks[row["id"]], int(j["horizon"])))
     write_json(out / "screen.json", screen)
-    size = write_json(out / "strategies.json", lib)
+    size = write_json_sized(out / "strategies.json", lib)
     log.info("指標效度：沿用 %s 的統計，只重算今日訊號（%.0f 秒）", _state_day(out), time.monotonic() - t0)
     return {
         "mode": "daily",
@@ -154,6 +154,13 @@ def _state_day(out: Path) -> str:
     return str(_read(out / STATE).get("full_on"))
 
 
+def _main_mask(t: catalog.Test, row: dict[str, Any]) -> np.ndarray | None:
+    """主結果的訊號：固定參數的指標看 main；有參數格的看上一次完整評估選出的那一格。"""
+    if row.get("param") and t.grid:
+        return next((cell.mask for cell in t.grid if cell.key == row["param"]), None)
+    return t.variants["main"][1] if "main" in t.variants else None
+
+
 def _today_tests(
     tests: dict[str, catalog.Test], rows: dict[str, dict[str, Any]], ev: EvData, uni: np.ndarray, H: int
 ) -> dict[str, Any]:
@@ -164,13 +171,16 @@ def _today_tests(
         if t is None or t.kind != "event" or row.get("verdict") not in (verdict.VALID, verdict.ENV):
             continue
         res = {"grid": {"chosen": row["param"]} if row.get("param") else None}
-        out[tid] = run.stock_states(t, res, t.variants["main"][1], ev, uni, 25 if t.data == "revenue" else H)
+        mask = _main_mask(t, row)
+        if mask is not None:
+            out[tid] = run.stock_states(t, res, mask, ev, uni, 25 if t.data == "revenue" else H)
     return out
 
 
 def _strategy_masks(
     lib: dict[str, Any],
     tests: dict[str, catalog.Test],
+    rows: dict[str, dict[str, Any]],
     ev: EvData,
     f: dict[str, Any],
     uni: np.ndarray,
@@ -186,7 +196,9 @@ def _strategy_masks(
             if spec and swing.period_start(spec, ev, f, uni, c) is not None:
                 out[s["id"]] = swing.signal_mask(spec, ev, f, uni, mk, dict(spec.get("params") or {}))
         elif s.get("test") in tests:
-            out[s["id"]] = tests[s["test"]].variants["main"][1]
+            mask = _main_mask(tests[s["test"]], rows.get(s["test"]) or {})
+            if mask is not None:
+                out[s["id"]] = mask
     return out
 
 
