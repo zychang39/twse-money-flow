@@ -20,7 +20,7 @@ import { type DiagModel, cardDone, diagModel, expectSentence, reverseView } from
 import { BIZ_LABEL, type BizType, VERDICT_TEXT, type Verdict, breakerHit } from '../../lib/research/roic';
 import { ok } from '../../lib/research/score';
 import { type CardState, DEFAULT_RULES, type ResearchState, type VerdictKey } from '../../lib/research/state';
-import { p1, pp, yi } from '../../lib/research/text';
+import { p1, pp, span1, yi } from '../../lib/research/text';
 import type { ResearchStock } from '../../lib/research/types';
 import { navigate, useRoute } from '../../router';
 import type { PoolData } from './Pool';
@@ -213,7 +213,7 @@ function PricePane({ m, s, card, patch, rules }: { m: DiagModel; s: ResearchStoc
           <p>隱含成長由 EV＝NOPAT ×（1＋g）×（1 − g ÷ RONIC）÷（r − g）解出 g；r 固定用 {fmtNum(rules.capitalCost * 100, 0)}%（示意），RONIC（新投資的報酬率）用幾個假設各解一次，寫成區間。它很敏感，只用來跟近三年的營收成長對照方向。</p>
           <p>近三年營收年複合成長率沒有扣除併購與匯率，不是有機成長；有機成長可以自己查了手填。這裡只說方向，不說便宜或貴。</p>
         </>}>
-        <Conclusion testid="diag-price-concl">{gs.length ? `隱含成長 ${p1(Math.min(...gs.map((x) => x.g as number)))}–${p1(Math.max(...gs.map((x) => x.g as number)))}` : '資料不足：解不出隱含成長'}</Conclusion>
+        <Conclusion testid="diag-price-concl">{gs.length ? `隱含成長 ${span1(Math.min(...gs.map((x) => x.g as number)), Math.max(...gs.map((x) => x.g as number)))}` : '資料不足：解不出隱含成長'}</Conclusion>
         <List testid="diag-price-rows">
           <Row label="企業價值" sub={`市值 ${yi(s.mcap)}＋淨負債`} value={yi(m.ev)} />
           <Row label="企業價值 ÷ 投入資本" value={ok(m.evIc) ? `${fmtNum(m.evIc, 1)} 倍` : '資料不足'} />
@@ -381,7 +381,7 @@ export function diagSummary(s: ResearchStock | null, research: ResearchState | n
   if (!s || s.status !== 'ok') return null;
   const m = diagModel(s, research?.cards[s.code], research?.rules ?? DEFAULT_RULES);
   if (!m.latest || !ok(m.latest.roic)) return null;
-  const range = m.range ? `（區間 ${p1(m.range.lo)}–${p1(m.range.hi)}）` : '';
+  const range = m.range ? `（區間 ${span1(m.range.lo, m.range.hi)}）` : '';
   const peer = m.pos.rank !== null && m.pos.n >= 5 ? `・同業 ${m.pos.n} 家中第 ${fmtNum(m.pos.rank, 0)}` : '・同業不足 5 家';
   return { m, title: `標準化 ROIC ${p1(m.latest.roic)}${range}${peer}` };
 }

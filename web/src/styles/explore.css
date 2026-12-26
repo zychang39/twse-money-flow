@@ -99,4 +99,4 @@
 
 .pair-tabs { min-width: 9rem; }
 /* 卡片、按鈕下方緊接的說明文字：留 12px */
-.ui-card + .ds-line, .ui-btn + .ds-line, .ui-list + .ds-line { margin-top: var(--s-3); }
+.ui-card + .ds-line, .ui-btn + .ds-line, .ui-list + .ds-line, .ui-sec + .ds-line { margin-top: var(--s-3); }

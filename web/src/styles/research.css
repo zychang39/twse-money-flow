@@ -86,7 +86,7 @@
 .g3-seg.s2 { background: var(--d-band); color: var(--text-1); box-shadow: inset 0 0 0 1px var(--d-3); }
 .g3 .g3-row { display: grid; grid-template-columns: 5.25em minmax(0, 1fr) 6.25em; column-gap: var(--row-gap); row-gap: var(--s-1); align-items: center; }
 .g3-name { white-space: nowrap; }
-.g3-v { text-align: right; white-space: nowrap; }
+.g3-v, .g3-v.ui-num { text-align: right; white-space: normal; }
 .g3-sub { grid-column: 1 / -1; }
 .g3-track { position: relative; display: block; height: 0.75rem; border-radius: var(--r-xs); background: var(--surface-2); overflow: hidden; }
 .g3-track i { position: absolute; top: 0; bottom: 0; }

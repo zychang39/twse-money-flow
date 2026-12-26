@@ -7,7 +7,8 @@
   background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--card-edge); color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .co-cell:active { transform: scale(0.98); }
-.co-v { font-size: var(--fs-concl); line-height: var(--lh-concl); font-weight: var(--fw-semibold); white-space: nowrap; }
+.co-v { font-size: var(--fs-concl); line-height: var(--lh-concl); font-weight: var(--fw-semibold); overflow-wrap: normal; }
+.co-v.ui-num { white-space: normal; }
 .co-sub { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ui-row.co-clash { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
 .co-clash strong { font-weight: var(--fw-medium); }

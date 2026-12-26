@@ -7,7 +7,7 @@ import { fmtNum } from '../../lib/format';
 import type { DiagModel } from '../../lib/research/diag';
 import { ok } from '../../lib/research/score';
 import type { Rules } from '../../lib/research/state';
-import { p1, pp, x2, yi } from '../../lib/research/text';
+import { p1, pp, span1, x2, yi } from '../../lib/research/text';
 import type { ResearchStock } from '../../lib/research/types';
 import { barScale } from '../../lib/tailwind';
 import { BarRow } from '../BarRows';
@@ -29,7 +29,7 @@ export function StdSection({ m, s }: { m: DiagModel; s: ResearchStock }) {
         <p>有效稅率＝所得稅費用 ÷ 稅前淨利。稅前淨利小於等於 0、或稅率落在 0–40% 以外時，改用近 5 年有效稅率的中位數，並在這裡註記（實作決定）。</p>
         <p>同一家公司換口徑可以差一倍，所以下面「這個數字是真的嗎」把幾個同樣合理的調整各算一次，寫成區間。分子、分母用了哪些科目，都列在這裡。</p>
       </>}>
-      <Conclusion testid="diag-std-concl">{ok(std) ? `標準化 ROIC ${p1(std)}${m.range ? `（區間 ${p1(m.range.lo)}–${p1(m.range.hi)}）` : ''}` : '資料不足：算不出標準化 ROIC'}</Conclusion>
+      <Conclusion testid="diag-std-concl">{ok(std) ? `標準化 ROIC ${p1(std)}${m.range ? `（區間 ${span1(m.range.lo, m.range.hi)}）` : ''}` : '資料不足：算不出標準化 ROIC'}</Conclusion>
       {fy && lp ? (
         <>
           <p class="wind-pile-h ui-foot"><strong>分子</strong><span class="ui-muted">・稅後營業利益（NOPAT）</span></p>
@@ -66,7 +66,7 @@ export function ChecksSection({ m, children, compact = false }: { m: DiagModel; 
         <p>超額現金：另算一版不扣（把全部現金留在分母）當反例。商譽：分母扣掉商譽與併購取得的無形資產再算一版。租賃：把租賃負債加進分母。設備老舊：累計折舊占固定資產毛額明顯高於同業中位數（高 10 個百分點以上）時，分母改用毛額。無形資產：只對無形資產密集型做，研發費用以 5 年直線攤銷資本化（可改 3 年看差異）。在建工程（延伸）：未完工程占投入資本 20% 以上時，分母扣掉它。</p>
         <p>固定資產毛額、累計折舊、未完工程在財報附註。抓不到的公司顯示「資料不足」，可以自己查年報後手動輸入；不拿估計值頂替。</p>
       </>}>
-      <Conclusion testid="diag-range">{m.range ? `調整後 ${p1(m.range.lo)}–${p1(m.range.hi)}` : '資料不足'}</Conclusion>
+      <Conclusion testid="diag-range">{m.range ? `調整後 ${span1(m.range.lo, m.range.hi)}` : '資料不足'}</Conclusion>
       <p class="wind-legend ui-foot ui-muted" data-audit-skip=""><span><i class="wk wk-zero" aria-hidden="true" />0%</span><span><i class="wk wk-mkt" aria-hidden="true" />標準化 {p1(std)}</span></p>
       <List class="attr-bars wind-bars" testid="diag-version-rows">
         {(compact ? applied : m.versions).map((v) => (
@@ -80,7 +80,7 @@ export function ChecksSection({ m, children, compact = false }: { m: DiagModel; 
         {m.versions.filter((v) => v.note).map((v) => <Row key={v.key} label={v.label} subWide sub={v.note} />)}
       </List>}
       <List testid="diag-three-lines">
-        <Row label="調整後區間" value={m.range ? `${p1(m.range.lo)}–${p1(m.range.hi)}` : '資料不足'} />
+        <Row label="調整後區間" value={m.range ? span1(m.range.lo, m.range.hi) : '資料不足'} />
         <Row label="影響最大的一項" sub={top && ok(top.delta) ? `移動 ${pp(top.delta)}` : undefined} value={top ? top.label : '—'} />
         <Row label="事實" subWide sub={top && ok(top.delta) && ok(std) ? `標準化 ${p1(std)}；${top.label}之後是 ${p1(top.roic)}。` : '可以比較的版本不足。'} />
       </List>

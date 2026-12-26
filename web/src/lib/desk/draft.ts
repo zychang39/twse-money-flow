@@ -8,7 +8,7 @@ import { GARP, GV_TEXT, type GarpKey, layerText, paidPhrase, paidText, yearsText
 import { VERDICT_TEXT, latestPoint, roicSeries } from '../research/roic';
 import { momentumNet, ok, peDiscount } from '../research/score';
 import type { PoolView } from '../research/state';
-import { p0, p1, pp } from '../research/text';
+import { span1, p0, p1, pp } from '../research/text';
 import type { ResearchStock } from '../research/types';
 import { windLabel } from '../tailwind';
 import type { Cand, Tier } from './list';
@@ -77,7 +77,7 @@ function market(c: CompanyModel): string {
   const parts = [
     ok(pe) ? `本益比 ${n1(pe)} 倍${d === null ? '' : `，比自己五年中位數${d >= 0 ? '高' : '低'} ${p0(Math.abs(d))}`}` : c.kind === 'ok' ? '近四季虧損，沒有本益比' : null,
     c.r?.layers && c.r.layers.growth > 0 ? `價格有 ${p0(c.r.layers.growth)} 付給成長` : c.r?.layers ? '價格沒有付給成長' : null,
-    c.r && paidText(c.r) ? (c.r.lo === null ? paidPhrase(c.r) : `要求未來 ${c.r.assume.years} 年每年成長${/^\d/.test(paidText(c.r)!) ? ' ' : ''}${paidText(c.r)}`) : null,
+    c.r && paidText(c.r) ? (c.r.lo === null ? paidPhrase(c.r) : `要求未來 ${c.r.assume.years} 年每年成長${/^[\d−]/.test(paidText(c.r)!) ? ' ' : ''}${paidText(c.r)}`) : null,
     c.kind === 'fin' && ok(c.v?.pb) ? `股價淨值比 ${c.v!.pb!.toFixed(2)} 倍` : null,
   ].filter(Boolean);
   return parts.length ? `${parts.join('；')}。` : '價格的數字還不夠，寫不出市場的看法。';
@@ -204,7 +204,7 @@ export function handoff(c: CompanyModel, item: DeskItem | undefined, d: Draft, a
     { k: '風格與類股狀態', v: `${v?.styleKey ? `${STYLE_LABEL[v.styleKey]} ${windLabel(v.styleState)}` : '風格資料不足'}、${v?.sector ? `${v.sector} ${windLabel(v.sectorState)}${v.led ? '（權值股帶動）' : ''}` : '沒有類股指數'}` },
     { k: 'QMV', v: a.cand && ok(a.cand.total) ? `綜合 ${n1(a.cand.total)}（品質 ${n1(a.cand.q ?? 0)}・動能 ${n1(a.cand.m ?? 0)}・估值 ${n1(a.cand.v ?? 0)}）` : '不在這個月的候選裡，沒有分數' },
     { k: '動能扣掉類股', v: net === null ? '價格或類股資料不足' : `${pp(c.metric!.rel12)} 減 ${pp(c.metric!.sectorRel12)}，等於 ${pp(net)}` },
-    { k: 'ROIC 診斷', v: m?.latest ? `${m.range ? `區間 ${p1(m.range.lo)}–${p1(m.range.hi)}` : p1(m.latest.roic)}\n水準過底線：${VERDICT_TEXT[m.verdicts.level]}\n方向向上：${VERDICT_TEXT[m.verdicts.direction]}\n沒有低效擴張：${VERDICT_TEXT[m.verdicts.expansion]}` : c.kind === 'fin' ? `金融業不看 ROIC；近 3 年 ROE ${ok(c.v?.roe3) ? p1(c.v!.roe3) : '資料不足'}` : '完整財報補抓中' },
+    { k: 'ROIC 診斷', v: m?.latest ? `${m.range ? `區間 ${span1(m.range.lo, m.range.hi)}` : p1(m.latest.roic)}\n水準過底線：${VERDICT_TEXT[m.verdicts.level]}\n方向向上：${VERDICT_TEXT[m.verdicts.direction]}\n沒有低效擴張：${VERDICT_TEXT[m.verdicts.expansion]}` : c.kind === 'fin' ? `金融業不看 ROIC；近 3 年 ROE ${ok(c.v?.roe3) ? p1(c.v!.roe3) : '資料不足'}` : '完整財報補抓中' },
     { k: '價格的三層', v: r?.layers ? `${layerText(r.layers)}${r.rdLayers ? `；研發資本化 ${layerText(r.rdLayers)}` : ''}` : x?.why.all ?? x?.why.ev ?? x?.why.paid ?? '不適用或資料不足' },
     { k: '三個成長率', v: r && x ? `付了 ${paidText(r) ?? '算不出來'}、做到 ${ok(x.organic ?? x.total) ? p1(x.organic ?? x.total) : '資料不足'}${x.organicKind === 'acq' ? '（含併購）' : ''}、養得起 ${x.noCapital ? '不需外部資金' : ok(x.sustain) ? p1(x.sustain) : '資料不足'}${yearsText(r) ? `；要維持 ${yearsText(r)}` : ''}` : '不適用或資料不足' },
     { k: '成長判定', v: `成長做得到：${st('paid')}\n成長養得起：${st('afford')}\n成長有價值：${st('quality')}` },

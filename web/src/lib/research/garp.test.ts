@@ -25,6 +25,7 @@ describe('成長對不對得起價格：課程範例（與 pipeline 共用驗收
     expect([r.verdicts.paid, r.verdicts.afford, r.verdicts.quality]).toEqual(a.verdicts);
     expect(paidText(r)).toBe('5.6%–7.7%');
     expect(yearsText(r)).toBe('4–8 年');
+    expect(paidText({ lo: -0.173, hi: -0.164, over: false })).toBe('−17.3% 到 −16.4%');
   });
   it('範例 B：價格要求高過做到的、做到的高過養得起的', () => {
     const sustain = b.incremental * b.reinvest;

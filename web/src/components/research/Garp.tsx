@@ -4,7 +4,7 @@
  */
 import { ok } from '../../lib/research/score';
 import { type GV, GV_TEXT, type GarpInputs, type GarpKey, type GarpResult, GARP, type Layers, ORGANIC_NOTE, paidPhrase, paidText, yearsText } from '../../lib/research/garp';
-import { NO_DATA, p0, p1, yi } from '../../lib/research/text';
+import { same3, NO_DATA, p0, p1, yi } from '../../lib/research/text';
 import { Conclusion } from '../kit';
 import { List, Row, Section, Tag } from '../ui';
 
@@ -147,7 +147,7 @@ export function GarpVerdicts({ r, x, mine, onOpen }: { r: GarpResult; x: GarpInp
         <p>不給總評。三項都過，只代表成長沒有明顯對不起價格；不過或落在邊界也不用淘汰，它告訴你這家公司該先研究什麼。</p>
         <p>右邊是參考判定，由規則產生。{onOpen ? '點一列可以填自己的判定與依據，不填也可以。' : ''}低效擴張：資本成長在同業最快的三成，而 ROIC 三年下滑。</p>
       </>}>
-      <Conclusion testid="garp-verdict-concl">{GARP_RULES.map((k) => GV_TEXT[r.verdicts[k.key]]).join('・')}</Conclusion>
+      <Conclusion testid="garp-verdict-concl">{same3(GARP_RULES.map((k) => GV_TEXT[r.verdicts[k.key]]))}</Conclusion>
       <List tags chev={!!onOpen} testid="garp-verdict-rows">
         {GARP_RULES.map((k) => (
           <Row key={k.key} label={k.title} subWide onClick={onOpen ? () => onOpen(k.key) : undefined} testid={`garp-verdict-${k.key}`} tag={gvTag(r.verdicts[k.key])}

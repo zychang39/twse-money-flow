@@ -7,7 +7,7 @@ import cfg from '../../../../config/garp.yml';
 import { type DiagModel } from './diag';
 import { cagr, incremental, investedCapital, nopatOf } from './roic';
 import { type N, ok } from './score';
-import { p0, p1 } from './text';
+import { p0, p1, span1 } from './text';
 import type { ResearchStock } from './types';
 import type { GarpFile } from '../../data/schema.gen';
 
@@ -279,7 +279,7 @@ export const rowPaid = (r: GarpRow): string | null => paidText({ lo: r.lo, hi: r
 export function paidText(r: Pick<GarpResult, 'lo' | 'hi' | 'over'>): string | null {
   if (r.lo === null) return r.over ? '撐不起' : null;
   if (r.over) return `至少 ${p1(r.lo)}`;
-  return r.hi !== null && r.hi - r.lo >= 0.0005 ? `${p1(r.lo)}–${p1(r.hi)}` : p1(r.lo);
+  return r.hi !== null && r.hi - r.lo >= 0.0005 ? span1(r.lo, r.hi) : p1(r.lo);
 }
 /** 「價格要求 5.6%–7.7%」「價格要求至少 14.6%」「再高的成長也撐不起現在的價格」 */
 export function paidPhrase(r: Pick<GarpResult, 'lo' | 'hi' | 'over'>): string {
