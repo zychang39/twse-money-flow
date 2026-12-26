@@ -19,4 +19,17 @@ test.describe('資料狀態頁', () => {
     await page.goto('./#/');
     await expect(page.locator('a[href="#/me/data"]').first()).toBeVisible();
   });
+
+  test('某一塊沿用前一版：資料健康頁寫明是哪一塊、內容停在哪一天', async ({ page }) => {
+    await page.route('**/data/meta.json*', async (route) => {
+      const json = await (await route.fetch()).json();
+      const modules = [{ id: 'calendar', label: '行事曆', status: 'stale', asof: '2026-09-23', error: "KeyError: 'code'" }];
+      await route.fulfill({ json: { ...json, modules, sources_affected: ['module:calendar'] } });
+    });
+    await page.goto('./#/me/health');
+    const box = page.getByTestId('stale-modules');
+    await expect(box).toContainText('行事曆');
+    await expect(box).toContainText('顯示的是 9/23 的內容');
+    await expect(page.getByText(/沿用前一版 1/)).toBeVisible();
+  });
 });

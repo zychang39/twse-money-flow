@@ -33,7 +33,8 @@
       ▼
 [data 分支] raw/{來源}/{YYYY}/{YYYYMMDD}.csv.gz + manifest.json
       │
-[deploy.yml] python -m pipeline build-web → web/public/data/*.json（衍生：還原價、指標、分數、回測）
+[deploy.yml] 前端與資料分開打包、發布時組起來；算法沒變就沿用上次的資料（pipeline/deploy.py；退回：rollback=previous）
+      python -m pipeline build-web → web/public/data/*.json（衍生：還原價、指標、分數；完整回測每週一次）
       ▼
 [GitHub Pages] web/dist（Vite build，base=/twse-money-flow/）
 ```
@@ -80,6 +81,7 @@ npm run e2e          # Playwright 冒煙測試（需先 build）
 - 解析器一律用 `frame_from_fields` 的「別名＋必要／選用欄位」：必要欄位缺少才失敗，其他欄位缺少時補空值並記錄格式變動警告（manifest → 資料健康頁「相容模式」）。
 - 新資料源：先抓真實樣本（本機可連就 curl；連不到就改 `tests/fixtures/capture-list.txt` 並 push，Actions 會抓回），依真實格式寫 parser 與測試，並更新 `docs/DATA_SOURCES.md`。
 - 實測失敗的資料源：在文件與 UI 標示「資料源待處理」，不要卡住。
+- 新的輸出檔要登記在 `pipeline/derive/build.py` 的 `output_modules`（id、白話名稱、負責的檔案）：一塊失敗只沿用那一塊的前一版。
 - 不放任何密鑰；依賴版本鎖定（`requirements*.txt` 用 `==`，npm 用 lockfile + 精確版本）。
 - 不確定時自行做合理決定並寫入 `docs/DECISIONS.md`。
 - 回測與指標一律使用還原價；嚴禁前視偏差（T 日收盤後訊號，T+1 開盤進場）。

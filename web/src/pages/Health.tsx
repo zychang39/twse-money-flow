@@ -10,7 +10,7 @@ import { useAsync } from '../hooks';
 import { loadHealth, loadMeta } from '../data/api';
 import type { HealthSource } from '../data/types';
 import { InferredEvents } from '../components/InferredEvents';
-import { describeSource, healthConclusion, type HealthTone } from '../lib/health';
+import { describeModule, describeSource, healthConclusion, type HealthTone } from '../lib/health';
 
 const TIER_LABEL: Record<string, string> = { core: '核心', advanced: '進階', optional: '選配' };
 const DOT: Record<HealthTone, 'green' | 'red' | 'gray'> = { ok: 'green', compat: 'gray', wait: 'gray', risk: 'red' };
@@ -37,7 +37,7 @@ export default function Health() {
   return (
     <div class="page">
       <TopBar back="/" avatar={false} />
-      <PageTitle title="資料健康" sub={health.data ? healthConclusion(health.data.sources) : undefined} />
+      <PageTitle title="資料健康" sub={health.data ? healthConclusion(health.data.sources, meta.data?.modules) : undefined} />
       {/* 各資料集各自的資料日（「市場最新交易日」只是收盤行情的日期） */}
       <AsOf keys={['quotes', 'insti', 'credit', 'valuation', 'tdcc', 'etf_holdings', 'revenue', 'financials', 'taifex']} />
       {health.error ? <ErrorState error={health.error} /> : null}
@@ -56,6 +56,25 @@ export default function Health() {
             </List>
             <Card><div class="ui-foot ui-muted"><AppVersion /></div></Card>
           </Section>
+          {meta.data?.modules?.length ? (
+            <Section title="沿用前一版的部分">
+              <div class="list" data-testid="stale-modules">
+                {meta.data.modules.map((m) => (
+                  <div key={m.id} class="list-item" style={{ alignItems: 'flex-start' }}>
+                    <span class="light-dot red" aria-hidden="true" />
+                    <div class="grow" style={{ minWidth: 0 }}>
+                      <div class="body">{m.label}</div>
+                      <div class="caption risk w5">{describeModule(m)}</div>
+                      <details class="tech">
+                        <summary>詳細資訊</summary>
+                        <div class="caption mono" style={{ overflowWrap: 'anywhere' }}>{m.error}</div>
+                      </details>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          ) : null}
           {(['core', 'advanced', 'optional'] as const).map((tier) => (
             <Section key={tier} title={`${TIER_LABEL[tier]}資料`}>
               <div class="list">
