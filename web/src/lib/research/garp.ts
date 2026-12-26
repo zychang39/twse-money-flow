@@ -275,12 +275,18 @@ export const rowPaid = (r: GarpRow): string | null => paidText({ lo: r.lo, hi: r
 
 // ---------------------------------------------------------------- 文字
 
-/** 付了多少：一段文字（區間、或「超過 X%」） */
+/** 付了多少（數值欄用的短寫）：「5.6%–7.7%」「至少 14.6%」「撐不起」；算不出來 → null。完整句子用 paidPhrase */
 export function paidText(r: Pick<GarpResult, 'lo' | 'hi' | 'over'>): string | null {
-  if (r.lo === null) return r.over ? '再高的成長也撐不起現在的價格' : null;
+  if (r.lo === null) return r.over ? '撐不起' : null;
   if (r.over) return `至少 ${p1(r.lo)}`;
   return r.hi !== null && r.hi - r.lo >= 0.0005 ? `${p1(r.lo)}–${p1(r.hi)}` : p1(r.lo);
 }
+/** 「價格要求 5.6%–7.7%」「價格要求至少 14.6%」「再高的成長也撐不起現在的價格」 */
+export function paidPhrase(r: Pick<GarpResult, 'lo' | 'hi' | 'over'>): string {
+  const t = paidText(r);
+  return !t ? '算不出價格要求的成長' : /^\d|^−/.test(t) ? `價格要求 ${t}` : t.startsWith('至少') ? `價格要求${t}` : '再高的成長也撐不起現在的價格';
+}
+
 /** 做到多少的標籤 */
 export const ORGANIC_NOTE: Record<NonNullable<GarpInputs['organicKind']>, string> = {
   none: '期間沒有併購支出，總成長就是有機成長（未扣匯率）',

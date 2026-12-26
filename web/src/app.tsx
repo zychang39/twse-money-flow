@@ -59,6 +59,7 @@ const Glossary = lazy(() => import('./pages/Glossary'));
 const Gallery = lazy(() => import('./pages/Gallery'));
 const MomentumFlow = lazy(() => import('./momentum/pages/MomentumFlow'));
 const VincentScreen = lazy(() => import('./pages/vincent/Screen'));
+const Company = lazy(() => import('./pages/company/Company'));
 const VincentCompany = lazy(() => import('./pages/vincent/Company'));
 
 function Page({ parts }: { parts: string[] }) {
@@ -87,6 +88,8 @@ function Page({ parts }: { parts: string[] }) {
         default: return <Placeholder title="找不到頁面" back={`/stock/${b}`} />;
       }
     }
+    // 公司研究的一家公司（2026-12-27）：從公司研究的名單、個股頁進入
+    case 'company': return b ? <Company code={normCode(b)} /> : <Placeholder title="找不到頁面" back="/explore" />;
     case 'explore':
       switch (b) {
         case undefined: return <Explore />;

@@ -162,6 +162,8 @@ export const loadAttrTags = () => getJson<import('./types').AttrTags>('attributi
 export const loadResearchMetrics = () => getJson<import('../lib/research/types').ResearchMetrics>('research/metrics.json').catch(() => null);
 /** 研究流程第一階段：診斷卡用的年度科目與同業；這一檔沒有檔案 → null */
 /** 第 6 則：成長對不對得起價格（全市場一份）；還沒有這個檔 → null */
+/** 公司研究的警訊（全市場一份） */
+export const loadCompanyFlags = () => getJson<import('../lib/company/flags').FlagsFile>('company/flags.json').catch(() => null);
 export const loadGarp = () => getJson<import('../lib/research/garp').GarpFile>('research/garp.json').catch(() => null);
 export const loadResearchStock = (code: string) => getJson<import('../lib/research/types').ResearchStock>(`research/${encodeURIComponent(code)}.json`).catch((e: unknown) => {
   if (isNotFound(e)) return null;

@@ -413,10 +413,11 @@ def build(
     transfers: pd.DataFrame | None,
     out: Path | None,
     codes: Sequence[str] | None = None,
+    keep: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """寫出 vincent/screen.json 與 vincent/{代號}.json，回傳覆蓋率統計。"""
+    """寫出 vincent/screen.json 與 vincent/{代號}.json，回傳覆蓋率統計。keep：把每檔的指標帶回給公司研究的警訊用。"""
     from pipeline.core.normalize import is_common_stock
-    from pipeline.derive.export import write_json, write_json_split
+    from pipeline.derive.export import Reasons, write_json, write_json_split
 
     cfg = settings()
     rule = funds.rule
@@ -511,15 +512,10 @@ def build(
         if v["peer_roic3"] is None:
             why["peer_roic3"] = WHY_FIN if r["fin"] else "同業有 ROIC 的不到 5 家"
 
-    reasons: list[str] = []
-    index: dict[str, int] = {}
-
-    def rid(text: str) -> int:
-        if text not in index:
-            index[text] = len(reasons)
-            reasons.append(text)
-        return index[text]
-
+    if keep is not None:
+        keep["vincent"] = {r["code"]: {"v": r["v"], "why": r["why"]} for r in rows}
+    reasons = Reasons()
+    rid = reasons.id
     table = []
     coverage = dict.fromkeys(METRICS, 0)
     for r in rows:
@@ -545,7 +541,7 @@ def build(
         "date": last_date,
         "columns": list(COLUMNS),
         "rows": table,
-        "reasons": reasons,
+        "reasons": reasons.texts,
         "coverage": coverage,
         "total": len(commons),
         "params": {k: cfg[k] for k in ("r", "ronic", "margin_years", "transfer_window_days")},

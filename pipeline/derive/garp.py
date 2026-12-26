@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from pipeline.core import config
+from pipeline.derive.export import Reasons
 from pipeline.derive.research import (
     WHY_FIN,
     FinYear,
@@ -336,14 +337,8 @@ COLUMNS = (
 def table(rows: list[dict[str, Any]], date: str) -> dict[str, Any]:
     """rows：{code, fin, years, bs, mcap, peers}。why 存原因的索引（reasons），省空間。"""
     c, a = cfg(), default_assume()
-    reasons: list[str] = []
-    index: dict[str, int] = {}
-
-    def rid(text: str) -> int:
-        if text not in index:
-            index[text] = len(reasons)
-            reasons.append(text)
-        return index[text]
+    reasons = Reasons()
+    rid = reasons.id
 
     def r4(v: float | None) -> float | None:
         return round(v, 4) if v is not None and math.isfinite(v) else None
@@ -369,7 +364,7 @@ def table(rows: list[dict[str, Any]], date: str) -> dict[str, Any]:
         "date": date,
         "columns": list(COLUMNS),
         "rows": out,
-        "reasons": reasons,
+        "reasons": reasons.texts,
         "assume": {"k": a.k, "years": a.years, "g2": a.g2, "r2": a.r2, "alt_r1": a.alt_r1},
         "coverage": {"implied": have, "total": len(rows)},
     }

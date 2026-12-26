@@ -101,7 +101,7 @@ function Reverse({ x, past, intrinsic }: { x: ReverseInputs; past: number | null
 
 // ---------------------------------------------------------------- 金融業：股價淨值比
 
-function PbView({ pb, roe, roeWhy }: { pb: number | null; roe: number | null; roeWhy?: string }) {
+export function PbView({ pb, roe, roeWhy }: { pb: number | null; roe: number | null; roeWhy?: string }) {
   const [r, setR] = useState<number>(P.r);
   const [g, setG] = useState<number | null>(0.03);
   const need = g === null ? null : impliedRoe(pb, r, g);

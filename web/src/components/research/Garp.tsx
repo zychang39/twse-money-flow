@@ -3,7 +3,7 @@
  * Freddy 選股 › ⑥ 成長 與 公司研究 › 價格 用同一份，數字來自 lib/research/garp。只有白、灰：這些不是漲跌。
  */
 import { ok } from '../../lib/research/score';
-import { type GV, GV_TEXT, type GarpInputs, type GarpKey, type GarpResult, GARP, type Layers, ORGANIC_NOTE, paidText, yearsText } from '../../lib/research/garp';
+import { type GV, GV_TEXT, type GarpInputs, type GarpKey, type GarpResult, GARP, type Layers, ORGANIC_NOTE, paidPhrase, paidText, yearsText } from '../../lib/research/garp';
 import { NO_DATA, p0, p1, yi } from '../../lib/research/text';
 import { Conclusion } from '../kit';
 import { List, Row, Section, Tag } from '../ui';
@@ -54,12 +54,6 @@ export function LayersSection({ r, x, k }: { r: GarpResult; x: GarpInputs; k: nu
       {r.rdLayers ? <p class="ds-line" data-testid="garp-rd">研發資本化口徑：資產 {p0(r.rdLayers.asset)}、護城河 {p0(r.rdLayers.moat)}、成長 {p0(r.rdLayers.growth)}。</p> : null}
     </Section>
   );
-}
-
-/** 「價格要求 5.6%–7.7%」「價格要求至少 14.6%」「再高的成長也撐不起現在的價格」 */
-export function paidPhrase(r: Pick<GarpResult, 'lo' | 'hi' | 'over'>): string {
-  const t = paidText(r);
-  return !t ? '算不出價格要求的成長' : /^\d|^−/.test(t) ? `價格要求 ${t}` : t.startsWith('至少') ? `價格要求${t}` : t;
 }
 
 interface Rate { key: string; name: string; lo: number | null; hi: number | null; open: boolean; value: string; sub: string }

@@ -14,6 +14,9 @@ import { BarRow } from '../BarRows';
 import { Conclusion, Term } from '../kit';
 import { BarSeries, MONO, SeriesChart } from '../SeriesChart';
 import { List, Row, Section } from '../ui';
+import '../../styles/etf.css';
+import '../../styles/explore.css';
+import '../../styles/research.css';
 
 /** 標準化 ROIC：分子、分母展開 */
 export function StdSection({ m, s }: { m: DiagModel; s: ResearchStock }) {
@@ -51,7 +54,7 @@ export function StdSection({ m, s }: { m: DiagModel; s: ResearchStock }) {
 }
 
 /** 這個數字是真的嗎：幾個同樣合理的口徑各算一次，寫成區間。children＝診斷卡的手動輸入 */
-export function ChecksSection({ m, children }: { m: DiagModel; children?: ComponentChildren }) {
+export function ChecksSection({ m, children, compact = false }: { m: DiagModel; children?: ComponentChildren; /** 只列有算出來的版本，不逐項寫為什麼沒算 */ compact?: boolean }) {
   const std = m.latest?.roic ?? null;
   const applied = m.versions.filter((v) => v.applies && ok(v.roic));
   const scale = barScale(applied.map((v) => v.roic), std);
@@ -66,16 +69,16 @@ export function ChecksSection({ m, children }: { m: DiagModel; children?: Compon
       <Conclusion testid="diag-range">{m.range ? `調整後 ${p1(m.range.lo)}–${p1(m.range.hi)}` : '資料不足'}</Conclusion>
       <p class="wind-legend ui-foot ui-muted"><span><i class="wk wk-zero" aria-hidden="true" />0%</span><span><i class="wk wk-mkt" aria-hidden="true" />標準化 {p1(std)}</span></p>
       <List class="attr-bars wind-bars" testid="diag-version-rows">
-        {m.versions.map((v) => (
+        {(compact ? applied : m.versions).map((v) => (
           <BarRow key={v.key} name={v.label} sub={v.applies ? undefined : '不計'}
             bar={{ kind: 'wind', value: v.applies ? v.roic : null, market: std, x: scale.x, over: scale.over }}
             value={v.applies && ok(v.roic) ? p1(v.roic) : '—'} valueSub={v.applies && ok(v.delta) && v.key !== 'std' ? `${v.delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(v.delta * 100), 1)}` : undefined}
             label={`${v.label} ${v.applies ? p1(v.roic) : '不計'}`} testid={`diag-version-${v.key}`} />
         ))}
       </List>
-      <List testid="diag-version-notes">
+      {compact ? null : <List testid="diag-version-notes">
         {m.versions.filter((v) => v.note).map((v) => <Row key={v.key} label={v.label} subWide sub={v.note} />)}
-      </List>
+      </List>}
       <List testid="diag-three-lines">
         <Row label="調整後區間" value={m.range ? `${p1(m.range.lo)}–${p1(m.range.hi)}` : '資料不足'} />
         <Row label="影響最大的一項" sub={top && ok(top.delta) ? `移動 ${pp(top.delta)}` : undefined} value={top ? top.label : '—'} />
@@ -171,20 +174,23 @@ export function BadSection({ m, rules }: { m: DiagModel; rules: Rules }) {
 }
 
 /** 同業位置 */
-export function PeersSection({ m, s, rules }: { m: DiagModel; s: ResearchStock; rules: Rules }) {
+export function PeersSection({ m, s, rules, compact = false }: { m: DiagModel; s: ResearchStock; rules: Rules; /** 同業清單收起來 */ compact?: boolean }) {
   const peer = s.peers;
   const std = m.latest?.roic ?? null;
+  const peerList = (
+    <List chev testid="diag-peer-rows">
+      {(peer?.rows ?? []).filter((p) => p.code !== s.code).map((p) => (
+        <Row key={p.code} label={<>{p.name}<span class="ui-muted"> {p.code}</span></>} value={p1(p.roic[String(m.latest?.y ?? 0)])} href={`#/stock/${p.code}`} />
+      ))}
+    </List>
+  );
   return (
     <Section title="同業位置" testid="diag-peers" aside={peer?.name ?? undefined}
       info={<p>最新年度的標準化 ROIC 在同業籃子裡排第幾、同業中位數多少。這是「水準過底線」那一項判定的依據：大於等於同業中位數，而且不在最低五分之一。全市場的百分位是跨產業的比較，只供參考。</p>}>
       <Conclusion testid="diag-peer-concl">{m.pos.rank !== null && m.pos.n >= 5 ? `同業 ${m.pos.n} 家中第 ${fmtNum(m.pos.rank, 0)}・中位數 ${p1(m.pos.median)}` : '同業不足 5 家：資料不足'}</Conclusion>
       {peer?.note ? <p class="ds-line">{peer.note}</p> : null}
       <PeerDots own={std} s={s} year={m.latest?.y ?? 0} median={m.pos.median} />
-      <List chev testid="diag-peer-rows">
-        {(peer?.rows ?? []).filter((p) => p.code !== s.code).map((p) => (
-          <Row key={p.code} label={<>{p.name}<span class="ui-muted"> {p.code}</span></>} value={p1(p.roic[String(m.latest?.y ?? 0)])} href={`#/stock/${p.code}`} />
-        ))}
-      </List>
+      {compact ? <details class="tech"><summary>同業 {(peer?.rows ?? []).length} 家的 ROIC</summary>{peerList}</details> : peerList}
       <List>
         <Row label="ROIC 減資本成本" sub={`資本成本固定示意 ${fmtNum(rules.capitalCost * 100, 0)}%；只是讀數，不參與任何判定`} value={ok(std) ? pp(std - rules.capitalCost) : '資料不足'} testid="diag-spread" />
       </List>
@@ -212,7 +218,7 @@ export function PeerDots({ own, s, year, median }: { own: number | null; s: Rese
 }
 
 /** 三年方向：ROIC、週轉率、利潤率的變動 */
-export function DirSection({ m }: { m: DiagModel }) {
+export function DirSection({ m, compact = false }: { m: DiagModel; /** 只留圖，不列逐年數字 */ compact?: boolean }) {
   const d = m.dir;
   const dates = m.split.map((x) => `${x.y}-12-31`);
   return (
@@ -238,9 +244,9 @@ export function DirSection({ m }: { m: DiagModel }) {
             ]} />
         </div>
       ) : null}
-      <List testid="diag-split-rows">
+      {compact ? null : <List testid="diag-split-rows">
         {m.split.slice(-5).map((x) => <Row key={x.y} label={`${x.y}`} sub={`利潤率 ${pp(x.margin)}・週轉率 ${pp(x.turnover)}`} value={pp(x.margin + x.turnover)} />)}
-      </List>
+      </List>}
     </Section>
   );
 }

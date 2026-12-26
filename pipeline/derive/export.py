@@ -185,6 +185,20 @@ def _write(path: Path, obj: Any) -> str:
     return payload
 
 
+class Reasons:
+    """「沒有數字」的原因字串表：列裡只存索引，同一句話不重複寫幾千次。"""
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+        self._at: dict[str, int] = {}
+
+    def id(self, text: str) -> int:
+        if text not in self._at:
+            self._at[text] = len(self.texts)
+            self.texts.append(text)
+        return self._at[text]
+
+
 MAX_GZIP = 300 * 1024
 ROWS = "_"  # 整個檔案就是一個陣列時，分檔後放在這個鍵
 
@@ -474,6 +488,7 @@ def is_listed_security(code: str) -> bool:
 
 
 __all__ = [
+    "Reasons",
     "arr",
     "build_web",
     "clean",

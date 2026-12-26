@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import golden from '../../../../tests/fixtures/golden/garp_example.json';
-import { DEFAULT_ASSUME, type GarpInputs, assumeIssue, garp, garpMine, holdYears, impliedTen, isCyclical, layersOf, normGrowth, paidText, twoStage, verdictAfford, verdictPaid, verdictQuality, yearsText } from './garp';
+import { DEFAULT_ASSUME, type GarpInputs, assumeIssue, garp, garpMine, holdYears, impliedTen, isCyclical, layersOf, normGrowth, paidPhrase, paidText, twoStage, verdictAfford, verdictPaid, verdictQuality, yearsText } from './garp';
 import { normResearch } from './state';
 
 const pct = (v: number | null | undefined, d = 0) => Math.round((v as number) * 100 * 10 ** d) / 10 ** d;
@@ -34,6 +34,8 @@ describe('成長對不對得起價格：課程範例（與 pipeline 共用驗收
     expect(pct(r.paid[0].g, 1)).toBe(b.implied_base_pct);
     expect([r.verdicts.paid, r.verdicts.afford, r.verdicts.quality]).toEqual(b.verdicts);
     expect(paidText(r)).toBe('至少 16.6%'); // 新資本只賺 15% 時，再高的成長也撐不起
+    const none = { lo: null, hi: null, over: true };
+    expect([paidText(none), paidPhrase(none)]).toEqual(['撐不起', '再高的成長也撐不起現在的價格']); // 數值欄用短寫，375 寬才放得下
   });
 });
 

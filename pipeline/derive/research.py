@@ -1009,12 +1009,14 @@ def build(
     baskets: Baskets | None = None,
     funds: FundCache | None = None,
     cfg: dict[str, Any] | None = None,
+    keep: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """寫出 research/metrics.json 與 research/{代號}.json（普通股），回傳覆蓋率與缺資料的原因統計。
 
     p：build.Panels；detail／fin：fin_detail 與彙總表；market：發行量加權股價報酬指數（與 p.dates 對齊）；layers：sectors.Layers；
     codes：要寫個股檔的代號（預設全部普通股）；pe_full：完整歷史的每日本益比（交易日 × 代號；沒有就用 p.pe）；
     wind：attribution.build 帶回的溫度計與順風檢查（沒有 → 類股相對報酬是空值）；out＝None 只算不寫（research-coverage）。
+    keep：把算好的原始數字帶回給後面的模組（公司研究的警訊用）：metrics（代號 → 指標）、peer_rows（代號 → 同業一列）。
     """
     from pipeline.core.normalize import is_common_stock
     from pipeline.derive import tailwind
@@ -1135,9 +1137,12 @@ def build(
                 bool(f["no_lease"]) and not fin_sector,
             ]
         )
-        per_code[code] = {"fund": f, "fin": fin_sector, "why": why}
+        per_code[code] = {"fund": f, "fin": fin_sector, "why": why, "v": v}
         if not fin_sector and f["status"] == "ok":
             peer_rows[code] = peer_row(code, p.names.get(code, code), f)
+    if keep is not None:
+        keep["metrics"] = {c: {"v": i["v"], "why": i["why"]} for c, i in per_code.items()}
+        keep["peer_rows"] = peer_rows
     periods = sorted({r[3] for r in rows if r[3]})
     basket_note = "、".join(
         f"{k} {sorted(by_basket)}" for k, by_basket in (("改用排除最大權值股的等權籃子", sec_basket),) if by_basket
