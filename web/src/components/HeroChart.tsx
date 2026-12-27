@@ -8,7 +8,7 @@
  *   期間選擇器只改變走勢圖，區間漲跌標示在圖表上方（chart-range）。
  * heroChange='both'（個股頁）：主角數字下方兩行：「今日漲跌」與「所選期間漲跌」（拖曳時為該日漲跌、期間起點到該日）。
  * 只有 1 個資料點：畫單點標記，說明「資料累積中：目前只有 1 個交易日…」。
- * 兩指區間報酬（range，仿 Apple 股市）：兩指同時按在圖上 → 兩條垂直標線，手指移動時即時更新；放開後保留 2 秒再淡出。
+ * 兩指區間報酬（range，仿 Apple 股市）：兩指同時按在圖上 → 兩條垂直標線，手指移動時即時更新；手指放開立刻消失（2026-12-28；原本保留 2 秒）。
  *   2026-10-10：不再用浮框（會蓋住走勢線）。區間結果寫在原本「期間漲跌」那一列（同字級、紅漲綠跌）：
  *   個股頁＝主角數字下方第二列、今晚頁＝圖表上方那一列、其他＝第一列，說明改成「區間 N 個交易日」；
  *   兩端日期標在圖下緣、各自的標線下方（取代起訖日期，太近時左右推開）。主角數字不變（區間不是查價）。
@@ -116,12 +116,12 @@ export function PeriodSelector({ value, onChange, label = '期間', periods = PE
 }
 
 /** 滾動數字（進頁 400ms）：從 from（上次查看的值或區間起始價）到 to，ease-out；減少動態效果時直接顯示。 */
-function useRoll(to: number | null, from: number | null | undefined, format: (v: number) => string): string {
+function useRoll(to: number | null, from: number | null | undefined, format: (v: number) => string, quiet: () => boolean): string {
   const [shown, setShown] = useState<number | null>(from !== null && from !== undefined && to !== null ? from : to);
   const done = useRef(false);
   useEffect(() => {
     if (to === null) return;
-    if (done.current || from === null || from === undefined || from === to || reduceMotion()) {
+    if (done.current || from === null || from === undefined || from === to || reduceMotion() || quiet()) {
       setShown(to);
       done.current = true;
       return;
@@ -141,6 +141,9 @@ function useRoll(to: number | null, from: number | null | undefined, format: (v:
   }, [to]);
   return shown === null ? '—' : format(shown);
 }
+
+/** 上一張圖量到的寬度：同一個畫面的圖一樣寬，先用它畫，不必先畫一次再重畫 */
+let lastW = 360;
 
 export function HeroChart({
   label, win, period, onPeriod, format, formatDelta, seen, height = 176, area = false, caption, emptyText = '資料累積中', periodsLabel,
@@ -187,14 +190,18 @@ export function HeroChart({
   const glow2Ref = useRef<SVGPathElement>(null);
   const areaRef = useRef<SVGPathElement>(null);
   const prevPts = useRef<[number, number][] | null>(null);
-  const [w, setW] = useState(360);
+  const [w, setW] = useState(lastW);
+  const drawnW = useRef(0);
   const [drawn, setDrawn] = useState(false);
+  /** 整頁滑動換股時先畫在畫面外的前後兩檔：不播描線、變形與數字滾動（看不到，卻會拖慢正在滑的那一下） */
+  const offscreen = () => !!wrapRef.current?.closest('[inert]');
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver((es) => setW(Math.max(200, Math.round(es[0].contentRect.width))));
+    if (offscreen()) setDrawn(true);
+    const ro = new ResizeObserver((es) => { lastW = Math.max(200, Math.round(es[0].contentRect.width)); setW(lastW); });
     ro.observe(el);
-    setW(Math.max(200, Math.round(el.getBoundingClientRect().width)));
+    if (!offscreen()) { lastW = Math.max(200, Math.round(el.getBoundingClientRect().width)); setW(lastW); }
     return () => ro.disconnect();
   }, []);
 
@@ -234,7 +241,9 @@ export function HeroChart({
       glow2Ref.current?.setAttribute('d', d);
       areaRef.current?.setAttribute('d', areaD(p, height, true));
     };
-    if (!from || reduceMotion()) {
+    const resized = drawnW.current !== w; // 只是量到寬度、轉向：直接畫，不變形
+    drawnW.current = w;
+    if (!from || resized || reduceMotion() || offscreen()) {
       set(geo.pts);
       return;
     }
@@ -272,7 +281,7 @@ export function HeroChart({
   const range = win ? fromBase(last) : null;
   const dir: Dir = range ? range.dir : 'flat';
   const color = dirColor(dir);
-  const rolled = useRoll(latest, seen ?? (win ? (win.base ?? win.values[0]) : null), format);
+  const rolled = useRoll(latest, seen ?? (win ? (win.base ?? win.values[0]) : null), format, offscreen);
   const fb = !win && fallback ? fallback : null;
   const heroText = scrub !== null && win ? format(win.values[scrub]) : fb ? format(fb.value) : rolled;
   // M1-3：主角數字旁的日漲跌標「資料日 10/2」而不是「今日」——休市或尚未更新時這個日期本身就說明了基準

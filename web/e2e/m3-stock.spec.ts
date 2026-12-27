@@ -86,3 +86,21 @@ test('K 線選項（D2）：記住；1M／3M 日 K、1Y 週 K；實體至少 3px
   expect(await page.locator('.sc-ma20').first().evaluate((el) => getComputedStyle(el).stroke)).not.toBe(await page.locator('.sc-ma60').first().evaluate((el) => getComputedStyle(el).stroke));
   await expect(page.getByTestId('now-line').first()).toBeAttached();
 });
+
+test('股價右邊的圖示：一按切換折線與 K 線（含成交量），記住選擇，左右換股後也一樣', async ({ page }) => {
+  await page.goto('#/stock/2330');
+  const pick = page.getByTestId('kind-pick').first();
+  await expect(pick.getByRole('button', { name: '折線' })).toHaveAttribute('aria-pressed', 'true');
+  for (const b of await pick.getByRole('button').all()) {
+    const h = await b.evaluate((el) => { const s = getComputedStyle(el, '::before'); return el.getBoundingClientRect().height - parseFloat(s.top) - parseFloat(s.bottom); });
+    expect(h).toBeGreaterThanOrEqual(44);
+  }
+  await pick.getByRole('button', { name: 'K 線與成交量' }).click();
+  await expect(page.locator('.sc-svg').first()).toBeVisible();
+  await expect(page.locator('.sc-vol').first()).toBeAttached();
+  await page.reload();
+  await expect(page.getByTestId('kind-pick').first().getByRole('button', { name: 'K 線與成交量' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('kind-pick').first().getByRole('button', { name: '折線' }).click();
+  await expect(page.locator('svg.chart').first()).toBeVisible();
+  await expect(page.locator('.sc-svg')).toHaveCount(0);
+});

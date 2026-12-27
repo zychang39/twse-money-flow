@@ -18,7 +18,7 @@ async function chartBox(page: Page, sel = '.chart-wrap') {
   return (await chart.boundingBox())!;
 }
 
-test('兩指：兩條垂直標線＋標線下方兩個日期；漲跌、報酬率、交易日數寫在期間漲跌那一列（2026-10-10：不用浮框）；手指移動即時更新；放開保留約 2 秒再淡出', async ({ page }) => {
+test('兩指：兩條垂直標線＋標線下方兩個日期；漲跌、報酬率、交易日數寫在期間漲跌那一列（2026-10-10：不用浮框）；手指移動即時更新；放開立刻消失（2026-12-28）', async ({ page }) => {
   await page.goto('#/stock/2330');
   const b = await chartBox(page);
   const y = b.y + b.height / 2;
@@ -54,9 +54,9 @@ test('兩指：兩條垂直標線＋標線下方兩個日期；漲跌、報酬�
   // 主角數字不受影響（不是查價）：當日漲跌的日期不變
   await expect(page.getByTestId('hero-change-date').first()).toHaveText(dateBefore!);
   await touch(cdp, 'touchEnd', []);
-  await page.waitForTimeout(1000);
-  await expect(tip).toBeVisible(); // 放開後仍保留
-  await expect(tip).toHaveCount(0, { timeout: 3000 }); // 約 2 秒後淡出
+  await expect(tip).toHaveCount(0, { timeout: 300 }); // 手指放開就消失，不再停留 2 秒
+  await expect(page.getByTestId('range-marks')).toHaveCount(0);
+  await expect(page.getByTestId('hero-period-change')).toBeVisible();
   await cdp.detach();
 });
 

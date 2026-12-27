@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seed as seedDb } from './helpers';
 
 // 自選群組（2026-11-15；DECISIONS #466、#467）。
 // 群組列：群組…｜系統清單｜＋；右邊固定「編輯」。沒有「全部」：一次看一個群組，清單全部列出、依加入順序。
@@ -34,6 +35,78 @@ const hitHeight = (l: import('@playwright/test').Locator) => l.evaluate((el) => 
 });
 const rowNames = (page: Page) => page.locator('.stock-list .srow').evaluateAll((els) => els.map((el) => el.querySelector('.body')?.textContent ?? ''));
 
+const savedSort = (page: Page) => page.evaluate(() => new Promise((resolve) => {
+  const q = indexedDB.open('twse-money-flow');
+  q.onsuccess = () => { const g = q.result.transaction('settings').objectStore('settings').get('watchSort'); g.onsuccess = () => { q.result.close(); resolve(g.result?.value ?? null); }; };
+}));
+async function longList(page: Page) {
+  // 示範資料裡所有的股票（十幾檔，超過一個畫面）
+  await page.goto('#/');
+  const codes = await page.evaluate(async () => { const f = await (await fetch('data/summary.json')).json() as { columns: string[]; rows: unknown[][] }; const i = f.columns.indexOf('code'); return f.rows.map((r) => String(r[i])).slice(0, 24); });
+  expect(codes.length).toBeGreaterThan(10);
+  await seedDb(page, { watchlist: codes.map((code, order) => ({ code, group: '長', groups: ['長'], addedAt: '2026-09-01T00:00:00Z', order, origin: 'user' })) });
+  await page.goto('#/mine?seg=watch');
+  await expect(page.locator('.srow-grip').first()).toBeVisible();
+}
+const rowCodes = (page: Page) => page.locator('.stock-list .srow-wrap').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.code));
+
+test.describe('一次搬好幾檔', () => {
+  test('一隻手：點把手拿起、邊滑邊收集、線跟著捲動走，按「放在這裡」才放下；號碼就是放下的順序', async ({ page }) => {
+    await longList(page);
+    const n = await page.locator('.srow-wrap').count();
+    const start = await rowCodes(page) as string[];
+    const grip = page.locator('.srow-grip').nth(n - 3);
+    await grip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await grip.tap();
+    await expect(page.getByTestId('select-count')).toHaveText('已選 1 檔'); // 點把手後補的點擊不會又取消
+    await page.locator('.srow').nth(n - 5).tap();
+    const mid = page.locator('.srow').nth(5);
+    await mid.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await mid.tap();
+    await expect(page.getByTestId('select-count')).toHaveText('已選 3 檔');
+    expect(await page.locator('.srow-check.on').allTextContents()).toEqual(['3', '2', '1']);
+    expect(await rowCodes(page)).toEqual(start); // 還沒放：順序不動
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.getByTestId('place-line')).toHaveAttribute('data-gap', '0');
+    await page.waitForTimeout(300); // 線滑到定位
+    await page.getByTestId('place-line').getByRole('button').press('ArrowDown');
+    await expect(page.getByTestId('place-line')).toHaveAttribute('data-gap', '1');
+    await expect(page.getByTestId('place-here')).toContainText('上面');
+    await page.getByTestId('place-here').tap();
+    const picked = [start[n - 3], start[n - 5], start[5]];
+    const rest = start.filter((c) => !picked.includes(c));
+    await expect.poll(() => rowCodes(page)).toEqual([rest[0], ...picked, ...rest.slice(1)]);
+    await expect(page.getByTestId('select-bar')).toHaveCount(0);
+    await page.getByTestId('undo-toast').getByRole('button', { name: '復原' }).tap();
+    await expect.poll(() => rowCodes(page)).toEqual(start);
+    // 捲到底：線在最後一個縫
+    await page.locator('.srow-grip').first().tap();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('place-line')).toHaveAttribute('data-gap', String(n));
+    await expect(page.getByTestId('place-here')).toContainText('最下面');
+  });
+
+  test('兩隻手：拖著一檔、另一指點別檔加進來；手指放開不會放下，要按「放在這裡」', async ({ page }) => {
+    await longList(page);
+    const start = await rowCodes(page) as string[];
+    await page.locator('.srow').nth(3).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const g = (await page.locator('.srow-grip').nth(4).boundingBox())!;
+    const c = await page.context().newCDPSession(page);
+    const f = { x: g.x + 22, y: g.y + g.height / 2 };
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [f] });
+    for (let i = 1; i <= 6; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: f.x, y: f.y - i * 6 }] }); await page.waitForTimeout(12); }
+    // 第二指（CDP 不能單獨放開一指，直接送事件）
+    for (const k of [1, 3]) await page.locator('.srow').nth(k).evaluate((el) => { const r = el.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { pointerId: 99, pointerType: 'touch', bubbles: true, cancelable: true, clientX: 80, clientY: r.top + 20 })); });
+    await expect(page.locator('.srow-wrap.lifted')).toHaveAttribute('data-n', '3 檔');
+    await expect(page.locator('.srow-wrap.gathered')).toHaveCount(2);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByTestId('select-count')).toHaveText('已選 3 檔');
+    expect(await rowCodes(page)).toEqual(start);
+    await page.getByTestId('place-top').tap();
+    await expect.poll(() => rowCodes(page)).toEqual([start[4], start[1], start[3], start[0], start[2], ...start.slice(5)]);
+  });
+});
+
 test.describe('自選群組', () => {
   test.beforeEach(async ({ context }) => { await context.grantPermissions(['clipboard-read', 'clipboard-write']); });
 
@@ -45,11 +118,11 @@ test.describe('自選群組', () => {
     await expect(chip(page, '預設')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: /未達門檻/ })).toHaveCount(0);
     await expect.poll(() => rowNames(page)).toEqual(['台積電', '鴻海']);
-    await expect(page.getByLabel('排序')).toHaveValue('custom');
-    await expect(page.locator('.sort-select option').first()).toHaveText('加入順序');
+    await expect(page.getByLabel('排序')).toHaveValue('hand'); // 2026-12-28：預設自訂順序；沒排過時跟加入順序一樣
+    expect((await page.locator('.sort-select option').allTextContents()).slice(0, 2)).toEqual(['自訂順序', '加入順序']);
     await chip(page, 'Latest').click();
     await expect.poll(() => rowNames(page)).toEqual(['聯發科', '元大台灣50']);
-    await expect(page.locator('.page').first()).toContainText('2 檔・左滑可移除');
+    await expect(page.locator('.page').first()).toContainText('2 檔・拖把手排序；點把手一次搬多檔');
     // 重新整理後還在 Latest
     await page.reload();
     await expect(chip(page, 'Latest')).toHaveAttribute('aria-pressed', 'true');
@@ -62,6 +135,57 @@ test.describe('自選群組', () => {
     expect(await hitHeight(chip(page, '預設'))).toBeGreaterThanOrEqual(44);
     expect(await hitHeight(page.getByTestId('group-new'))).toBeGreaterThanOrEqual(44);
     expect((await page.getByTestId('group-edit').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('自訂順序：按住右邊把手上下拖、上下鍵、移到最上面；加入順序不受影響；改群組名稱、重新整理都還在', async ({ page }) => {
+    await seed(page);
+    await page.getByRole('button', { name: '加入自選股' }).first().click();
+    await page.evaluate(() => navigator.clipboard.writeText('1101 台泥\n2412 中華電'));
+    await page.getByTestId('import-paste').click();
+    await page.getByTestId('import-add').click();
+    await expect(page.getByTestId('import-msg')).toContainText('已加入 2 檔');
+    await page.getByRole('button', { name: '關閉' }).click();
+    await expect(page.locator('.sheet-backdrop')).toHaveCount(0);
+    await expect.poll(() => rowNames(page)).toEqual(['台積電', '鴻海', '台泥', '中華電']);
+    const grip = (name: string) => page.getByRole('button', { name: `調整${name}的順序` });
+    expect((await grip('台積電').boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // 觸控拖曳：中華電拖到第一個
+    const c = await page.context().newCDPSession(page);
+    await grip('台泥').evaluate((el) => el.scrollIntoView({ block: 'center' })); // 不被底部導覽列蓋住
+    const g = (await grip('中華電').boundingBox())!, top = (await grip('台積電').boundingBox())!;
+    const x = g.x + g.width / 2; const y0 = g.y + g.height / 2;
+    const to = top.y + 10 - y0;
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+    for (let i = 1; i <= 8; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + (to * i) / 8 }] }); await page.waitForTimeout(12); }
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => rowNames(page)).toEqual(['中華電', '台積電', '鴻海', '台泥']);
+    await expect(page).toHaveURL(/#\/mine/); // 不會誤開個股頁
+    // 鍵盤
+    await grip('台泥').press('ArrowUp');
+    await expect.poll(() => rowNames(page)).toEqual(['中華電', '台積電', '台泥', '鴻海']);
+    await expect(grip('台泥')).toBeFocused();
+    await expect(page.getByTestId('sort-msg')).toHaveText('台泥 移到第 3 個');
+    // 換成加入順序：原本的順序還在，沒有把手
+    await page.getByLabel('排序').selectOption('custom');
+    await expect.poll(() => rowNames(page)).toEqual(['台積電', '鴻海', '台泥', '中華電']);
+    await expect(page.locator('.srow-grip')).toHaveCount(0);
+    await page.getByLabel('排序').selectOption('hand');
+    // 從預覽一次移到最上面
+    await page.locator('.srow').filter({ hasText: '鴻海' }).click({ button: 'right' });
+    await page.getByTestId('to-top').click();
+    await expect.poll(() => rowNames(page)).toEqual(['鴻海', '中華電', '台積電', '台泥']);
+    // 放錯了可以復原，再搬一次
+    await page.getByTestId('undo-toast').getByRole('button', { name: '復原' }).click();
+    await expect.poll(() => rowNames(page)).toEqual(['中華電', '台積電', '台泥', '鴻海']);
+    await grip('鴻海').press('ArrowUp'); await grip('鴻海').press('ArrowUp'); await grip('鴻海').press('ArrowUp');
+    await expect.poll(() => rowNames(page)).toEqual(['鴻海', '中華電', '台積電', '台泥']);
+    await expect.poll(() => savedSort(page)).toEqual({ 預設: ['2317', '2412', '2330', '1101'] }); // 寫進資料庫了
+    await page.reload();
+    await expect.poll(() => rowNames(page)).toEqual(['鴻海', '中華電', '台積電', '台泥']);
+    // 個股頁左右換股照這個順序
+    await page.locator('.srow').filter({ hasText: '中華電' }).click();
+    await expect(page.getByTestId('list-position')).toHaveText('自選 2/4');
   });
 
   test('按「＋」：編輯區在頁面上展開（不是面板），打名字建立後直接切到新群組；空狀態可以加股票', async ({ page }) => {

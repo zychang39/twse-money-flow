@@ -1,4 +1,4 @@
-/** 走勢圖手勢的畫面端：把 pointer 事件交給 lib/chartGesture 判斷，管理計時器、指標擷取、查價點與區間（放開後保留 2 秒再淡出）。 */
+/** 走勢圖手勢的畫面端：把 pointer 事件交給 lib/chartGesture 判斷，管理計時器、指標擷取、查價點與區間（手指放開立刻消失；滑鼠拖曳的保留 2 秒再淡出，放開後才方便讀）。 */
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { prefersReducedMotion } from '../hooks';
@@ -27,7 +27,8 @@ export function useChartGesture(a: {
   idxRef.current = a.idxAt;
 
   const clearFades = () => { fades.current.forEach(clearTimeout); fades.current = []; };
-  const release = () => {
+  const release = (now: boolean) => {
+    if (now) { clearFades(); setSel(null); return; }
     setSel((s) => (s ? { ...s, live: false } : s));
     clearFades();
     fades.current.push(window.setTimeout(() => {
@@ -44,7 +45,7 @@ export function useChartGesture(a: {
     if (o.buzz && navigator.vibrate) navigator.vibrate(8);
     if (o.scrub !== undefined) setScrub(o.scrub);
     if (o.range) { clearFades(); setSel({ a: o.range[0], b: o.range[1], live: true, fading: false }); a.onRange?.(); }
-    if (o.release) release();
+    if (o.release) release(!e.mouse);
   };
   const handle = (type: GEvent['type']) => (e: PointerEvent) => {
     const mouse = e.pointerType === 'mouse';

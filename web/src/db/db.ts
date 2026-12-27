@@ -6,7 +6,7 @@
 import { normCode } from '../lib/code';
 import { prepareTrade } from '../lib/ritual';
 import { DEFAULT_PORTFOLIO, riskLimitOf, type PortfolioSettings } from '../lib/settings';
-import { DEFAULT_WATCH_PREFS, cleanGroupName, groupsOf, inGroup, normWatchPrefs, withGroups, type WatchPrefs } from '../lib/watchGroups';
+import { DEFAULT_WATCH_PREFS, cleanGroupName, groupsOf, inGroup, normWatchPrefs, normWatchSort, withGroups, type WatchPrefs, type WatchSort } from '../lib/watchGroups';
 import { migrateV5 } from './migrations';
 import type { Strategy, TrackedSignal } from '../lib/tracking';
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb';
@@ -553,6 +553,17 @@ export async function setWatchGroupOrder(order: string[]): Promise<void> {
   await setSetting(WATCH_PREFS_KEY, { ...prefs, order: order.filter((g, i, a) => a.indexOf(g) === i) });
 }
 
+const WATCH_SORT_KEY = 'watchSort';
+/** 群組裡自己排的股票順序（跟著備份；舊版程式不讀，退回後原樣留著） */
+export const getWatchSort = async (): Promise<WatchSort> => normWatchSort(await getSetting<unknown>(WATCH_SORT_KEY, null));
+export async function setWatchSort(group: string, codes: string[]): Promise<void> {
+  // 讀和寫在同一筆交易：連續搬好幾次不會互相蓋掉，搬完馬上關掉 App 也來得及
+  const tx = (await getDb()).transaction('settings', 'readwrite');
+  await tx.store.put({ key: WATCH_SORT_KEY, value: { ...normWatchSort((await tx.store.get(WATCH_SORT_KEY))?.value), [group]: codes } });
+  await tx.done;
+  notify();
+}
+
 /** 把一檔的群組 from 換成 to（已經在 to 的話只是離開 from）；排序值跟著走 */
 function swapGroup(w: WatchItem, from: string, to: string): WatchItem {
   const orders = { ...w.orders };
@@ -576,6 +587,9 @@ export async function renameWatchGroup(from: string, rawTo: string): Promise<num
     key: WATCH_PREFS_KEY,
     value: { ...prefs, groups: groups.includes(to) || items.length ? groups : [...groups, to], order: swap(prefs.order) },
   });
+  // 自己排的股票順序跟著新名稱；合併時接在原本那一組後面
+  const { [from]: moved, ...sorts } = normWatchSort((await tx.objectStore('settings').get(WATCH_SORT_KEY))?.value);
+  if (moved) await tx.objectStore('settings').put({ key: WATCH_SORT_KEY, value: { ...sorts, [to]: [...new Set([...(sorts[to] ?? []), ...moved])] } });
   await tx.done;
   notify();
   return items.length;
