@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { damp, lockOf, settleMs, stepOf, velocity } from './swipe';
+import { damp, lockOf, settleMs, springCss, stepOf, velocity } from './swipe';
 
 const both = { prev: true, next: true };
 describe('左右滑動換一家', () => {
@@ -26,5 +26,19 @@ describe('左右滑動換一家', () => {
     expect(velocity([[0, 0], [50, 100], [100, 200]], 100)).toBe(2);
     expect(velocity([[0, 0], [50, 100], [100, 200]], 400)).toBe(0);
   });
-  it('放開到定位不超過 220 毫秒', () => { expect([settleMs(0, 390), settleMs(390, 390), settleMs(900, 390)]).toEqual([130, 220, 220]); });
+  it('放開到定位最長 360 毫秒；彈簧從手指的速度接下去、不衝過頭、停在終點', () => {
+    expect([settleMs(0, 390), settleMs(390, 390), settleMs(900, 390)]).toEqual([260, 360, 360]);
+    const pts = (v: number) => springCss(300, v, 340).slice(7, -1).split(', ').map(Number);
+    for (const v of [-2, 0, 0.5, 1.5, 5]) { const p = pts(v); expect([p[0], p[p.length - 1]]).toEqual([0, 1]); expect(Math.max(...p)).toBeLessThanOrEqual(1.0001); }
+    expect(pts(1.5)[1]).toBeGreaterThan(pts(0)[1]); // 滑得快，一開始就走得多
+    // 第一小段不比手指慢（1.2 px/ms），也不會突然彈出去
+    const first = (pts(1.2)[1] * 300) / (340 / 24);
+    expect(first).toBeGreaterThan(1.2); expect(first).toBeLessThan(2);
+  });
+  it('還在定位途中又快滑：看手指的方向，不看整頁還偏哪一邊', () => {
+    const has = { prev: true, next: true };
+    expect(stepOf(-80, -1, 390, has, undefined, 20)).toBe(1);
+    expect(stepOf(0, 0, 390, has, undefined, 90)).toBe(0);
+    expect(stepOf(0, 0, 390, has, undefined, 200)).toBe(-1);
+  });
 });

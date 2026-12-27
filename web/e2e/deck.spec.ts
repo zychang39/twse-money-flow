@@ -101,6 +101,33 @@ test.describe('整頁左右滑換股', () => {
     expect((await page.locator(CUR).boundingBox())!.x).toBe(0);
   });
 
+  test('還在滑到定位時又滑：從目前位置接手，每一次都算；按著不動會自己滑回定位', async ({ page }) => {
+    const codes = ['2330', '2317', '2454', '1101'];
+    await open(page, '2330', '', codes);
+    const y = (await page.locator(`${CUR} .ui-head`).boundingBox())!.y + 20;
+    // 中間不等：後一次一定落在前一次的定位動畫裡
+    for (let i = 0; i < 3; i++) { await swipe(page, { x: 330, y }, { x: 130, y: y + 4 }, { steps: 5, ms: 8 }); await page.waitForTimeout(90); }
+    await expect(page).toHaveURL(/#\/stock\/1101$/);
+    await expect.poll(async () => (await page.locator(CUR).boundingBox())!.x).toBe(0);
+    // 滑出去之後立刻按住：不會停在一半
+    await swipe(page, { x: 120, y }, { x: 330, y: y + 4 }, { steps: 5, ms: 8 });
+    const c = await page.context().newCDPSession(page);
+    await send(c, 'touchStart', [{ x: 200, y }]);
+    await expect(page).toHaveURL(/#\/stock\/2454$/);
+    await expect.poll(async () => Math.round((await page.locator(CUR).boundingBox())!.x)).toBe(0);
+    await send(c, 'touchEnd', []);
+  });
+
+  test('畫面外的前後兩檔不播走勢線動畫；換過去也不會重播', async ({ page }) => {
+    await open(page, '2317');
+    await expect(page.locator('.pager-pane[inert] svg.chart')).toHaveCount(2);
+    await expect(page.locator('.pager-pane[inert] svg.chart.draw')).toHaveCount(0);
+    const y = (await page.locator(`${CUR} .ui-head`).boundingBox())!.y + 20;
+    await swipe(page, { x: 330, y }, { x: 130, y: y + 4 });
+    await expect(page).toHaveURL(/#\/stock\/2454$/);
+    await expect(page.locator(`${CUR} svg.chart.draw`)).toHaveCount(0);
+  });
+
   test('滑完不會誤點到底下的連結；相鄰兩檔不能聚焦、不會撐高頁面', async ({ page }) => {
     await open(page, '2317');
     await page.evaluate(() => window.scrollTo(0, 500));

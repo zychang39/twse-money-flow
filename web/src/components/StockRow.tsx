@@ -11,7 +11,7 @@ import { direction, fmtPrice, glueNumbers } from '../lib/format';
 import { tradeStatusLabel } from '../lib/tradeStatus';
 import { ChangePill } from './Change';
 import { Sparkline } from './Viz';
-import { IconCheck } from './Icons';
+import { IconCheck, IconGrip } from './Icons';
 
 /** 副資訊文字：數字黏住單位；括號前允許換行、括號內第一個詞黏住後面（不出現行尾「（佔」） */
 const rowText = (t: string) => glueNumbers(t).replace(/（(\S+) /g, '\u200b（$1\u00a0');
@@ -31,7 +31,7 @@ export interface RowAction { id: string; label: string; kind?: 'move' | 'remove'
 
 const ACTION_W = 76;
 
-export function StockListRow({ code, row, hist, sub, onOpen, onPreview, actions = [], ariaExtra, select }: {
+export function StockListRow({ code, row, hist, sub, onOpen, onPreview, actions = [], ariaExtra, select, grip }: {
   code: string;
   row: StockRow | undefined;
   hist?: StockHistory | null;
@@ -41,7 +41,9 @@ export function StockListRow({ code, row, hist, sub, onOpen, onPreview, actions 
   actions?: RowAction[];
   ariaExtra?: string;
   /** 選取模式（2026-11-19）：列首出現圓圈，點一下＝勾選或取消；這時不左滑、不預覽、不開個股頁 */
-  select?: { checked: boolean; onToggle: () => void };
+  select?: { checked: boolean; onToggle: () => void; /** 第幾個拿起來的（搬順序時圓圈裡寫號碼） */ n?: number };
+  /** 右邊的排序把手（按住上下拖）：事件由 useRowSort 提供；at＝第幾個、共幾個 */
+  grip?: { events: Record<string, unknown>; at: string };
 }) {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -102,7 +104,7 @@ export function StockListRow({ code, row, hist, sub, onOpen, onPreview, actions 
   const spark = hist ? adjClose(hist).slice(-21) : null;
   const label = row ? `${row.name} ${code}，收盤 ${fmtPrice(row.close)}${ariaExtra ? `，${ariaExtra}` : ''}` : `${code}（無資料）`;
   return (
-    <div class={`srow-wrap ${!select && (dx !== 0 || dragging) ? 'swiping' : ''}`} data-code={code}>
+    <div class={`srow-wrap ${!select && (dx !== 0 || dragging) ? 'swiping' : ''} ${grip && !select ? 'with-grip' : ''}`} data-code={code}>
       {actions.length && !select ? (
         <div class="srow-actions" aria-hidden={!open}>
           {actions.map((a) => (
@@ -115,7 +117,7 @@ export function StockListRow({ code, row, hist, sub, onOpen, onPreview, actions 
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onClick={click} onContextMenu={(e) => { e.preventDefault(); if (!select) onPreview?.(); }}
         aria-haspopup={onPreview && !select ? 'dialog' : undefined} aria-description={label}>
-        {select ? <span class={`srow-check ${select.checked ? 'on' : ''}`} aria-hidden="true"><i><IconCheck /></i></span> : null}
+        {select ? <span class={`srow-check ${select.checked ? 'on' : ''}`} aria-hidden="true"><i>{select.checked && select.n ? select.n : <IconCheck />}</i></span> : null}
         <span class="name body srow-n">{row?.name ?? code}</span>
         <span class="sub srow-s">{code}{sub ? <>・{typeof sub === 'string' ? rowText(sub) : sub}</> : null}</span>
         <span class="srow-k"><Sparkline values={spark} dir={d} /></span>
@@ -125,6 +127,9 @@ export function StockListRow({ code, row, hist, sub, onOpen, onPreview, actions 
         </span>
         <RsCell v={row?.rs_percentile} />
       </button>
+      {grip && !select ? (
+        <button type="button" class="srow-grip" data-row-grip={code} aria-label={`調整${row?.name ?? code}的順序`} aria-description={`${grip.at}；按住上下拖曳，或用上下鍵移動`} {...grip.events}><IconGrip /></button>
+      ) : null}
     </div>
   );
 }

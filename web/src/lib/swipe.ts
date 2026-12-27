@@ -25,15 +25,29 @@ export function velocity(samples: [t: number, x: number][], now: number): number
 
 /** 頂列「自選 2/15」那一小段很窄：拖 40px 就換 */
 export const SNAP_BAR = 40;
-/** 放開後換到哪一邊：1＝下一家、-1＝上一家、0＝彈回 */
-export function stepOf(dx: number, v: number, width: number, has: { prev: boolean; next: boolean }, snap = width * SNAP): 0 | 1 | -1 {
-  const flick = Math.abs(dx) > FLICK_MIN && Math.abs(v) > FLICK_V && Math.sign(v) === Math.sign(dx);
-  const back = Math.abs(v) > FLICK_V && Math.sign(v) !== Math.sign(dx); // 拖出去又往回甩：不換
-  if (back || (!flick && Math.abs(dx) < snap)) return 0;
-  if (dx < 0) return has.next ? 1 : 0;
-  return has.prev ? -1 : 0;
+/**
+ * 放開後換到哪一邊：1＝下一家、-1＝上一家、0＝彈回。
+ * dx＝手指這一次移動的距離；total＝整頁目前偏多少（還在定位途中接手時，跟手指的距離不同）。快滑看手指，慢慢拖看整頁停在哪裡。
+ */
+export function stepOf(dx: number, v: number, width: number, has: { prev: boolean; next: boolean }, snap = width * SNAP, total = dx): 0 | 1 | -1 {
+  const go = (x: number): 0 | 1 | -1 => (x < 0 ? (has.next ? 1 : 0) : has.prev ? -1 : 0);
+  if (Math.abs(v) > FLICK_V && Math.sign(v) !== Math.sign(dx)) return 0; // 拖出去又往回甩：不換
+  if (Math.abs(dx) > FLICK_MIN && Math.abs(v) > FLICK_V) return go(dx);
+  return Math.abs(total) < snap ? 0 : go(total);
 }
 /** 沒有下一家的那一邊：越拉越緊 */
 export const damp = (dx: number, has: { prev: boolean; next: boolean }): number => ((dx > 0 && !has.prev) || (dx < 0 && !has.next) ? dx * 0.3 : dx);
-/** 滑到定位要多久：剩越少越快，最長 220 毫秒 */
-export const settleMs = (left: number, width: number): number => Math.round(130 + 90 * Math.min(1, Math.abs(left) / Math.max(1, width)));
+/** 滑到定位要多久（毫秒）：剩很短時快一點 */
+export const settleMs = (left: number, width: number): number => Math.round(260 + 100 * Math.min(1, Math.abs(left) / Math.max(1, width)));
+/**
+ * 放開後的彈簧：從放開那一刻的速度接下去、慢慢停好、不會衝過頭（臨界阻尼）。
+ * 回傳 CSS linear() 緩動曲線（瀏覽器自己跑，主程式在忙也不會卡）。left＝還剩多遠（px，正數）；v＝往目標方向的速度（px/ms，反方向為負）。
+ */
+export function springCss(left: number, v: number, ms: number): string {
+  const w = 7.5 / ms;
+  const v0 = Math.max(-w, Math.min(w, left > 0 ? v / left : 0)); // 每毫秒走完剩餘距離的比例；太快會衝過頭
+  const at = (t: number) => 1 - (1 + (w - v0) * t) * Math.exp(-w * t);
+  const end = at(ms);
+  const n = 24;
+  return `linear(${Array.from({ length: n + 1 }, (_, i) => (i === n ? 1 : i === 0 ? 0 : at((ms * i) / n) / end).toFixed(4)).join(', ')})`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUP_NAME_MAX, cleanGroupName, currentGroup, defaultMoveTarget, effectiveGroups, groupCounts, groupNameError, moveItem, normWatchPrefs } from './watchGroups';
+import { GROUP_NAME_MAX, cleanGroupName, currentGroup, defaultMoveTarget, effectiveGroups, groupCounts, groupNameError, moveItem, normWatchPrefs, normWatchSort, placeBlock, sortByHand } from './watchGroups';
 
 const w = (...groups: string[]) => groups.map((group) => ({ group }));
 
@@ -61,5 +61,25 @@ describe('自選群組', () => {
     expect(currentGroup('', [], 'hot')).toBe('');
     expect(currentGroup('hot', [], 'hot')).toBe('');
     expect(currentGroup('', [], null)).toBe('');
+  });
+});
+
+describe('群組裡自己排的順序', () => {
+  it('照存下的順序；之後才加入的接在後面、維持原本的先後；已經移除的不影響', () => {
+    const id = (x: string) => x;
+    expect(sortByHand(['a', 'b', 'c', 'd'], id, ['c', 'x', 'a'])).toEqual(['c', 'a', 'b', 'd']);
+    expect(sortByHand(['a', 'b'], id, undefined)).toEqual(['a', 'b']);
+  });
+  it('一次搬好幾檔：照拿起來的先後排在一起；拿的檔在縫的上面或下面都對', () => {
+    const l = ['a', 'b', 'c', 'd', 'e'];
+    expect(placeBlock(l, ['e', 'b'], 0)).toEqual(['e', 'b', 'a', 'c', 'd']);
+    expect(placeBlock(l, ['e', 'a'], 3)).toEqual(['b', 'c', 'e', 'a', 'd']);
+    expect(placeBlock(l, ['a', 'c'], 5)).toEqual(['b', 'd', 'e', 'a', 'c']);
+    expect(placeBlock(l, ['b'], 1)).toEqual(l);
+    expect(placeBlock(l, ['x', 'b', 'b'], 0)).toEqual(['b', 'a', 'c', 'd', 'e']);
+  });
+  it('讀出來的設定壞掉也不會出錯', () => {
+    expect(normWatchSort({ 甲: ['1', '1', 2], 乙: 'x' })).toEqual({ 甲: ['1'] });
+    expect(normWatchSort(null)).toEqual({});
   });
 });

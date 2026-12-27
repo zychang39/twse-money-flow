@@ -44,6 +44,9 @@ function axisLabel(t: string, intraday: boolean, oneDay = false): string {
   return intraday && t.length > 10 ? `${Number(t.slice(5, 7))}/${Number(t.slice(8, 10))}` : shortDate(t.slice(0, 10));
 }
 
+/** 上一張圖量到的寬度（同 HeroChart）：先用它畫，不必畫兩次 */
+let lastW = 370;
+
 export function StockChart({ series, candle, period, onPeriod, periods, adjLabel, footnote, emptyText = '資料累積中', loading = false, today, label: heroLabel }: {
   series: ChartSeries | null;
   /** 主角數字上方的標籤（收盤價（還原）） */
@@ -64,13 +67,13 @@ export function StockChart({ series, candle, period, onPeriod, periods, adjLabel
   const wrapRef = useRef<HTMLDivElement>(null);
   const meta = useAsync(loadMeta, []);
   const calendar = useMemo(() => (meta.data ? makeCalendar(meta.data.calendar) : null), [meta.data]);
-  const [w, setW] = useState(370);
+  const [w, setW] = useState(lastW);
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver((es) => setW(Math.max(200, Math.round(es[0].contentRect.width))));
+    const ro = new ResizeObserver((es) => { lastW = Math.max(200, Math.round(es[0].contentRect.width)); setW(lastW); });
     ro.observe(el);
-    setW(Math.max(200, Math.round(el.getBoundingClientRect().width)));
+    if (!el.closest('[inert]')) { lastW = Math.max(200, Math.round(el.getBoundingClientRect().width)); setW(lastW); }
     return () => ro.disconnect();
   }, []);
   const n = series?.bars.length ?? 0;

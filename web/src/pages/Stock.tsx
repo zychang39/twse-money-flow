@@ -23,7 +23,7 @@ import { MomentumPane } from '../components/stock/Momentum';
 import { Sheet } from '../components/Sheet';
 import { StaleNote, Term } from '../components/kit';
 import { List, Row, Seg, Tag } from '../components/ui';
-import { IconCloudOff, IconMore, IconStar, IconStarFill } from '../components/Icons';
+import { IconChartCandle, IconChartLine, IconCloudOff, IconMore, IconStar, IconStarFill } from '../components/Icons';
 import { useAsync, useDb, useInvestStyle, useSegParam, useStable, useStockData } from '../hooks';
 import { STYLE_PERIOD } from '../lib/style';
 import { useScoredSummary } from '../data/useSummary';
@@ -75,7 +75,7 @@ function Crumb({ code, h, market, industry }: { code: string; h: StockHistory | 
 }
 
 /** 主角區（路徑、名稱、價格、走勢圖） */
-function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPeriod, basis, candle }: {
+function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPeriod, basis, candle, onCandle }: {
   code: string;
   fallbackName?: string | null;
   fallbackIndustry?: string | null;
@@ -84,6 +84,7 @@ function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPer
   onPeriod: (p: Period) => void;
   basis: RangeBasis;
   candle: boolean;
+  onCandle: (v: boolean) => void;
 }) {
   const { data: h, error } = useStockData(code);
   const inactive = useAsync(() => (error && isNotFound(error) ? loadInactive().then((m) => m.get(code) ?? null) : Promise.resolve(null)), [code, !!error]);
@@ -126,7 +127,12 @@ function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPer
         </header>
       </div>
       {h ? (
-        candle ? (
+        <div class="chart-box-rel">
+        <div class="kind-pick" role="group" aria-label="走勢圖種類" data-testid="kind-pick">
+          <button type="button" aria-pressed={!candle} aria-label="折線" onClick={() => onCandle(false)}><IconChartLine /></button>
+          <button type="button" aria-pressed={candle} aria-label="K 線與成交量" onClick={() => onCandle(true)}><IconChartCandle /></button>
+        </div>
+        {candle ? (
           <StockChart series={series} candle period={period} onPeriod={onPeriod} periods={STOCK_CHART_PERIODS} label={label}
             adjLabel={showAdj} footnote={foot}
             loading={(intraOn && intra.loading) || (needLong && long.loading)} today={today} emptyText={empty} />
@@ -137,7 +143,8 @@ function StockHero({ code, fallbackName, fallbackIndustry, status, period, onPer
               heroTestid="stock-price" periodsTestid="stock-periods" fallback={today ? { value: today.close, abs: today.abs, pct: today.pct, date: today.date } : null} />
             {foot ? <div class="sc-foot ui-foot ui-muted" data-testid="data-time">{foot}</div> : null}
           </div>
-        )
+        )}
+        </div>
       ) : error ? null : <Loading hero />}
     </>
   );
@@ -172,8 +179,8 @@ type Cal = ReturnType<typeof makeCalendar>;
 type Asof = (d: string | null, key?: FreshKey) => string;
 
 /** 一檔的整頁內容（頂列以外）：左右換股時前一檔／目前／後一檔各一份；不傳「是不是目前這一檔」，換過去時才不用重畫。depth＝hero 時只畫上半部 */
-const StockPane = memo(function StockPane({ code, depth, row, period, onPeriod, basis, candle, seg, onSeg, staleText, today, cal, asof }: {
-  code: string; depth: Depth; row: StockRow | undefined; period: Period; onPeriod: (p: Period) => void; basis: RangeBasis; candle: boolean;
+const StockPane = memo(function StockPane({ code, depth, row, period, onPeriod, basis, candle, onCandle, seg, onSeg, staleText, today, cal, asof }: {
+  code: string; depth: Depth; row: StockRow | undefined; period: Period; onPeriod: (p: Period) => void; basis: RangeBasis; candle: boolean; onCandle: (v: boolean) => void;
   seg: StockSeg; onSeg: (s: StockSeg) => void; staleText: string | null; today: string; cal: Cal; asof: Asof;
 }) {
   const hist = useStockData(code);
@@ -181,7 +188,7 @@ const StockPane = memo(function StockPane({ code, depth, row, period, onPeriod, 
   return (
     <>
       <StockHero code={code} fallbackName={row?.name as string | undefined} fallbackIndustry={row?.industry as string | undefined}
-        status={tradeStatusNote(row, h?.d[h.d.length - 1])} period={period} onPeriod={onPeriod} basis={basis} candle={candle} />
+        status={tradeStatusNote(row, h?.d[h.d.length - 1])} period={period} onPeriod={onPeriod} basis={basis} candle={candle} onCandle={onCandle} />
       {hist.error ? (isNotFound(hist.error) ? <NotFound code={code} /> : <ErrorState error={hist.error} title="這檔股票的資料暫時無法取得" />) : null}
       {h && depth === 'full' ? (
         <div class="stock-lower">
@@ -218,6 +225,7 @@ export default function Stock({ code }: { code: string }) {
   const [basis, setBasisState] = useState<RangeBasis>(getRangeBasis);
   const pickBasis = (b: RangeBasis) => { setBasisState(b); setRangeBasis(b); };
   const [candle, setCandle] = useState(() => read(CHART_KEY, ['candle', 'line'] as const, 'line') === 'candle');
+  const pickCandle = useStable((v: boolean) => { setCandle(v); write(CHART_KEY, v ? 'candle' : 'line'); });
   const [seg, setSegNow] = useSegParam<StockSeg>(SEG_IDS, style === 'long' ? 'f' : 'o', 'seg', 'stock');
   const setSeg = useStable(setSegNow);
   const [menu, setMenu] = useState(false);
@@ -267,14 +275,14 @@ export default function Stock({ code }: { code: string }) {
             } />
         }
         renderPane={(c, depth) => (
-          <StockPane code={c} depth={depth} row={summary.data?.byCode.get(c)} period={period} onPeriod={pickPeriod} basis={basis} candle={candle}
+          <StockPane code={c} depth={depth} row={summary.data?.byCode.get(c)} period={period} onPeriod={pickPeriod} basis={basis} candle={candle} onCandle={pickCandle}
             seg={seg} onSeg={setSeg} staleText={staleText} today={today} cal={cal} asof={asof} />
         )} />
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="顯示">
         <div class="sk-menu">
           <Seg options={[['line', '折線'], ['candle', 'K 線']] as const} value={candle ? 'candle' : 'line'}
-            onChange={(v) => { setCandle(v === 'candle'); write(CHART_KEY, v); }} label="圖表" testid="chart-kind" />
+            onChange={(v) => pickCandle(v === 'candle')} label="圖表" testid="chart-kind" />
           <Seg options={[['adj', '還原價'], ['raw', '原始價']] as const} value={basis} onChange={pickBasis} label="價格基準" testid="basis-seg" />
           <List chev>
             <Row label="分數明細" sub="四個分項分數的因子" href={`#/stock/${code}/scores`} testid="to-scores" />
@@ -284,7 +292,7 @@ export default function Stock({ code }: { code: string }) {
           </List>
           <div class="ui-prose">
             <p>還原價：除權息、分割、減資前的價格乘上還原因子，報酬含股利再投入；原始價：官方收盤價，只看價差。</p>
-            <p>走勢圖手勢：快速左右滑換股（設定可以關掉）；按住 0.2 秒再移動是查價（主角數字跟著變）；兩指（桌機：按住拖曳）看兩點間的區間報酬，放開後保留 2 秒。1D／1W 為 5 分 K（非官方來源），虛線為前一交易日收盤。K 線：1M／3M 日 K、6M／YTD／1Y 週 K、2Y 以上月 K。期間列可以左右拖動。</p>
+            <p>走勢圖手勢：快速左右滑換股（設定可以關掉）；按住 0.2 秒再移動是查價（主角數字跟著變）；兩指看兩點間的區間報酬，放開就消失（桌機：按住拖曳，放開後保留 2 秒）。1D／1W 為 5 分 K（非官方來源），虛線為前一交易日收盤。K 線：1M／3M 日 K、6M／YTD／1Y 週 K、2Y 以上月 K。股價右邊的兩個圖示切換折線與 K 線（含成交量），選了會記住。期間列可以左右拖動。</p>
           </div>
         </div>
       </Sheet>

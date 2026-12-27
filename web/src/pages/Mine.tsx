@@ -15,6 +15,8 @@ import { BriefWarn, md as mdShort } from '../components/Brief';
 import { ErrorState, Loading } from '../components/DataStatus';
 import { HeroChart, usePeriod } from '../components/HeroChart';
 import { StockListRow, type RowAction } from '../components/StockRow';
+import { PlaceLine } from '../components/PlaceLine';
+import { useRowSort } from '../components/useRowSort';
 import { ChangePill } from '../components/Change';
 import { QuickPreview } from '../components/QuickPreview';
 import { Sheet } from '../components/Sheet';
@@ -32,9 +34,9 @@ import { tagRows, windLabel } from '../lib/tailwind';
 import { loadInactive, loadLists, loadMeta } from '../data/api';
 import { useScoredSummary } from '../data/useSummary';
 import { useUser } from '../data/useUser';
-import { addWatch, addWatchMany, clearSampleWatch, getSetting, putWatchInGroup, removeWatchFromGroup, restoreWatchGroup, restoreWatchItems, setWatchGroups, type Trade, type WatchGroupUndo, type WatchItem } from '../db/db';
+import { addWatch, addWatchMany, clearSampleWatch, getSetting, putWatchInGroup, removeWatchFromGroup, restoreWatchGroup, restoreWatchItems, setWatchGroups, setWatchSort, type Trade, type WatchGroupUndo, type WatchItem } from '../db/db';
 import { GroupBar, GroupEditor, UndoToast, undoText } from '../components/WatchGroups';
-import { DEFAULT_GROUP, DEFAULT_WATCH_PREFS, HOT_LIST, cleanGroupName, currentGroup, effectiveGroups, groupCounts, groupsOf, inGroup, lastGroup, orderIn, rememberGroup } from '../lib/watchGroups';
+import { DEFAULT_GROUP, DEFAULT_WATCH_PREFS, HOT_LIST, cleanGroupName, currentGroup, effectiveGroups, groupCounts, groupsOf, inGroup, lastGroup, orderIn, placeBlock, rememberGroup, sortByHand } from '../lib/watchGroups';
 import type { StockRow } from '../data/types';
 import { DEFAULT_PORTFOLIO, type PortfolioSettings } from '../lib/settings';
 import { DEFAULT_COSTS, type CostSettings } from '../lib/costs';
@@ -58,7 +60,7 @@ type Seg = 'watch' | 'hold';
 const HOT = '\u0000hot';
 /** 系統清單「優勢池」（2026-12）：跟探索 › 研究流程 › ② 優勢池是同一份資料；在這裡只看、不編輯 */
 const POOL = '\u0000pool';
-type SortKey = 'change' | 'pct' | 'rs' | 'foreign' | 'trust' | 'custom';
+type SortKey = 'change' | 'pct' | 'rs' | 'foreign' | 'trust' | 'custom' | 'hand';
 /** 熱門動能清單的排序（M2，2026-10-03）：每檔列實際數值，可依 RS、成交值、20 日乖離、漲跌幅排序 */
 type HotSortKey = 'rs' | 'value' | 'bias' | 'pct';
 const HOT_SORTS: [HotSortKey, string][] = [['rs', 'RS 百分位'], ['value', '成交值'], ['bias', '20 日乖離'], ['pct', '漲跌幅']];
@@ -73,8 +75,8 @@ export function hotSub(h: HotItem): string {
   if (h.ma20_gap !== null && h.ma20_gap !== undefined) parts.push(`乖離\u00a0${pctSigned(h.ma20_gap)}`);
   return parts.join('・');
 }
-/** 2026-11-15：預設依加入順序、全部列出（不再預設「依變化」，也不收合未達門檻的）；「變化在前」是選項之一 */
-const SORTS: [SortKey, string][] = [['custom', '加入順序'], ['change', '變化在前'], ['pct', '漲跌幅'], ['rs', 'RS 百分位'], ['foreign', '外資'], ['trust', '投信']];
+/** 2026-12-28：預設「自訂順序」＝自己用把手排的；沒排過時跟加入順序一樣。2026-11-15：全部列出（不再預設「依變化」，也不收合未達門檻的）；「變化在前」是選項之一 */
+const SORTS: [SortKey, string][] = [['hand', '自訂順序'], ['custom', '加入順序'], ['change', '變化在前'], ['pct', '漲跌幅'], ['rs', 'RS 百分位'], ['foreign', '外資'], ['trust', '投信']];
 
 /**
  * 加入自選股（2026-11-19 重排；DECISIONS #473）。
@@ -175,17 +177,27 @@ function BulkGroupSheet({ codes, from, groups, onClose, onDone }: { codes: strin
  * 只放「對選取的股票做什麼」兩個動作，各佔一半、好按：加到群組｜移除 N 檔（移除在最右邊，與另一個動作隔一條線）。
  * 「全選」「完成」是選取本身的操作，放在清單上方那一列（與 iOS 郵件、照片相同：上方管選取，下方管動作）。移除不跳確認，改用「復原」。
  */
-function SelectBar({ count, onGroup, onRemove }: { count: number; onGroup: () => void; onRemove: () => void }) {
+function SelectBar({ count, onGroup, onRemove, place }: { count: number; onGroup: () => void; onRemove: () => void;
+  /** 自訂順序：放到清單上那條線的位置（where＝「瑞祺電通」上面） */
+  place?: { where: string; onPlace: () => void; onTop: () => void } }) {
   useEffect(() => {
     document.documentElement.dataset.selecting = '1';
     return () => { delete document.documentElement.dataset.selecting; };
   }, []);
-  return createPortal((
+  return createPortal(<>
+    {place ? (
+      <div class="place-bar" data-testid="place-bar">
+        <button type="button" class="btn place-top" onClick={place.onTop} data-testid="place-top">最上面</button>
+        <button type="button" class="btn primary place-here" onClick={place.onPlace} data-testid="place-here" aria-label={`把 ${count} 檔放到${place.where}`}>
+          <span>放在這裡</span><span class="ellipsis place-where">{place.where}</span>
+        </button>
+      </div>
+    ) : null}
     <div class="select-bar glass" role="toolbar" aria-label="已選取股票的動作" data-testid="select-bar">
       <button type="button" class="select-bar-btn" disabled={!count} onClick={onGroup}>加到群組</button>
       <button type="button" class="select-bar-btn danger" disabled={!count} onClick={onRemove} data-testid="select-remove">移除{count ? ` ${count} 檔` : ''}</button>
     </div>
-  ), document.body);
+  </>, document.body);
 }
 
 function mdLabel(iso: string | undefined): string {
@@ -304,7 +316,7 @@ export default function Mine() {
   const shotRef = useRef<HTMLInputElement>(null);
   const dragSel = useRef<{ start: string; to: boolean; active: boolean } | null>(null);
   const dragEndAt = useRef(0);
-  const [sort, setSort] = useRestoredState<SortKey>('mine.sort2', 'custom');
+  const [sort, setSort] = useRestoredState<SortKey>('mine.sort3', 'hand');
   const [hotSort, setHotSort] = useRestoredState<HotSortKey>('mine.hotSort', 'rs');
   const [snap, setSnap] = useState<Snapshot | null | undefined>(undefined);
   const [seen, setSeen] = useState<number | null | undefined>(undefined);
@@ -389,7 +401,7 @@ export default function Mine() {
   }, [seg, !!user, !!byCode, snap === undefined, moverKey, watch.length]);
   const changes = useMemo(() => (snap === undefined ? [] : diffAll(rows, snap)), [rows, snap]);
   // 持股沒有「加入順序」：預設是風險與變化在前
-  const sortKey: SortKey = seg === 'hold' && sort === 'custom' ? 'change' : sort;
+  const sortKey: SortKey = seg === 'hold' && (sort === 'custom' || sort === 'hand') ? 'change' : sort;
   const ordered = [...changes].sort((a, b) => (seg === 'hold' ? Number(risky.has(b.code)) - Number(risky.has(a.code)) : 0) || Number(b.significant) - Number(a.significant) || b.score - a.score);
   const val = (c: (typeof changes)[number]): number => {
     const r = c.row;
@@ -398,12 +410,49 @@ export default function Mine() {
       case 'rs': return (r.rs_percentile as number | null) ?? -Infinity;
       case 'foreign': return r.foreign_net_lots ?? -Infinity;
       case 'trust': return r.trust_net_lots ?? -Infinity;
+      case 'hand':
       case 'custom': { const w = watch.find((x) => x.code === c.code); return -(w ? orderIn(w, group) : 0); }
       default: return 0;
     }
   };
   // 2026-11-15：一律全部列出，不收合「未達門檻」的（有顯著變化的那幾檔，原因仍然寫在名稱下面）
-  const main = sortKey === 'change' ? ordered : [...changes].sort((a, b) => val(b) - val(a));
+  const byVal = sortKey === 'change' ? ordered : [...changes].sort((a, b) => val(b) - val(a));
+  // 剛拖好的順序先生效，不等資料庫寫完再重讀
+  const [handNow, setHandNow] = useState<{ group: string; codes: string[] } | null>(null);
+  const [sortMsg, setSortMsg] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const savedHand = user?.watchSort[group];
+  useEffect(() => { setHandNow(null); }, [savedHand?.join(), group]);
+  const main = sortKey === 'hand' ? sortByHand(byVal, (c) => c.code, handNow?.group === group ? handNow.codes : savedHand) : byVal;
+  const handCodes = main.map((c) => c.code);
+  /** 剛搬過的一次：可以復原（prev＝搬之前的順序） */
+  const [placed, setPlaced] = useState<{ text: string; prev: string[]; group: string } | null>(null);
+  const [gap, setGap] = useState(0);
+  const saveHand = (codes: string[], text: string, undoable = true) => {
+    setHandNow({ group, codes });
+    setSortMsg(text);
+    setRemoved(null); setUndo(null);
+    setPlaced(undoable ? { text, prev: handCodes, group } : null);
+    void setWatchSort(group, [...codes, ...missing]);
+  };
+  const sayMoved = (c: string, to: number) => `${byCode?.get(c)?.name ?? c} 移到第 ${to + 1} 個`;
+  const pickUp = (picked: string[], at: number) => { setPlaced(null); setSel(new Set(picked)); setGap(at); setSelecting(true); };
+  const { grip: gripFor, listProps } = useRowSort(listRef, handCodes, {
+    onOrder: (codes, moved, to) => saveHand(codes, sayMoved(moved, to)),
+    onTap: (code) => pickUp([code], handCodes.indexOf(code)),
+    onGather: pickUp,
+  });
+  const canPlace = seg === 'watch' && !!group && !sysList && sortKey === 'hand' && selecting && sel.size > 0 && handCodes.some((c) => !sel.has(c));
+  const placeAt = (at: number) => {
+    const picked = [...sel].filter((c) => handCodes.includes(c));
+    const codes = placeBlock(handCodes, picked, at);
+    if (codes.join() !== handCodes.join()) saveHand(codes, picked.length === 1 ? sayMoved(picked[0], codes.indexOf(picked[0])) : `已把 ${picked.length} 檔移到第 ${codes.indexOf(picked[0]) + 1}–${codes.indexOf(picked[0]) + picked.length} 個`);
+    endSelect();
+  };
+  // 線的上下兩檔可能正好是拿起來的：往下找第一個沒拿的，寫「放到誰的上面」
+  const below = handCodes.slice(gap).find((c) => !sel.has(c));
+  const where = below ? `${byCode?.get(below)?.name ?? below} 上面` : '最下面';
+  const canSort = seg === 'watch' && !!group && !sysList && sortKey === 'hand' && main.length > 1 && !selecting;
   // U-01：沒有最新資料的股票（下市、長期停牌、代號錯誤）在自選與持股分段都要列出，不能無聲消失
   const missing = !byCode ? [] : seg === 'watch' ? watchShown.filter((w) => !byCode.get(w.code)).map((w) => w.code) : holdCodes.filter((c) => !byCode.get(c));
   const inactive = useAsync(loadInactive, []);
@@ -606,13 +655,14 @@ export default function Mine() {
             <button type="button" class="text-btn w6" onClick={endSelect} data-testid="select-done">完成</button>
           </div>
           {sel.size ? null : <p class="caption muted select-hint">點一列勾選；按住圓圈上下滑可以連續選取</p>}
+          {canPlace ? <p class="caption muted select-hint">邊滑邊點想一起搬的；藍線停在哪就放在哪</p> : null}
         </>
       ) : sortable ? (
         <div class="row between list-head" style={{ marginTop: 'var(--s-4)' }}>
-          <p class="caption muted grow">{rows.length} 檔・左滑可{seg === 'hold' ? '平倉' : '移除'}・長按快速預覽</p>
+          <p class="caption muted grow">{rows.length} 檔・{canSort ? '拖把手排序；點把手一次搬多檔' : `左滑可${seg === 'hold' ? '平倉' : '移除'}・長按快速預覽`}</p>
           {userGroup ? <button type="button" class="text-btn" onClick={() => setSelecting(true)} data-testid="select-start">選取</button> : null}
           <select class="select sort-select" aria-label="排序" value={sortKey} onChange={(e) => setSort((e.target as HTMLSelectElement).value as SortKey)}>
-            {SORTS.filter(([k]) => seg === 'watch' || k !== 'custom').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {SORTS.filter(([k]) => seg === 'watch' || (k !== 'custom' && k !== 'hand')).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </div>
       ) : group === HOT && rows.length ? (
@@ -624,7 +674,9 @@ export default function Mine() {
         </div>
       ) : null}
 
-      <div class="stock-list" onPointerDown={selDown} onPointerMove={selMove} onDragStart={(e) => { if (selecting) e.preventDefault(); }}>
+      <p class="sr-only" role="status" data-testid="sort-msg">{sortMsg}</p>
+      <div class="stock-list" ref={listRef} {...listProps} onPointerDown={selDown} onPointerMove={selMove} onDragStart={(e) => { if (selecting) e.preventDefault(); }}>
+        {canPlace ? <PlaceLine listRef={listRef} gap={gap} onGap={setGap} /> : null}
         {user && seg === 'hold' && !holdCodes.length ? (
           // M1-10：沒有持倉時只佔一列（主要動作就在列上），不用整塊高的空狀態
           <div class="list">
@@ -638,10 +690,11 @@ export default function Mine() {
           <StockListRow key={r.code} code={r.code} row={r} hist={hist.get(r.code)} sub={sub(r.code, [])}
             onOpen={() => openStock(r.code)} onPreview={() => setPreview(r.code)} actions={actionsFor(r.code)} />
         )) : null}
-        {!sysList ? main.map((c) => (
+        {!sysList ? main.map((c, i) => (
           <StockListRow key={c.code} code={c.code} row={c.row} hist={hist.get(c.code)} sub={sub(c.code, c.reasons)}
             onOpen={() => openStock(c.code)} onPreview={() => setPreview(c.code)} actions={actionsFor(c.code)} ariaExtra={c.reasons.map((r) => r.text).join('、')}
-            select={selecting ? { checked: sel.has(c.code), onToggle: () => toggleSel(c.code) } : undefined} />
+            select={selecting ? { checked: sel.has(c.code), onToggle: () => toggleSel(c.code), n: canPlace ? [...sel].indexOf(c.code) + 1 : undefined } : undefined}
+            grip={canSort ? { events: gripFor(i), at: `第 ${i + 1} 個，共 ${main.length} 個` } : undefined} />
         )) : null}
         {missing.map((code) => {
           const info = inactive.data?.get(code);
@@ -687,11 +740,18 @@ export default function Mine() {
       {selecting ? (
         <SelectBar count={sel.size}
           onGroup={() => setBulk([...sel])}
-          onRemove={() => { void removeFrom([...sel]); endSelect(); }} />
+          onRemove={() => { void removeFrom([...sel]); endSelect(); }}
+          place={canPlace ? { where, onPlace: () => placeAt(gap), onTop: () => placeAt(0) } : undefined} />
       ) : null}
       <QuickPreview code={preview} row={previewRow} onClose={() => setPreview(null)} onOpen={() => { const c = preview!; setPreview(null); openStock(c); }}
         actions={previewTrade ? <button class="btn" onClick={() => { setPreview(null); setClosing(previewTrade); }}>平倉</button>
-          : previewWatch ? <button class="btn danger" onClick={() => { void removeFrom([previewWatch.code]); setPreview(null); }}>{userGroup ? `從「${group}」移除` : '移除自選'}</button>
+          : previewWatch ? (
+            <>
+              {/* 清單很長、或用語音朗讀不方便拖曳時：一次移到最上面 */}
+              {canSort && main[0]?.code !== previewWatch.code ? <button class="btn" onClick={() => { const c = previewWatch.code; saveHand([c, ...handCodes.filter((x) => x !== c)], sayMoved(c, 0)); setPreview(null); }} data-testid="to-top">移到最上面</button> : null}
+              <button class="btn danger" onClick={() => { void removeFrom([previewWatch.code]); setPreview(null); }}>{userGroup ? `從「${group}」移除` : '移除自選'}</button>
+            </>
+          )
           : preview ? <button class="btn" onClick={() => addWatch(preview)}>加入自選</button> : null} />
       {summary.data && prefs ? (
         seg === 'hold'
@@ -704,6 +764,7 @@ export default function Mine() {
       <BulkGroupSheet codes={bulk} from={group} groups={moveGroups} onClose={() => setBulk(null)}
         onDone={(text, items) => { setBulk(null); endSelect(); setUndo(null); setRemoved({ text, items }); }} />
       {removed ? <UndoToast text={removed.text} onDone={() => setRemoved(null)} onUndo={removed.items.length ? () => { void restoreWatchItems(removed.items); setRemoved(null); } : undefined} /> : null}
+      {placed ? <UndoToast key={placed.prev.join()} text={placed.text} onDone={() => setPlaced(null)} onUndo={() => { if (placed.group === group) saveHand(placed.prev, '已復原順序', false); setPlaced(null); }} /> : null}
       {undo ? <UndoToast text={undoText(undo)} onDone={() => setUndo(null)} onUndo={() => { void restoreWatchGroup(undo); setUndo(null); }} /> : null}
       <HotPickSheet open={picking} onClose={() => setPicking(false)} items={hotItems} byCode={byCode} watched={watchedSet} />
     </div>

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addWatch, addWatchMany, clearSampleWatch, createWatchGroup, deleteGroup, deleteWatchGroup, getWatchPrefs, renameWatchGroup, restoreWatchGroup, setWatchGroupOrder, setWatchListHidden, getSetting, listActivity, listGroups, listRecentSearches, listTrades, listWatch, pushRecentSearch, putWatchInGroup, removeWatchFromGroup, restoreWatchItems, setWatchGroups, resetDbConnection, saveGroup, saveTrade, setSetting, deleteThesis, getThesis, listTheses, saveThesis, DB_VERSION, RECENT_MAX } from './db';
+import { addWatch, addWatchMany, clearSampleWatch, createWatchGroup, deleteGroup, deleteWatchGroup, getWatchPrefs, renameWatchGroup, restoreWatchGroup, setWatchGroupOrder, setWatchListHidden, getWatchSort, setWatchSort, getSetting, listActivity, listGroups, listRecentSearches, listTrades, listWatch, pushRecentSearch, putWatchInGroup, removeWatchFromGroup, restoreWatchItems, setWatchGroups, resetDbConnection, saveGroup, saveTrade, setSetting, deleteThesis, getThesis, listTheses, saveThesis, DB_VERSION, RECENT_MAX } from './db';
 import { flowLevel, flowXp } from '../lib/ritual';
 import { groupCounts, groupsOf, orderIn } from '../lib/watchGroups';
 import { makeCalendar } from '../lib/tradingCalendar';
@@ -262,6 +262,14 @@ describe('IndexedDB 與備份', () => {
     expect(up.stores.activity).toHaveLength(2);
   });
 
+  it('群組改名：自己排的股票順序跟著走；合併時接在後面', async () => {
+    await putWatchInGroup(['2330', '2317'], '甲'); await putWatchInGroup(['2454'], '乙');
+    await setWatchSort('甲', ['2317', '2330']); await setWatchSort('乙', ['2454']);
+    await renameWatchGroup('甲', '丙');
+    expect(await getWatchSort()).toEqual({ 乙: ['2454'], 丙: ['2317', '2330'] });
+    await renameWatchGroup('丙', '乙');
+    expect(await getWatchSort()).toEqual({ 乙: ['2454', '2317', '2330'] });
+  });
   it('放進群組：一檔可以在多個群組；從群組移除與復原；勾選群組；改名與刪除群組', async () => {
     await addWatchMany(['2330', '2317'], '預設');
     await addWatchMany(['2603'], '範例', 'sample');

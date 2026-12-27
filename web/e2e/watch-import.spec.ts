@@ -117,9 +117,9 @@ test.describe('從截圖加入自選', () => {
     await page.getByRole('button', { name: '關閉' }).click();
     const chips = page.getByRole('group', { name: '群組' });
     await chips.getByRole('button', { name: 'Latest' }).click(); // 群組自動建立
-    await expect(page.locator('.page').first()).toContainText('5 檔・左滑可移除');
+    await expect(page.locator('.page').first()).toContainText('5 檔・拖把手排序');
     await chips.getByRole('button', { name: '預設' }).click(); // 原本的群組不動
-    await expect(page.locator('.page').first()).toContainText('2 檔・左滑可移除');
+    await expect(page.locator('.page').first()).toContainText('2 檔・拖把手排序');
     await expect(page.locator('.page').first()).toContainText('自選 5 檔'); // 同一檔在兩個群組只算一檔
   });
 
@@ -149,6 +149,7 @@ test.describe('從截圖加入自選', () => {
     await expect(row('2330')).toHaveAttribute('aria-checked', 'true');
     await expect(page).toHaveURL(/#\/mine/);
     // 按住圓圈往下滑：經過的都勾起來
+    await row('2454').evaluate((el) => el.scrollIntoView({ block: 'center' })); // 下方多了「放在這裡」那一排，先捲到中間
     const from = await row('2317').locator('.srow-check').boundingBox();
     const to = await row('2412').locator('.srow-check').boundingBox();
     await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
@@ -172,7 +173,7 @@ test.describe('從截圖加入自選', () => {
     await expect(page.locator('.page').first()).toContainText('1 檔・左滑可移除');
     await expect(page.locator('.page').first()).toContainText('自選 2 檔'); // 台積電還在 Latest
     await page.getByTestId('undo-toast').getByRole('button', { name: '復原' }).click();
-    await expect(page.locator('.page').first()).toContainText('4 檔・左滑可移除');
+    await expect(page.locator('.page').first()).toContainText('4 檔・拖把手排序');
     // 清單最後：繼續加進這個群組
     await page.getByTestId('add-more').getByRole('button', { name: '加入股票' }).click();
     await expect(page.getByTestId('add-group-name')).toHaveAttribute('placeholder', '預設');

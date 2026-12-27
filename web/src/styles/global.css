@@ -208,7 +208,7 @@ a.list-item { text-decoration: none; }
 .collapsed-row[aria-expanded='true'] svg { transform: rotate(180deg); }
 
 /* ---------- 股票清單列 ---------- */
-.stock-list { margin-top: var(--s-2); }
+.stock-list { position: relative; margin-top: var(--s-2); }
 .srow-wrap { position: relative; overflow: hidden; border-radius: var(--r-md); }
 .srow-actions { position: absolute; inset: 0 0 0 auto; display: flex; align-items: stretch; }
 .srow-actions button { border: 0; min-width: 4.5rem; color: var(--text-1); font-weight: var(--fw-medium); cursor: pointer; font-size: var(--fs-caption); }
@@ -1027,6 +1027,49 @@ p a, .meta-line a, li a { text-decoration: underline; text-decoration-thickness:
 .srow-actions { visibility: hidden; }
 .srow-wrap.swiping .srow-actions { visibility: visible; }
 .srow-wrap.swiping .srow { background: var(--bg); }
+/* 自訂順序：右邊的把手往頁邊留白延伸，點擊區 44 寬，只跟內容借 28 */
+.srow-wrap.with-grip { margin-right: calc(-1 * var(--gutter)); padding-right: var(--tap); }
+.srow-wrap.with-grip .srow-actions { right: var(--tap); }
+.srow-grip {
+  position: absolute; right: 0; top: 0; bottom: 0; width: var(--tap); padding: 0; border: 0; background: none; color: var(--text-2); cursor: grab;
+  display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+}
+.srow-grip svg { width: 1.375rem; height: 1.375rem; }
+.stock-list.sorting .srow-wrap { transition: transform var(--dur-fast) var(--ease-out); }
+.stock-list.sorting .srow-wrap.lifted { transition: none; z-index: 2; background: var(--surface-2); box-shadow: calc(-1 * var(--s-2)) 0 0 var(--surface-2), var(--shadow-float); }
+.stock-list.sorting .srow-wrap.lifted .srow-grip { color: var(--text-1); cursor: grabbing; }
+/* 拖著一檔、用另一隻手指加進來的：變淡並標號碼；拖著的那一檔右上角寫共幾檔 */
+.stock-list.sorting .srow-wrap.gathered > .srow { opacity: 0.45; }
+.stock-list.sorting .srow-wrap[data-n]::after {
+  content: attr(data-n); position: absolute; right: calc(var(--tap) - var(--s-2)); top: 50%; transform: translateY(-50%); z-index: 3; min-width: 1.5rem; height: 1.5rem; padding: 0 var(--s-1); box-sizing: border-box;
+  border-radius: var(--r-pill); background: var(--brand-fill); color: var(--on-brand); font-size: var(--fs-foot); line-height: 1.5rem; text-align: center; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums;
+}
+.srow-check.on i { font-size: var(--fs-foot); font-style: normal; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+/* 放下的位置：一條藍線，右邊把手可以微調 */
+.place-line { position: absolute; left: 0; right: 0; top: 0; z-index: 4; height: 0; pointer-events: none; transition: transform var(--dur-fast) var(--ease-out); }
+.place-line::before { content: ''; position: absolute; left: 0; right: var(--s-6); top: -1px; height: 2px; border-radius: 1px; background: var(--brand); }
+.place-line-grip {
+  position: absolute; right: calc(-1 * var(--s-2)); top: calc(var(--tap) / -2); width: var(--tap); height: var(--tap); padding: 0; border: 0; background: none; color: var(--on-brand); pointer-events: auto; cursor: grab;
+  display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.place-line-grip::before { content: ''; position: absolute; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--brand-fill); }
+.place-line-grip svg { position: relative; width: 1rem; height: 1rem; }
+.place-bar {
+  position: fixed; z-index: 32; left: calc(var(--safe-left) + var(--gutter)); right: calc(var(--safe-right) + var(--gutter)); bottom: calc(var(--dock-pad) + var(--tabbar-h) + var(--s-2));
+  max-width: 28rem; margin: 0 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2);
+}
+.place-bar .btn { min-height: 3rem; border-radius: var(--r-pill); margin: 0; }
+.place-top { background: var(--surface-2); box-shadow: var(--shadow-float); }
+.place-here { display: flex; align-items: center; justify-content: center; gap: var(--s-2); min-width: 0; }
+.place-where { min-width: 0; font-weight: var(--fw-regular); }
+@media (prefers-reduced-motion: reduce) { .place-line { transition: none; } }
+/* 個股頁：股價右邊的折線／K 線切換（圖示；看起來 32 高，點擊區 44） */
+.chart-box-rel { position: relative; }
+.kind-pick { position: absolute; right: 0; top: 1.5rem; z-index: 2; display: flex; border: 2px solid var(--surface-1); border-radius: var(--r-pill); background: var(--surface-1); box-shadow: 0 0 0 1px var(--card-edge); }
+.kind-pick button { position: relative; width: 2.75rem; height: 1.875rem; padding: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.kind-pick button::before { content: ''; position: absolute; inset: calc((1.875rem - var(--tap)) / 2) 0; }
+.kind-pick button[aria-pressed='true'] { background: var(--surface-3); color: var(--text-1); }
+.kind-pick svg { width: 1.25rem; height: 1.25rem; }
 .missing-card .btn { flex: none; white-space: nowrap; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
 

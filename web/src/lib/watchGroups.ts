@@ -114,3 +114,19 @@ export function lastGroup(): string {
 export function rememberGroup(g: string): void {
   try { localStorage.setItem(LAST_GROUP_KEY, g); } catch { /* 私密瀏覽等情況存不了：不影響使用 */ }
 }
+
+/** 每個群組自己排的順序（設定 `watchSort`）：群組 → 代號。跟「加入順序」分開存，兩種都看得到 */
+export type WatchSort = Record<string, string[]>;
+export const normWatchSort = (v: unknown): WatchSort => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, x]) => Array.isArray(x)).map(([g, x]) => [g, [...new Set((x as unknown[]).filter((c): c is string => typeof c === 'string'))]]));
+/** 依自己排的順序；還沒排過的（之後才加入的）照原本的順序接在後面 */
+export function sortByHand<T>(items: T[], codeOf: (x: T) => string, saved: string[] | undefined): T[] {
+  if (!saved?.length) return items;
+  const at = new Map(saved.map((c, i) => [c, i] as const));
+  return items.map((x, i) => [x, at.get(codeOf(x)) ?? saved.length + i] as const).sort((a, b) => a[1] - b[1]).map(([x]) => x);
+}
+/** 一次搬好幾檔：picked 照拿起來的先後排在一起，放到第 gap 個縫（0＝最上面、list.length＝最下面） */
+export function placeBlock(list: string[], picked: string[], gap: number): string[] {
+  const take = new Set(picked);
+  const block = picked.filter((c, i) => list.includes(c) && picked.indexOf(c) === i);
+  return [...list.slice(0, gap).filter((c) => !take.has(c)), ...block, ...list.slice(gap).filter((c) => !take.has(c))];
+}
