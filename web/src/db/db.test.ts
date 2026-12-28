@@ -375,3 +375,14 @@ describe('IndexedDB 與備份', () => {
     expect((await getWatchPrefs()).order).toEqual(['另一個', '觀察', '最新', '預設']);
   });
 });
+
+describe('群組設定連續操作（2026-12-29）', () => {
+  it('同時換順序、開關系統清單、建群組：三項都留著，不會互相蓋掉', async () => {
+    const db = await import('./db');
+    await Promise.all([db.setWatchGroupOrder(['乙', '甲']), db.setWatchListHidden('hot', true), db.createWatchGroup('丙群')]);
+    const p = await db.getWatchPrefs();
+    expect([p.order, p.hidden.includes('hot'), p.groups.includes('丙群')]).toEqual([['乙', '甲'], true, true]);
+    await Promise.all([db.setWatchListHidden('hot', false), db.setWatchListHidden('hot', true), db.setWatchListHidden('hot', false)]);
+    expect((await db.getWatchPrefs()).hidden).not.toContain('hot');
+  });
+});
