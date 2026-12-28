@@ -37,6 +37,7 @@ test.describe('啟動', () => {
   });
 
   test('精簡檔與完整檔畫出來的文字一字不差；沒有精簡檔（舊版部署）時自動用完整檔', async ({ page }) => {
+    await page.clock.setFixedTime(new Date()); // 「較 HH:MM」是上次查看的時間：兩次剛好跨過一分鐘就會不同
     await seed(page, DATA);
     const lite = await texts(page);
     await page.route(/(summary_core|esb_core|strategies_lite)\.json/, (r) => r.fulfill({ status: 404, body: '' }));

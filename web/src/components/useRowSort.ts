@@ -6,7 +6,7 @@
  * - 靠近螢幕上下緣會自動捲動；列高可以不一樣（副標換行）。鍵盤：把手上按上下鍵。
  */
 import type { RefObject } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { prefersReducedMotion } from '../hooks';
 import { moveItem } from '../lib/watchGroups';
 
@@ -38,7 +38,8 @@ export function useRowSort(listRef: RefObject<HTMLElement>, codes: string[], h: 
   const latest = useRef({ codes, h });
   latest.current = { codes, h };
   const refocus = useRef<string | null>(null);
-  useEffect(() => {
+  // 換位置會讓把手失去焦點：畫面更新前就補回來，連續快按才不會漏掉一下
+  useLayoutEffect(() => {
     if (!refocus.current) return;
     listRef.current?.querySelector<HTMLElement>(`[data-row-grip="${CSS.escape(refocus.current)}"]`)?.focus();
     refocus.current = null;
