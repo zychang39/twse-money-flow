@@ -102,6 +102,7 @@ test.describe('一次搬好幾檔', () => {
     await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(page.getByTestId('select-count')).toHaveText('已選 3 檔');
     expect(await rowCodes(page)).toEqual(start);
+    await page.waitForTimeout(300); // 真人放開後不會幾毫秒內就點別處；太快時 Chromium 有按下、放開，卻不產生點擊
     await page.getByTestId('place-top').tap();
     await expect.poll(() => rowCodes(page)).toEqual([start[4], start[1], start[3], start[0], start[2], ...start.slice(5)]);
   });
