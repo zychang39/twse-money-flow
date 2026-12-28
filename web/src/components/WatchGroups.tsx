@@ -299,11 +299,14 @@ export function GroupEditor({ focusNew, onClose, groups, counts, prefs, hot, onC
   useEffect(() => { rootRef.current?.scrollIntoView({ block: 'nearest' }); }, []);
 
   // 開關按下去先照新狀態顯示（hotLocal），等設定重讀後交還——不然重讀前的畫面更新會讓開關彈回去一下
-  const [hotLocal, setHotLocal] = useState<boolean | null>(null);
+  // 連按兩下時，第一下的存檔可能比較晚讀回來：等「最後一下」寫完、也讀回來了才交還（跟 Mine 的自訂順序同一個做法）
+  const [hotLocal, setHotLocal] = useState<{ hidden: boolean } | null>(null);
+  const hotWrote = useRef<unknown>(null);
+  const hotSettled = useRef<unknown>(null);
   const hotStored = prefs.hidden.includes(HOT_LIST);
-  useEffect(() => { if (hotLocal !== null && hotLocal === hotStored) setHotLocal(null); }, [hotLocal, hotStored]); // 設定追上了才交還
-  const hotHidden = hotLocal ?? hotStored;
-  const setHot = (hidden: boolean) => { setHotLocal(hidden); setMsg(''); void setWatchListHidden(HOT_LIST, hidden); }; // 之前的訊息（例：已加回）不再適用
+  if (hotLocal && hotWrote.current === hotLocal && hotLocal.hidden === hotStored) hotSettled.current = hotLocal;
+  const hotHidden = hotLocal && hotSettled.current !== hotLocal ? hotLocal.hidden : hotStored;
+  const setHot = (hidden: boolean) => { const now = { hidden }; setHotLocal(now); setMsg(''); void setWatchListHidden(HOT_LIST, hidden).then(() => { hotWrote.current = now; }); }; // 之前的訊息（例：已加回）不再適用
   const quick: { key: string; label: string; add: () => void }[] = [];
   if (!groups.includes(DEFAULT_GROUP)) quick.push({ key: 'default', label: DEFAULT_GROUP, add: () => create(DEFAULT_GROUP) });
   if (hot && hotHidden) quick.push({ key: 'hot', label: `${hot.label}（系統）`, add: () => { setHot(false); setMsg(`已加回「${hot.label}」`); } });

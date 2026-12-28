@@ -539,18 +539,25 @@ export async function getWatchPrefs(): Promise<WatchPrefs> {
   return normWatchPrefs(await getSetting<Partial<WatchPrefs>>(WATCH_PREFS_KEY, DEFAULT_WATCH_PREFS));
 }
 
+/** 改群組設定：讀和寫在同一筆交易，連續操作（建群組、換順序、開關系統清單）不會互相蓋掉。fn 回傳 null＝不用改 */
+async function editWatchPrefs(fn: (p: WatchPrefs) => WatchPrefs | null): Promise<void> {
+  const tx = (await getDb()).transaction('settings', 'readwrite');
+  const next = fn(normWatchPrefs((await tx.store.get(WATCH_PREFS_KEY))?.value as Partial<WatchPrefs> | undefined));
+  if (next) await tx.store.put({ key: WATCH_PREFS_KEY, value: next });
+  await tx.done;
+  if (next) notify();
+}
+
 /** 建立一個還沒有股票的群組（已存在就不動）。回傳整理後的名稱。 */
 export async function createWatchGroup(raw: string): Promise<string> {
   const name = cleanGroupName(raw);
-  const prefs = await getWatchPrefs();
-  if (name && !prefs.groups.includes(name)) await setSetting(WATCH_PREFS_KEY, { ...prefs, groups: [...prefs.groups, name] });
+  if (name) await editWatchPrefs((p) => (p.groups.includes(name) ? null : { ...p, groups: [...p.groups, name] }));
   return name;
 }
 
 /** 記下拖曳排好的群組順序（整份清單，依畫面由左到右）。 */
 export async function setWatchGroupOrder(order: string[]): Promise<void> {
-  const prefs = await getWatchPrefs();
-  await setSetting(WATCH_PREFS_KEY, { ...prefs, order: order.filter((g, i, a) => a.indexOf(g) === i) });
+  await editWatchPrefs((p) => ({ ...p, order: order.filter((g, i, a) => a.indexOf(g) === i) }));
 }
 
 const WATCH_SORT_KEY = 'watchSort';
@@ -640,10 +647,7 @@ export async function restoreWatchGroup(u: WatchGroupUndo): Promise<void> {
 
 /** 顯示或隱藏系統清單（熱門動能）。 */
 export async function setWatchListHidden(id: string, hidden: boolean): Promise<void> {
-  const prefs = await getWatchPrefs();
-  const next = prefs.hidden.filter((x) => x !== id);
-  if (hidden) next.push(id);
-  await setSetting(WATCH_PREFS_KEY, { ...prefs, hidden: next });
+  await editWatchPrefs((p) => ({ ...p, hidden: [...p.hidden.filter((x) => x !== id), ...(hidden ? [id] : [])] }));
 }
 
 /** 寫入新觸發或出場後的價格；不通知（避免畫面重複計算），由呼叫端決定何時重新讀取。 */

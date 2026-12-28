@@ -4,7 +4,7 @@
  * 要微調就拖線右邊的把手。位置只是預告，按「放在這裡」才真的放下。
  */
 import type { RefObject } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IconGrip } from './Icons';
 
 /** 離 y 最近的縫（tops：每列的上緣，最後多一個清單的下緣） */
@@ -25,7 +25,8 @@ export function PlaceLine({ listRef, gap, onGap }: { listRef: RefObject<HTMLElem
     return last ? [...rows.map((el) => el.offsetTop), last.offsetTop + last.offsetHeight] : [];
   };
   useEffect(() => { const e = edges(); setY(e.length ? e[Math.min(gap, e.length - 1)] : null); });
-  useEffect(() => {
+  // 線一出現就開始聽捲動（不等畫面畫完）：點完把手馬上滑，也跟得上
+  useLayoutEffect(() => {
     let raf = 0;
     const from = window.scrollY;
     let moved = false;

@@ -152,3 +152,24 @@ test('原樣部署：外殼清單的每個檔案都在（安裝成功、接手�
   await page.getByRole('button', { name: '檢查更新' }).click();
   await expect(page.getByTestId('app-version').getByRole('status')).toHaveText('已是最新版本');
 });
+
+test('資料換日：手機暫存的 meta.json 已經新、清單還是舊的，重新開啟後自動換成新的一天', async ({ page }) => {
+  await install(page);
+  await page.reload(); // 由 service worker 接手之後再開一次，資料才會進暫存
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('data-v1')).keys()).length), { timeout: 15_000 }).toBeGreaterThan(2);
+  // 伺服器換日
+  const f = (n: string) => join(dir, 'data', n);
+  const old = { meta: readFileSync(f('meta.json'), 'utf8'), idx: readFileSync(f('margin/index.json'), 'utf8') };
+  const meta = JSON.parse(old.meta); const idx = JSON.parse(old.idx);
+  meta.generated_at = '2099-01-01T22:00:00+08:00';
+  idx.days[idx.days.length - 1].twse.chg = -26.6;
+  writeFileSync(f('meta.json'), JSON.stringify(meta)); writeFileSync(f('margin/index.json'), JSON.stringify(idx));
+  try {
+    // 只有 meta.json 先被背景更新
+    await page.evaluate(async (m) => { const c = await caches.open('data-v1'); const k = (await c.keys()).find((r) => r.url.endsWith('/data/meta.json'))!; await c.put(k, new Response(m, { headers: { 'Content-Type': 'application/json' } })); }, JSON.stringify(meta));
+    await page.goto(base);
+    await page.reload();
+    await expect(page.getByTestId('sum-margin')).toContainText('26.6', { timeout: 10_000 });
+    expect(await page.evaluate(() => localStorage.getItem('tmf-data-gen'))).toBe('2099-01-01T22:00:00+08:00');
+  } finally { writeFileSync(f('meta.json'), old.meta); writeFileSync(f('margin/index.json'), old.idx); }
+});

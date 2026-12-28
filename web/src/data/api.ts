@@ -57,37 +57,97 @@ export function onDataUpdate(fn: () => void): () => void {
 
 let summaryIndex: Promise<SummaryIndex> | null = null;
 let coreIndex: Promise<SummaryIndex> | null = null;
+/**
+ * 手機暫存（service worker 的資料快取）是哪一版資料：每次換新時記下 generated_at。
+ * 不能拿暫存裡的 meta.json 當依據：service worker 會在背景各自更新每個檔案，meta.json 可能已經是新的、清單卻還是舊的，
+ * 比對起來「一樣」就整頁停在舊的一天（2026-12-29 使用者回報：12/28 的資料已上線，畫面還是 12/24）。
+ */
+const GEN_KEY = 'tmf-data-gen';
+const readGen = (): string | null => { try { return localStorage.getItem(GEN_KEY); } catch { return null; } };
+let usedGen: string | null = readGen();
+const keepGen = (g: string) => { usedGen = g; try { localStorage.setItem(GEN_KEY, g); } catch { /* 無痕模式 */ } };
+
+/** 一次檢查最久等這麼久：手機鎖住時請求會被凍結，沒有上限就永遠不會結束，之後每次回來也不再檢查 */
+const CHECK_TIMEOUT = 8_000;
 let lastCheck = 0;
-let checking: Promise<boolean> | null = null;
-/** 有新版資料並已切換 → true。minGapMs 內重複呼叫直接略過（回到前景常連續觸發）。 */
-export function checkDataUpdate(minGapMs = 60_000, now = Date.now()): Promise<boolean> {
-  if (checking) return checking;
-  if (now - lastCheck < minGapMs) return Promise.resolve(false);
-  lastCheck = now;
-  checking = (async () => {
-    try {
-      // no-store：service worker 不攔截（見 build/service-worker.ts），也不經過 HTTP 快取
-      const res = await fetch(BASE + 'meta.json', { cache: 'no-store' });
-      if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) return false;
-      const fresh = (await res.json()) as Meta;
-      const current = await loadMeta().catch(() => null);
-      if (!fresh.generated_at || !current || current.generated_at === fresh.generated_at) return false;
-      if (typeof caches !== 'undefined') await caches.delete(DATA_CACHE).catch(() => false);
-      cache.clear(); // resolved 保留：個股頁換股時先顯示舊資料，新資料到了再換
-      summaryIndex = null;
-      coreIndex = null;
-      cache.set('meta.json', Promise.resolve(fresh));
-      resolved.set('meta.json', fresh);
-      dataVersion++;
-      versionListeners.forEach((fn) => fn());
-      return true;
-    } catch {
-      return false; // 離線等：沿用快取
-    } finally {
-      checking = null;
+let running: { at: number; stop: AbortController; done: Promise<CheckOutcome> } | null = null;
+export type CheckOutcome = 'updated' | 'same' | 'failed';
+
+async function runCheck(stop: AbortController): Promise<CheckOutcome> {
+  const timer = setTimeout(() => stop.abort(), CHECK_TIMEOUT);
+  try {
+    // no-store：service worker 不攔截（見 build/service-worker.ts），也不經過 HTTP 快取
+    const aborted = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(new Error('timeout')), { once: true }));
+    aborted.catch(() => undefined);
+    const res = await Promise.race([fetch(BASE + 'meta.json', { cache: 'no-store', signal: stop.signal }), aborted]);
+    if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) return 'failed';
+    const fresh = (await Promise.race([res.json(), aborted])) as Meta;
+    if (!fresh.generated_at) return 'failed';
+    const current = await Promise.race([loadMeta().catch(() => null), aborted]);
+    // 記錄的版本不同，或（還沒有記錄時）手機裡已經有暫存、不知道是哪一版 → 都換新
+    const unknown = !usedGen && typeof caches !== 'undefined' && !!(await caches.has?.(DATA_CACHE).catch(() => false));
+    if (stop.signal.aborted) return 'failed';
+    if ((!usedGen || usedGen === fresh.generated_at) && !unknown && (!current || current.generated_at === fresh.generated_at)) {
+      keepGen(fresh.generated_at);
+      return 'same';
     }
-  })();
-  return checking;
+    if (typeof caches !== 'undefined') await caches.delete(DATA_CACHE).catch(() => false);
+    cache.clear(); // resolved 保留：個股頁換股時先顯示舊資料，新資料到了再換
+    summaryIndex = null;
+    coreIndex = null;
+    cache.set('meta.json', Promise.resolve(fresh));
+    resolved.set('meta.json', fresh);
+    keepGen(fresh.generated_at);
+    dataVersion++;
+    versionListeners.forEach((fn) => fn());
+    return 'updated';
+  } catch {
+    return 'failed'; // 離線、逾時：沿用快取，watchDataUpdates 會再試
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 檢查一次。minGapMs 內重複呼叫直接略過（回到前景常連續觸發）；上一次卡住超過時限就丟掉重來；失敗的不算間隔 */
+export function checkData(minGapMs = 60_000, now = Date.now()): Promise<CheckOutcome> {
+  if (running) {
+    if (now - running.at <= CHECK_TIMEOUT) return running.done;
+    running.stop.abort();
+    running = null;
+  }
+  if (now - lastCheck < minGapMs) return Promise.resolve('same');
+  const before = lastCheck;
+  lastCheck = now;
+  const stop = new AbortController();
+  const me = { at: now, stop, done: Promise.resolve<CheckOutcome>('failed') };
+  me.done = runCheck(stop).then((r) => {
+    if (running === me) running = null;
+    if (r === 'failed' && lastCheck === now) lastCheck = before;
+    return r;
+  });
+  running = me;
+  return me.done;
+}
+/** 有新版資料並已切換 → true */
+export const checkDataUpdate = (minGapMs = 60_000, now = Date.now()): Promise<boolean> => checkData(minGapMs, now).then((r) => r === 'updated');
+
+/**
+ * 啟動、回到前景、網路恢復時檢查；失敗（剛解鎖、網路還沒連上）隔幾秒再試；開著不動也每 5 分鐘看一次。
+ */
+export function watchDataUpdates(): void {
+  const RETRY = [2_000, 5_000, 15_000, 30_000];
+  let timer = 0;
+  const go = (gap: number, n = 0) => {
+    clearTimeout(timer);
+    void checkData(gap).then((r) => {
+      if (document.visibilityState !== 'visible') return;
+      timer = window.setTimeout(() => (r === 'failed' ? go(0, n + 1) : go(60_000)), r === 'failed' ? RETRY[Math.min(n, RETRY.length - 1)] : 300_000);
+    });
+  };
+  go(0);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') go(60_000); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) go(60_000); });
+  window.addEventListener('online', () => go(0));
 }
 /** 這一版資料是否已經向伺服器讀過（false＝沒讀過，或資料更新後還沒重讀）。 */
 export const isFresh = (path: string) => cache.has(path);

@@ -418,22 +418,29 @@ export default function Mine() {
   // 2026-11-15：一律全部列出，不收合「未達門檻」的（有顯著變化的那幾檔，原因仍然寫在名稱下面）
   const byVal = sortKey === 'change' ? ordered : [...changes].sort((a, b) => val(b) - val(a));
   // 剛拖好的順序先生效，不等資料庫寫完再重讀
-  const [handNow, setHandNow] = useState<{ group: string; codes: string[] } | null>(null);
+  const [handNow, setHandNow] = useState<{ group: string; codes: string[]; saved: string } | null>(null);
   const [sortMsg, setSortMsg] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const savedHand = user?.watchSort[group];
-  useEffect(() => { setHandNow(null); }, [savedHand?.join(), group]);
-  const main = sortKey === 'hand' ? sortByHand(byVal, (c) => c.code, handNow?.group === group ? handNow.codes : savedHand) : byVal;
+  // 最後一次搬的寫進資料庫、也讀回來了，才換回存檔。連續快按時前一次的存檔比較晚到，不能把後一次的蓋回去；
+  // 在畫面計算時判斷，不用 effect 事後清掉（清掉的時機會和下一次按鍵撞在一起）
+  const wrote = useRef<unknown>(null);
+  const settled = useRef<unknown>(null);
+  if (handNow && wrote.current === handNow && handNow.saved === savedHand?.join()) settled.current = handNow;
+  const freshHand = handNow?.group === group && settled.current !== handNow ? handNow.codes : null;
+  const main = sortKey === 'hand' ? sortByHand(byVal, (c) => c.code, freshHand ?? savedHand) : byVal;
   const handCodes = main.map((c) => c.code);
   /** 剛搬過的一次：可以復原（prev＝搬之前的順序） */
   const [placed, setPlaced] = useState<{ text: string; prev: string[]; group: string } | null>(null);
   const [gap, setGap] = useState(0);
   const saveHand = (codes: string[], text: string, undoable = true) => {
-    setHandNow({ group, codes });
+    const all = [...codes, ...missing];
+    const now = { group, codes, saved: all.join() };
+    setHandNow(now);
     setSortMsg(text);
     setRemoved(null); setUndo(null);
     setPlaced(undoable ? { text, prev: handCodes, group } : null);
-    void setWatchSort(group, [...codes, ...missing]);
+    void setWatchSort(group, all).then(() => { wrote.current = now; });
   };
   const sayMoved = (c: string, to: number) => `${byCode?.get(c)?.name ?? c} 移到第 ${to + 1} 個`;
   const pickUp = (picked: string[], at: number) => { setPlaced(null); setSel(new Set(picked)); setGap(at); setSelecting(true); };
