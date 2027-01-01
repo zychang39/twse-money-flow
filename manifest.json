@@ -3913,7 +3913,7 @@
   "updated_at": "2026-12-28T13:58+08:00"
  },
  "freshness": {
-  "at": "2027-01-02T05:25+08:00",
+  "at": "2027-01-02T05:27+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
@@ -5087,46 +5087,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-30T17:14:35+08:00",
-   "attempt": 2,
-   "failed": [],
-   "fixed": [
-    "insti"
-   ],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "jobs": {
-    "daily": "ok"
-   },
-   "missing_after": [
-    "valuation",
-    "qfii"
-   ],
-   "missing_before": [
-    "insti",
-    "valuation",
-    "qfii"
-   ],
-   "ok": 32,
-   "pending": [
-    "tpex_qfii",
-    "tpex_valuation",
-    "twse_qfii",
-    "twse_valuation",
-    "twse_valuation",
-    "twse_qfii"
-   ],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-12-30T18:02+08:00",
-   "requests": 96,
-   "retry": true,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-30T17:25:02+08:00",
    "attempt": 1,
    "failed": [],
@@ -6152,6 +6112,26 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2027-01-02T05:27:36+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "jobs": {
+    "daily": "ok"
+   },
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6895,6 +6875,6 @@
    "waited": 0
   }
  },
- "updated_at": "2027-01-02T05:25:37+08:00",
+ "updated_at": "2027-01-02T05:27:36+08:00",
  "version": 1
 }
