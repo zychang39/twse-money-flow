@@ -3913,7 +3913,7 @@
   "updated_at": "2026-12-28T13:58+08:00"
  },
  "freshness": {
-  "at": "2027-01-01T17:38+08:00",
+  "at": "2027-01-01T20:34+08:00",
   "attempt": 1,
   "fixed": [],
   "missing": [],
@@ -5087,30 +5087,6 @@
  },
  "runs": [
   {
-   "at": "2026-12-30T10:48:41+08:00",
-   "attempt": 1,
-   "failed": [],
-   "fixed": [],
-   "format_warnings": [
-    "twse_fulldelivery"
-   ],
-   "jobs": {
-    "daily": "ok"
-   },
-   "missing_after": [],
-   "missing_before": [],
-   "ok": 31,
-   "pending": [],
-   "poll_at": null,
-   "progressed": true,
-   "quick": false,
-   "relay": "2026-12-30T15:02+08:00",
-   "requests": 76,
-   "retry": false,
-   "revised": [],
-   "task": "catchup"
-  },
-  {
    "at": "2026-12-30T13:59:18+08:00",
    "attempt": 1,
    "failed": [],
@@ -6188,6 +6164,26 @@
    "retry": false,
    "revised": [],
    "task": "catchup"
+  },
+  {
+   "at": "2027-01-01T20:34:21+08:00",
+   "attempt": 1,
+   "failed": [],
+   "fixed": [],
+   "jobs": {
+    "daily": "ok"
+   },
+   "missing_after": [],
+   "missing_before": [],
+   "ok": 0,
+   "pending": [],
+   "poll_at": null,
+   "progressed": false,
+   "quick": false,
+   "requests": 0,
+   "retry": false,
+   "revised": [],
+   "task": "catchup"
   }
  ],
  "sources": {
@@ -6931,6 +6927,6 @@
    "waited": 0
   }
  },
- "updated_at": "2027-01-01T17:44:43+08:00",
+ "updated_at": "2027-01-01T20:34:21+08:00",
  "version": 1
 }
