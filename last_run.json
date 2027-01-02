@@ -1,10 +1,14 @@
 {
  "task": "catchup",
- "at": "2027-01-02T05:27:36+08:00",
- "requests": 0,
- "ok": 0,
+ "at": "2027-01-02T17:37:22+08:00",
+ "requests": 376,
+ "ok": 39,
  "failed": [],
  "pending": [],
+ "format_warnings": [
+  "fin_detail",
+  "twse_fulldelivery"
+ ],
  "revised": [],
  "missing_before": [],
  "missing_after": [],
@@ -12,9 +16,10 @@
  "attempt": 1,
  "retry": false,
  "poll_at": null,
- "progressed": false,
+ "progressed": true,
  "quick": false,
  "jobs": {
-  "daily": "ok"
+  "daily": "ok",
+  "weekly": "ok"
  }
 }
